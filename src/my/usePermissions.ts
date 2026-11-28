@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { Camera } from 'expo-camera';
 import { getPermissionsAsync } from 'expo-notifications';
 
-type PermissionStatus = 'loading' | 'granted' | 'denied' | 'undetermined' | 'error';
+export type PermissionStatus = 'loading' | 'granted' | 'denied' | 'undetermined' | 'error';
 export const permissionLabels: Record<PermissionStatus, string> = {
     loading: '확인 중', granted: '허용됨', denied: '거절됨', undetermined: '아직 요청하지 않음', error: '확인하지 못함',
 };

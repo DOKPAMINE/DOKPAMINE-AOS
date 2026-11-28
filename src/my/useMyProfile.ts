@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
 import { isOnline } from '../api/connectivity';
@@ -21,12 +21,27 @@ function cachedProfile(userId: string): MeResponse | null {
     return null;
 }
 
-/** S-80~81: 연결 확인 후 계정을 조회하고 마지막 닉네임을 계정별로 보관한다. */
+function storeProfile(profile: MeResponse) {
+    try { Storage.setItemSync(`my-profile:${profile.id}`, JSON.stringify(profile)); } catch { /* 캐시 실패는 조회 성공을 막지 않는다. */ }
+}
+
+/**
+ * S-80~81: 연결 확인 후 계정을 조회하고 마지막 닉네임을 계정별로 보관한다.
+ * update는 서버가 돌려준 새 프로필(#134 닉네임 바꾸기)을 화면과 캐시에 바로 반영해 마이에 돌아가도 새 닉네임이 보이게 한다.
+ * update 뒤에 도착한 이전 조회 결과는 새 프로필을 덮어쓰지 않는다.
+ */
 export function useMyProfile() {
     const [state, setState] = useState<ProfileState>({ kind: 'loading' });
     const [attempt, setAttempt] = useState(0);
+    const updates = useRef(0);
+    const update = useCallback((profile: MeResponse) => {
+        updates.current += 1;
+        storeProfile(profile);
+        setState(current => current.kind === 'ready' && current.userId === profile.id ? { ...current, profile, offline: false, failed: false } : current);
+    }, []);
     useFocusEffect(useCallback(() => {
         let active = true;
+        const startedUpdates = updates.current;
         void (async () => {
             const session = await tokenStorage.getSession();
             if (!session) throw new Error('로그인이 필요해요.');
@@ -41,17 +56,17 @@ export function useMyProfile() {
             }
             try {
                 const profile = await me();
-                if (!active) return;
+                if (!active || updates.current !== startedUpdates) return;
                 if (profile.id !== session.userId) throw new Error('계정을 확인하지 못했어요.');
-                try { Storage.setItemSync(`my-profile:${session.userId}`, JSON.stringify(profile)); } catch { /* 캐시 실패는 조회 성공을 막지 않는다. */ }
+                storeProfile(profile);
                 setState({ kind: 'ready', userId: session.userId, profile, offline: false, failed: false });
             } catch {
-                if (active) setState({ kind: 'ready', userId: session.userId, profile: cached, offline: false, failed: true });
+                if (active && updates.current === startedUpdates) setState({ kind: 'ready', userId: session.userId, profile: cached, offline: false, failed: true });
             }
         })().catch(() => { if (active) setState({ kind: 'error' }); });
         return () => { active = false; };
     // 재시도는 포커스 조회를 다시 실행하는 키다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [attempt]));
-    return { state, retry: () => setAttempt(value => value + 1) };
+    return { state, retry: () => setAttempt(value => value + 1), update };
 }

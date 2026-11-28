@@ -5,10 +5,6 @@ export const styles = StyleSheet.create({
     heading: { ...typography.title, color: colors.brand.espresso },
     body: { ...typography.body, color: colors.brand.espresso },
     meta: { ...typography.bodySmall, color: colors.text.muted },
-    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-    choice: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, justifyContent: 'center', padding: spacing.md,
-        borderRadius: radii.button, backgroundColor: colors.surface.chip },
-    selected: { borderWidth: 1, borderColor: colors.brand.espresso },
     switch: { minHeight: sizes.minTouch, minWidth: sizes.minTouch },
     // S-80 연속 독서일 · 누적 기록. 높이를 고정하지 않고 줄바꿈해 큰 글자에서도 잘리지 않는다.
     subheading: { ...typography.titleSmall, color: colors.brand.espresso },

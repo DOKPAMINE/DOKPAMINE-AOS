@@ -17,6 +17,7 @@ import ReportWrite from '../../../app/book/[id]/review/report';
 import Consent from '../../../app/ranking/consent';
 import Withdraw from '../../../app/ranking/withdraw';
 import { likedBooks, me, patchMe } from '../../api/endpoints';
+import { notifyUnauthorized } from '../../api/authEvents';
 import { ApiError } from '../../api/errors';
 import type { LikedBookGroup, LikedPerson } from '../../api/types';
 import { queryClient } from '../../api/queryClient';
@@ -27,6 +28,7 @@ import { subscribeSyncState } from '../../sync';
 import type { BookRecord } from '../../db/schema';
 import { colors, typography } from '../../theme';
 import { reviewPreferences } from '../preferences';
+import appJson from '../../../app.json';
 
 // 첫 render가 react-native 컴포넌트 로딩을 떠안아 시간 제한을 넘지 않도록 파일 로딩 단계에서 불러온다(#103).
 preloadReactNative();
@@ -41,6 +43,12 @@ jest.mock('expo-notifications', () => ({ getPermissionsAsync: jest.fn(), request
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { fetch: jest.fn(), addEventListener: jest.fn(() => jest.fn()) } }));
 jest.mock('../../api/endpoints', () => ({ me: jest.fn(), patchMe: jest.fn(), likedBooks: jest.fn() }));
 jest.mock('../../db/client', () => ({ ...jest.requireActual('../../db/client'), initializeDatabase: jest.fn(), prepareRecordAccount: jest.fn(async () => {}) }));
+// #134 S-81: Jest에는 빌드가 넣어 주는 앱 설정이 없으므로 app.json의 version을 expoConfig로 넣는다.
+jest.mock('expo-constants', () => {
+    const actual = jest.requireActual('expo-constants');
+    const version: string = jest.requireActual('../../../app.json').expo.version;
+    return { ...actual, __esModule: true, default: { ...actual.default, expoConfig: { ...actual.default.expoConfig, version } } };
+});
 jest.mock('../../sync', () => ({ syncAfterLogin: jest.fn(), stopRecordSync: jest.fn(), getSyncState: jest.fn(() => ({ status: 'idle', failedCount: 0 })), subscribeSyncState: jest.fn(() => jest.fn()) }));
 
 const bookId = '00000000-0000-4000-8000-000000000001';
@@ -101,6 +109,7 @@ beforeEach(async () => {
     sessionCount = 0;
     stored.clear(); preferences.clear(); queryClient.clear();
     account.rankingOptIn = false;
+    account.nickname = '책산책';
     stored.set('dokpamine.accessToken', 'test-token');
     stored.set('dokpamine.authSession', JSON.stringify({ accessToken: 'test-token', expiresAt: '2099-01-01T00:00:00Z', userId: account.id }));
     stored.set('dokpamine.onboardingSeen', 'true');
@@ -129,6 +138,12 @@ beforeEach(async () => {
     jest.mocked(initializeDatabase).mockResolvedValue({ db, repository });
 });
 afterEach(() => { memory.connection.close(); queryClient.clear(); jest.restoreAllMocks(); });
+
+/** #134 S-81 랭킹 스위치. 계정 조회가 끝나 스위치가 켜질 수 있고 참여 상태가 value와 같아질 때까지 기다린다. */
+const rankingSwitch = () => screen.getByRole('switch', { name: '독서왕 랭킹 참여' });
+const waitForParticipation = (value: boolean) => waitFor(() => {
+    expect(rankingSwitch().props.accessibilityState).toEqual({ checked: value, disabled: false });
+});
 
 test.each(['book', 'session'] as const)('NFR-04 S-80 거절된 %s의 안내와 저장된 입력의 수정 경로를 제공해요', async kind => {
     const row = kind === 'book' ? repository.books.get(bookId)! : repository.sessions.get(sessionId)!;
@@ -362,13 +377,13 @@ describe('FR-10 S-80 연속 독서일과 장르별 막대', () => {
 
 test('FR-08 S-81 S-51 S-53 기본 공개 범위가 재진입 후 유지되고 감상이 없는 책의 새 감상에 적용돼요', async () => {
     const first = await renderRouter(routes, { initialUrl: '/settings' });
-    expect(await screen.findByRole('radio', { name: '기본 비공개 · 나만 보기' })).toBeChecked();
-    await fireEvent.press(screen.getByRole('radio', { name: '기본 공개' }));
+    expect(await screen.findByRole('button', { name: '나만 보기' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: '공개' }));
     expect(reviewPreferences.load('reader')).toBe('PUBLIC');
     expect(reviewPreferences.load('other-reader')).toBe('PRIVATE');
     await first.unmount();
     await renderRouter(routes, { initialUrl: '/settings' });
-    expect(await screen.findByRole('radio', { name: '기본 공개' })).toBeChecked();
+    expect(await screen.findByRole('button', { name: '공개' })).toBeSelected();
     for (const [route, label] of [['one-line', '한줄평'], ['report', '독후감']] as const) {
         await act(async () => router.push(`/book/${bookId}/review/${route}`));
         expect(await screen.findByText(new RegExp(`^이 ${label}은 공개로 저장돼요\\.`))).toBeOnTheScreen();
@@ -382,10 +397,11 @@ test('FR-08 S-81 S-51 S-53 기본 공개 범위가 재진입 후 유지되고 �
 
 test('FR-08 S-81 공개 범위 저장 실패는 기존 선택과 기존 감상을 유지해요', async () => {
     await renderRouter(routes, { initialUrl: '/settings' });
-    await screen.findByRole('radio', { name: '기본 비공개 · 나만 보기' });
+    await screen.findByRole('button', { name: '나만 보기' });
     jest.mocked(Storage.setItemSync).mockImplementationOnce(() => { throw new Error('disk full'); });
-    await fireEvent.press(screen.getByRole('radio', { name: '기본 공개' }));
-    expect(screen.getByRole('radio', { name: '기본 비공개 · 나만 보기' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('button', { name: '공개' }));
+    expect(screen.getByRole('button', { name: '나만 보기' })).toBeSelected();
+    expect(screen.getByRole('button', { name: '공개' })).not.toBeSelected();
     expect(screen.getByRole('alert')).toHaveTextContent(/기본 공개 범위를 저장하지 못했어요\./);
     expect(reviewPreferences.load('reader')).toBe('PRIVATE');
 });
@@ -393,34 +409,33 @@ test('FR-08 S-81 공개 범위 저장 실패는 기존 선택과 기존 감상�
 test.each([false, true])('FR-15 S-81 참여 상태=%s 스위치는 확인 화면을 열고 확인 후에만 변경해요', async participating => {
     account.rankingOptIn = participating;
     await renderRouter(routes, { initialUrl: '/settings' });
-    await screen.findByText(participating ? '참여 중이에요' : '참여하지 않고 있어요');
-    expect(screen.getByRole('switch', { name: '랭킹 참여' }).props.accessibilityState.checked).toBe(participating);
-    await fireEvent(screen.getByRole('switch', { name: '랭킹 참여' }), 'valueChange', !participating);
+    await waitForParticipation(participating);
+    await fireEvent(rankingSwitch(), 'valueChange', !participating);
     const confirm = participating ? '참여 중단하기' : '동의하고 참여하기';
     await screen.findByRole('button', { name: confirm });
     expect(patchMe).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: confirm }));
     // AOS#126: 확인 후에는 랭킹이 아니라 설정으로 돌아와 바뀐 참여 상태를 보여 준다.
-    expect(await screen.findByText(participating ? '참여하지 않고 있어요' : '참여 중이에요')).toBeOnTheScreen();
+    await waitForParticipation(!participating);
     expect(screen).toHavePathname('/settings');
     expect(patchMe).toHaveBeenCalledWith({ rankingOptIn: !participating });
 });
 
 test.each(['consent', 'withdraw'])('FR-15 S-74 S-75 AOS#126 %s에서 설정으로 돌아가면 참여를 변경하지 않아요', async route => {
     await renderRouter(routes, { initialUrl: '/settings' });
-    await screen.findByText('참여하지 않고 있어요');
+    await waitForParticipation(false);
     await act(async () => router.push(`/ranking/${route}`));
     await fireEvent.press(await screen.findByRole('button', { name: '설정으로 돌아가기' }));
-    expect(await screen.findByText('참여하지 않고 있어요')).toBeOnTheScreen();
+    await waitForParticipation(false);
     expect(screen).toHavePathname('/settings');
     expect(patchMe).not.toHaveBeenCalled();
 });
 
 test('NFR-06 S-81 오프라인 스위치는 1초 안에 안내하고 참여 요청과 화면 이동을 막아요', async () => {
     await renderRouter(routes, { initialUrl: '/settings' });
-    await screen.findByText('참여하지 않고 있어요');
+    await waitForParticipation(false);
     jest.mocked(NetInfo.fetch).mockImplementation(() => new Promise(() => {}));
-    await fireEvent(screen.getByRole('switch', { name: '랭킹 참여' }), 'valueChange', true);
+    await fireEvent(rankingSwitch(), 'valueChange', true);
     expect(await screen.findByText(offlineMessage, {}, { timeout: 900 })).toBeOnTheScreen();
     expect(screen).toHavePathname('/settings');
     expect(patchMe).not.toHaveBeenCalled();
@@ -445,21 +460,21 @@ test('NFR-04 NFR-06 S-80 오프라인 재진입도 저장한 닉네임과 로컬
 test('NFR-07 NFR-08 S-81 권한 조회만 하고 시스템 설정에서 돌아오면 상태를 갱신해요', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
     await renderRouter(routes, { initialUrl: '/settings' });
-    expect(await screen.findByText('카메라 · 거절됨')).toBeOnTheScreen();
-    expect(screen.getByText('알림 · 아직 요청하지 않음')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('카메라 거절됨')).toBeOnTheScreen();
+    expect(screen.getByLabelText('알림 아직 요청하지 않음')).toBeOnTheScreen();
     expect(Camera.requestCameraPermissionsAsync).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: '시스템 설정 열기' }));
     expect(openSettings).toHaveBeenCalledTimes(1);
     jest.mocked(Camera.getCameraPermissionsAsync).mockResolvedValue({ status: 'granted' } as Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>);
     await act(async () => { activeCallbacks.forEach(callback => callback('active')); });
-    expect(await screen.findByText('카메라 · 허용됨')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('카메라 허용됨')).toBeOnTheScreen();
 });
 
 test('FR-10 S-81 로그아웃 취소는 설정을 유지하고 확인하면 기록을 보존하며 인증 화면을 열어요', async () => {
     const alert = jest.spyOn(Alert, 'alert');
     await renderRouter(routes, { initialUrl: '/settings' });
-    await screen.findByRole('radio', { name: '기본 비공개 · 나만 보기' });
+    await screen.findByRole('button', { name: '나만 보기' });
     await fireEvent.press(screen.getByRole('button', { name: '로그아웃' }));
     expect(stored.has('dokpamine.accessToken')).toBe(true);
     await act(async () => { alert.mock.calls[0][2]?.find(button => button.text === '취소')?.onPress?.(); });
@@ -578,5 +593,215 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         await fireEvent.press(await screen.findByRole('button', { name: '마이로 돌아가기' }));
         expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
         expect(likedBooks).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
+    const openEditor = async () => {
+        await fireEvent.press(await screen.findByRole('button', { name: '닉네임 바꾸기' }));
+        return screen.getByLabelText('새 닉네임');
+    };
+    const saveButton = () => screen.getByRole('button', { name: '닉네임 저장' });
+    const cachedNickname = () => {
+        const raw = preferences.get('my-profile:reader');
+        return raw ? (JSON.parse(raw) as { nickname: string }).nickname : undefined;
+    };
+
+    test('FR-10 S-81 계정 카드에 아이디와 닉네임이 보이고 [바꾸기]를 누르면 현재 닉네임이 채워진 입력 칸과 글자 수·안내가 보여요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByText('reader_01')).toBeOnTheScreen();
+        expect(screen.getByText('책산책')).toBeOnTheScreen();
+        const input = await openEditor();
+        expect(input.props.value).toBe('책산책');
+        expect(screen.getByText('3/15')).toBeOnTheScreen();
+        expect(screen.getByLabelText('3자 입력, 최대 15자')).toBeOnTheScreen();
+        expect(screen.getByText('1~15자로 입력해 주세요')).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: '닉네임 바꾸기 취소' })).toBeOnTheScreen();
+        expect(saveButton()).toBeEnabled();
+        expect(screen.queryByRole('button', { name: '닉네임 바꾸기' })).toBeNull();
+    });
+
+    test('FR-10 S-81 S-80 닉네임을 "책벌레"로 바꾸고 저장하면 설정과 마이에 "책벌레"가 보이고 프로필 캐시도 바로 바뀌어요', async () => {
+        await renderRouter(routes, { initialUrl: '/my' });
+        await screen.findByText('책산책님');
+        await fireEvent.press(screen.getByRole('button', { name: '설정' }));
+        await fireEvent.changeText(await openEditor(), '  책벌레 ');
+        await fireEvent.press(saveButton());
+        expect(await screen.findByText('책벌레')).toBeOnTheScreen();
+        expect(patchMe).toHaveBeenCalledWith({ nickname: '책벌레' });
+        expect(screen.queryByLabelText('새 닉네임')).toBeNull();
+        expect(cachedNickname()).toBe('책벌레');
+        // 마이로 돌아갈 때 서버를 다시 조회하지 못해도 캐시의 새 닉네임을 보여 준다.
+        jest.mocked(me).mockClear();
+        jest.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: false } as NetInfoState);
+        await fireEvent.press(screen.getByRole('button', { name: '마이로 돌아가기' }));
+        expect(await screen.findByText('책벌레님')).toBeOnTheScreen();
+        expect(screen).toHavePathname('/my');
+        expect(me).not.toHaveBeenCalled();
+    });
+
+    test.each([['공백만', ' 　 ', '0/15'], ['16자', '가'.repeat(16), '16/15']])('FR-10 S-81 %s 입력하면 저장 버튼이 눌리지 않아요', async (_case, value, counter) => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), value);
+        expect(screen.getByText(counter)).toBeOnTheScreen();
+        expect(saveButton()).toBeDisabled();
+        await fireEvent.press(saveButton());
+        expect(patchMe).not.toHaveBeenCalled();
+        expect(screen.getByLabelText('새 닉네임')).toBeOnTheScreen();
+    });
+
+    test('FR-10 S-81 앞뒤 공백을 지우면 같은 닉네임이라 저장하지 않고 입력 칸을 닫아요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), ' 책산책 ');
+        await fireEvent.press(saveButton());
+        expect(screen.queryByLabelText('새 닉네임')).toBeNull();
+        expect(patchMe).not.toHaveBeenCalled();
+        expect(screen.getByText('책산책')).toBeOnTheScreen();
+    });
+
+    test('FR-10 S-81 [취소]를 누르면 저장하지 않고 원래 닉네임을 보여 줘요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), '책벌레');
+        await fireEvent.press(screen.getByRole('button', { name: '닉네임 바꾸기 취소' }));
+        expect(screen.queryByLabelText('새 닉네임')).toBeNull();
+        expect(screen.getByText('책산책')).toBeOnTheScreen();
+        expect(patchMe).not.toHaveBeenCalled();
+    });
+
+    test('FR-10 S-81 NFR-06 오프라인에서 저장을 누르면 요청하지 않고 1초 안에 연결 안내가 보여요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), '책벌레');
+        // 연결 상태 조회가 멈춰도 500ms 뒤 오프라인으로 본다.
+        jest.mocked(NetInfo.fetch).mockImplementation(() => new Promise(() => {}));
+        await fireEvent.press(saveButton());
+        expect(await screen.findByText('인터넷에 연결되면 바꿀 수 있어요.', {}, { timeout: 900 })).toBeOnTheScreen();
+        expect(patchMe).not.toHaveBeenCalled();
+        expect(screen.getByLabelText('새 닉네임').props.value).toBe('책벌레');
+    });
+
+    test('FR-10 S-81 서버가 400을 주면 입력한 글자가 그대로 남고 칸 바로 아래에 서버가 준 이유가 보여요', async () => {
+        jest.mocked(patchMe).mockRejectedValueOnce(new ApiError('http', 'VALIDATION_FAILED', '닉네임을 1~15자로 입력해 주세요.', 400));
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), '책벌레');
+        await fireEvent.press(saveButton());
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('닉네임을 1~15자로 입력해 주세요.');
+        expect(alert.props.accessibilityLiveRegion).toBe('polite');
+        expect(screen.getByLabelText('새 닉네임').props.value).toBe('책벌레');
+        expect(screen.getByText('책산책')).toBeOnTheScreen();
+        expect(cachedNickname()).not.toBe('책벌레');
+    });
+
+    test('FR-10 S-81 400에 서버 문구가 없으면 "1~15자로 입력해 주세요"를 보여 줘요', async () => {
+        jest.mocked(patchMe).mockRejectedValueOnce(new ApiError('http', 'HTTP_400', '요청을 처리하지 못했어요. 다시 시도해 주세요.', 400));
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), '책벌레');
+        await fireEvent.press(saveButton());
+        expect(await screen.findByRole('alert')).toHaveTextContent('1~15자로 입력해 주세요');
+        expect(screen.getByLabelText('새 닉네임').props.value).toBe('책벌레');
+    });
+
+    test('FR-10 S-81 저장 중에는 저장 버튼을 여러 번 눌러도 한 번만 요청해요', async () => {
+        let resolve: (value: typeof account) => void = () => {};
+        jest.mocked(patchMe).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.changeText(await openEditor(), '책벌레');
+        await fireEvent.press(saveButton());
+        await waitFor(() => expect(patchMe).toHaveBeenCalledTimes(1));
+        expect(saveButton()).toBeDisabled();
+        expect(screen.getByText('저장 중이에요')).toBeOnTheScreen();
+        await fireEvent.press(saveButton());
+        await fireEvent(screen.getByLabelText('새 닉네임'), 'submitEditing');
+        expect(patchMe).toHaveBeenCalledTimes(1);
+        await act(async () => { resolve({ ...account, nickname: '책벌레' }); });
+        expect(await screen.findByText('책벌레')).toBeOnTheScreen();
+    });
+
+    test('FR-10 S-81 401이면 기존 인증 처리대로 로그아웃하고 닉네임과 프로필 캐시는 바꾸지 않아요', async () => {
+        // 다른 테스트에 남지 않도록 이 테스트만의 토큰으로 401을 알린다.
+        const expired = 'expired-token';
+        stored.set('dokpamine.accessToken', expired);
+        stored.set('dokpamine.authSession', JSON.stringify({ accessToken: expired, expiresAt: '2099-01-01T00:00:00Z', userId: account.id }));
+        jest.mocked(patchMe).mockImplementationOnce(async () => {
+            notifyUnauthorized(expired);
+            throw new ApiError('unauthorized', 'UNAUTHORIZED', '다시 로그인해 주세요.', 401);
+        });
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await screen.findByText('reader_01');
+        const before = cachedNickname();
+        await fireEvent.changeText(await openEditor(), '책벌레');
+        await fireEvent.press(saveButton());
+        expect(await screen.findByText('로그인 화면')).toBeOnTheScreen();
+        // AuthProvider의 만료 처리는 로그인 세션을 지우고 재로그인을 안내한다.
+        await waitFor(() => expect(stored.has('dokpamine.authSession')).toBe(false));
+        expect(cachedNickname()).toBe(before);
+        expect(repository.sessions.list()).toHaveLength(1);
+    });
+
+    test('FR-10 S-81 맨 위 ‹ 버튼(44dp 이상, 라벨 "마이로 돌아가기")으로 마이로 돌아가고 맨 아래 돌아가기 버튼은 없어요', async () => {
+        await renderRouter(routes, { initialUrl: '/my' });
+        await screen.findByText('책산책님');
+        await fireEvent.press(screen.getByRole('button', { name: '설정' }));
+        await screen.findByRole('header', { name: '설정' });
+        const backs = screen.getAllByRole('button', { name: '마이로 돌아가기' });
+        expect(backs).toHaveLength(1);
+        const style = StyleSheet.flatten(typeof backs[0].props.style === 'function' ? backs[0].props.style({ pressed: false }) : backs[0].props.style);
+        expect(style.minHeight).toBeGreaterThanOrEqual(44);
+        expect(style.minWidth).toBeGreaterThanOrEqual(44);
+        await fireEvent.press(backs[0]);
+        expect(await screen.findByText('책산책님')).toBeOnTheScreen();
+        expect(screen).toHavePathname('/my');
+    });
+
+    test('FR-10 S-81 카드마다 "계정"·"감상 공개"·"랭킹"·"권한" 묶음 제목이 header 역할로 있어요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await screen.findByText('reader_01');
+        for (const title of ['계정', '감상 공개', '랭킹', '권한']) expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+        expect(screen.getByText('켜면 이번 주 타이머 독서 시간이 닉네임과 함께 랭킹에 보여요.')).toBeOnTheScreen();
+    });
+
+    test('FR-08 S-81 공개 범위는 같은 폭의 한 덩어리 선택 버튼이고 선택은 진한 바탕과 selected로 전달하며 "(선택됨)" 글자가 없어요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        const privateButton = await screen.findByRole('button', { name: '나만 보기' });
+        const publicButton = screen.getByRole('button', { name: '공개' });
+        expect(screen.queryByText(/선택됨/)).toBeNull();
+        expect(screen.getByText('이미 쓴 감상의 공개 범위는 바뀌지 않아요.')).toBeOnTheScreen();
+        const flat = (element: typeof privateButton) => StyleSheet.flatten(element.props.style);
+        expect(privateButton.parent).toBe(publicButton.parent);
+        expect(flat(privateButton).flex).toBe(1);
+        expect(flat(publicButton).flex).toBe(1);
+        expect(flat(privateButton).minHeight).toBeGreaterThanOrEqual(44);
+        expect(privateButton).toBeSelected();
+        expect(flat(privateButton).backgroundColor).toBe(colors.brand.espresso);
+        expect(flat(publicButton).backgroundColor).not.toBe(colors.brand.espresso);
+        await fireEvent.press(publicButton);
+        expect(screen.getByRole('button', { name: '공개' })).toBeSelected();
+        expect(screen.getByRole('button', { name: '나만 보기' })).not.toBeSelected();
+        expect(reviewPreferences.load('reader')).toBe('PUBLIC');
+    });
+
+    test('NFR-07 NFR-08 S-81 권한이 모두 허용되면 "카메라 허용됨"·"알림 허용됨"만 보이고 "시스템 설정 열기"가 보이지 않아요', async () => {
+        jest.mocked(Camera.getCameraPermissionsAsync).mockResolvedValue({ status: 'granted' } as Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>);
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'granted' } as Awaited<ReturnType<typeof Notifications.getPermissionsAsync>>);
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByLabelText('카메라 허용됨')).toBeOnTheScreen();
+        expect(screen.getByLabelText('알림 허용됨')).toBeOnTheScreen();
+        expect(screen.getByText('바코드 스캔에 사용해요.')).toBeOnTheScreen();
+        expect(screen.queryByRole('button', { name: '시스템 설정 열기' })).toBeNull();
+    });
+
+    test('FR-10 S-81 로그아웃은 맨 아래 오류 글자색 버튼이고 누르면 확인 대화상자가 나와요', async () => {
+        const alert = jest.spyOn(Alert, 'alert');
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await screen.findByText('reader_01');
+        expect(StyleSheet.flatten(screen.getByText('로그아웃').props.style).color).toBe(colors.state.error);
+        await fireEvent.press(screen.getByRole('button', { name: '로그아웃' }));
+        expect(alert).toHaveBeenCalledWith('로그아웃할까요?', expect.stringContaining('전송 대기 기록'), expect.any(Array));
+        expect(stored.has('dokpamine.accessToken')).toBe(true);
+    });
+
+    test('FR-10 S-81 맨 아래에 app.json의 앱 버전을 작게 보여 줘요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByText(`앱 버전 ${appJson.expo.version}`)).toBeOnTheScreen();
     });
 });
