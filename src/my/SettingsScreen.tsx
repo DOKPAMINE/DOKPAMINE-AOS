@@ -51,6 +51,9 @@ export function SettingsScreen() {
             } },
         ]);
     };
+    const openSystemSettings = () => {
+        void Linking.openSettings().catch(() => setError('시스템 설정을 열지 못했어요. 기기 설정에서 독파민을 찾아 주세요.'));
+    };
     const needsSystemSettings = ([permissions.camera, permissions.notifications] as PermissionStatus[])
         .some(status => status !== 'granted' && status !== 'loading');
     return <Screen title="설정" back={{ label: '마이로 돌아가기', onPress: () => router.dismissTo('/my') }}>
@@ -81,9 +84,17 @@ export function SettingsScreen() {
         </>}
         <Group title="권한">
             <Card>
-                <PermissionRow name="카메라" status={permissions.camera} usage="바코드 스캔에 사용해요." />
-                <PermissionRow name="알림" status={permissions.notifications} usage="타이머 진행 알림에 사용해요." />
-                {needsSystemSettings && <SecondaryButton label="시스템 설정 열기" onPress={() => { void Linking.openSettings().catch(() => setError('시스템 설정을 열지 못했어요. 기기 설정에서 독파민을 찾아 주세요.')); }} />}
+                <PermissionRow name="카메라" status={permissions.camera} usage="바코드 스캔에 사용해요."
+                    fallback="허용하지 않아도 직접 입력할 수 있어요." />
+                <PermissionRow name="알림" status={permissions.notifications} usage="타이머 진행 알림에 사용해요."
+                    fallback="허용하지 않아도 앱 안 안내를 볼 수 있어요." />
+                {/* 허용되지 않은 권한이 있으면 큰 버튼, 그렇지 않으면 맨 아래 작은 링크로 같은 시스템 설정을 연다. */}
+                {needsSystemSettings
+                    ? <SecondaryButton label="시스템 설정 열기" onPress={openSystemSettings} />
+                    : <Pressable accessibilityRole="button" accessibilityLabel="시스템 설정에서 권한 바꾸기" onPress={openSystemSettings}
+                        style={({ pressed }) => [settingsStyles.settingsLink, pressed && settingsStyles.pressed]}>
+                        <Text style={settingsStyles.settingsLinkLabel}>시스템 설정에서 바꾸기 ›</Text>
+                    </Pressable>}
             </Card>
         </Group>
         {error && <StateView kind="error" message={error} />}
@@ -108,8 +119,11 @@ const permissionIcons: Record<PermissionStatus, keyof typeof Ionicons.glyphMap> 
     undetermined: 'help-circle-outline', error: 'alert-circle-outline',
 };
 
-/** "카메라 ✓ 허용됨"처럼 아이콘 모양과 글자로 상태를 함께 보여 주고 한 요소로 읽는다. */
-function PermissionRow({ name, status, usage }: { name: string; status: PermissionStatus; usage: string }) {
+/**
+ * "카메라 ✓ 허용됨"처럼 아이콘 모양과 글자로 상태를 함께 보여 주고 한 요소로 읽는다.
+ * 거절됐을 때만 용도 아래에 대체 방법(NFR-07·08)을 한 줄 더 보여 준다.
+ */
+function PermissionRow({ name, status, usage, fallback }: { name: string; status: PermissionStatus; usage: string; fallback: string }) {
     const granted = status === 'granted';
     return <View style={settingsStyles.permission}>
         <View accessible accessibilityLabel={`${name} ${permissionLabels[status]}`} style={settingsStyles.permissionLine}>
@@ -118,6 +132,7 @@ function PermissionRow({ name, status, usage }: { name: string; status: Permissi
             <Text style={granted ? settingsStyles.permissionStatus : settingsStyles.permissionStatusMuted}>{permissionLabels[status]}</Text>
         </View>
         <Text style={styles.meta}>{usage}</Text>
+        {status === 'denied' && <Text style={styles.meta}>{fallback}</Text>}
     </View>;
 }
 

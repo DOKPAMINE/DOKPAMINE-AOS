@@ -41,6 +41,9 @@ export const settingsStyles = StyleSheet.create({
     permissionName: { ...typography.body, color: colors.brand.espresso },
     permissionStatus: { ...typography.label, color: colors.brand.espresso },
     permissionStatusMuted: { ...typography.label, color: colors.text.muted },
+    // 권한이 모두 허용됐을 때 카드 맨 아래 작은 글자 링크. 글자는 작아도 누르는 영역은 44dp 이상이다.
+    settingsLink: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignSelf: 'flex-start', justifyContent: 'center' },
+    settingsLinkLabel: { ...typography.bodySmall, color: colors.text.muted, textDecorationLine: 'underline' },
     // 로그아웃은 맨 아래 따로 두고 오류 글자색으로 다른 버튼과 구분한다.
     signOut: { minHeight: sizes.button, minWidth: sizes.minTouch, paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
         alignItems: 'center', justifyContent: 'center', borderRadius: radii.button, backgroundColor: colors.surface.chip },

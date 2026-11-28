@@ -780,14 +780,62 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(reviewPreferences.load('reader')).toBe('PUBLIC');
     });
 
-    test('NFR-07 NFR-08 S-81 권한이 모두 허용되면 "카메라 허용됨"·"알림 허용됨"만 보이고 "시스템 설정 열기"가 보이지 않아요', async () => {
-        jest.mocked(Camera.getCameraPermissionsAsync).mockResolvedValue({ status: 'granted' } as Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>);
-        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'granted' } as Awaited<ReturnType<typeof Notifications.getPermissionsAsync>>);
+    const grantPermissions = (camera: string, notifications: string) => {
+        jest.mocked(Camera.getCameraPermissionsAsync).mockResolvedValue({ status: camera } as Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>);
+        jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ status: notifications } as Awaited<ReturnType<typeof Notifications.getPermissionsAsync>>);
+    };
+    const cameraFallback = '허용하지 않아도 직접 입력할 수 있어요.';
+    const notificationFallback = '허용하지 않아도 앱 안 안내를 볼 수 있어요.';
+
+    test('FR-10 S-81 권한이 모두 허용되면 큰 버튼 대신 작은 "시스템 설정에서 바꾸기 ›" 링크(44dp 이상)만 보이고 누르면 시스템 설정을 열어요', async () => {
+        const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+        grantPermissions('granted', 'granted');
         await renderRouter(routes, { initialUrl: '/settings' });
         expect(await screen.findByLabelText('카메라 허용됨')).toBeOnTheScreen();
         expect(screen.getByLabelText('알림 허용됨')).toBeOnTheScreen();
         expect(screen.getByText('바코드 스캔에 사용해요.')).toBeOnTheScreen();
+        expect(screen.getByText('타이머 진행 알림에 사용해요.')).toBeOnTheScreen();
         expect(screen.queryByRole('button', { name: '시스템 설정 열기' })).toBeNull();
+        expect(screen.queryByText(cameraFallback)).toBeNull();
+        expect(screen.queryByText(notificationFallback)).toBeNull();
+        const link = screen.getByRole('button', { name: '시스템 설정에서 권한 바꾸기' });
+        expect(link).toHaveTextContent('시스템 설정에서 바꾸기 ›');
+        const style = StyleSheet.flatten(typeof link.props.style === 'function' ? link.props.style({ pressed: false }) : link.props.style);
+        expect(style.minHeight).toBeGreaterThanOrEqual(44);
+        expect(style.minWidth).toBeGreaterThanOrEqual(44);
+        await fireEvent.press(link);
+        expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([['카메라', 'denied', 'granted'], ['알림', 'granted', 'denied']])('FR-10 S-81 %s 권한이 거부되면 큰 "시스템 설정 열기" 버튼만 보이고 누르면 시스템 설정을 열어요', async (_name, camera, notifications) => {
+        const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+        grantPermissions(camera, notifications);
+        await renderRouter(routes, { initialUrl: '/settings' });
+        await fireEvent.press(await screen.findByRole('button', { name: '시스템 설정 열기' }));
+        expect(openSettings).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('button', { name: '시스템 설정에서 권한 바꾸기' })).toBeNull();
+    });
+
+    test('FR-10 S-81 카메라가 거부되면 카메라 줄 아래에만 직접 입력 안내가 보이고 허용된 알림은 용도 한 줄만 보여요', async () => {
+        grantPermissions('denied', 'granted');
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByText(cameraFallback)).toBeOnTheScreen();
+        expect(screen.queryByText(notificationFallback)).toBeNull();
+    });
+
+    test('FR-10 S-81 알림이 거부되면 알림 줄 아래에만 앱 안 안내가 보이고 허용된 카메라는 용도 한 줄만 보여요', async () => {
+        grantPermissions('granted', 'denied');
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByText(notificationFallback)).toBeOnTheScreen();
+        expect(screen.queryByText(cameraFallback)).toBeNull();
+    });
+
+    test('FR-10 S-81 아직 요청하지 않은 권한은 큰 버튼은 보이지만 거부가 아니라 대체 방법 안내는 보이지 않아요', async () => {
+        grantPermissions('granted', 'undetermined');
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByRole('button', { name: '시스템 설정 열기' })).toBeOnTheScreen();
+        expect(screen.queryByText(notificationFallback)).toBeNull();
+        expect(screen.queryByRole('button', { name: '시스템 설정에서 권한 바꾸기' })).toBeNull();
     });
 
     test('FR-10 S-81 로그아웃은 맨 아래 오류 글자색 버튼이고 누르면 확인 대화상자가 나와요', async () => {
