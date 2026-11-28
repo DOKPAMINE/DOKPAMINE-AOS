@@ -96,9 +96,14 @@ test('FR-04 S-30 장르 전체는 책장 하나에 고정 장르 순서대로 �
     const spines = screen.getAllByRole('button', { name: /책 상세 보기$/ }).map(spine => spine.props.accessibilityLabel as string);
     expect(spines.findIndex(label => label.startsWith('읽는 소설'))).toBeLessThan(spines.findIndex(label => label.startsWith('데미안')));
     expect(spines.findIndex(label => label.startsWith('읽고 싶은 소설'))).toBeLessThan(spines.findIndex(label => label.startsWith('데미안')));
-    expect(screen.getByText('읽고 싶은 책')).toBeOnTheScreen();
-    expect(screen.getByText('읽는 중')).toBeOnTheScreen();
-    expect(screen.getByText('완독')).toBeOnTheScreen();
+    // 상태 필터는 제목 줄의 [상태] 버튼을 눌러 시트에서 고르고, 세 종류 상태와 권수를 보여 줘요.
+    await fireEvent.press(screen.getByRole('button', { name: '상태 선택, 지금은 전체' }));
+    expect(await screen.findByRole('button', { name: '읽는 중 1권' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '읽고 싶은 책 1권' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '완독 1권' }));
+    // 고른 상태는 제목에 보여요.
+    expect(await screen.findByRole('header', { name: '완독 · 1권' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '상태 선택, 지금은 완독' })).toBeOnTheScreen();
 });
 
 test('FR-04 S-30 책장 책등에서 상세로 이동하고 쪽수·누적 시간·한줄평을 보여 줘요', async () => {

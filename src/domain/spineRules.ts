@@ -159,3 +159,16 @@ export function packShelfRows(items: readonly ShelfItem[], maxWidth: number): Sh
     if (current.items.length > 0) rows.push(current);
     return rows;
 }
+
+/** S-30: 책장 사진 하나(한 쪽)에 들어가는 선반 칸 수 */
+export const SHELVES_PER_CASE = 3;
+
+/** S-30: 위에서부터 센 층 번호를, 몇 번째 책장 쪽(page)의 몇 번째 칸(shelf)인지로 바꾼다. */
+export function shelfSlot(row: number, perCase = SHELVES_PER_CASE): { page: number; shelf: number } {
+    return { page: Math.floor(row / perCase), shelf: row % perCase };
+}
+
+/** S-30: 층 수를 담는 데 필요한 책장 쪽 수. 책이 없어도 빈 책장 한 쪽은 보인다. */
+export function shelfPageCount(rows: number, perCase = SHELVES_PER_CASE): number {
+    return Math.max(1, Math.ceil(rows / perCase));
+}
