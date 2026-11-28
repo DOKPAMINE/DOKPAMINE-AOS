@@ -5,6 +5,9 @@ import { ProgressBar } from '../ProgressBar';
 import { Screen } from '../Screen';
 import { StateView } from '../StateView';
 
+// #134: 뒤로 버튼 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn(), useFonts: () => [true, null] }));
+
 test('FR-03 · S-31 진행 막대는 문구를 접근성에 한 번만 전달하고 퍼센트를 표시하지 않아요', async () => {
     await render(<ProgressBar currentPage={84} totalPages={240} />);
     await fireEvent(screen.getByRole('progressbar'), 'layout', { nativeEvent: { layout: { width: 300 } } });
@@ -55,4 +58,16 @@ test('NFR-07 · S-73 AOS#126 스크롤 없는 화면만 아래쪽 안전 영역�
     // 스크롤 화면은 기존과 같이 아래쪽을 비우지 않는다.
     await view.rerender(<Screen title="스크롤 화면" />);
     expect(edgesOf()).toMatchObject({ top: 'additive', left: 'additive', right: 'additive', bottom: 'off' });
+});
+
+test('NFR-07 · S-81 #134 back을 주면 제목 왼쪽에 44dp 이상 뒤로 버튼이 생기고 주지 않으면 버튼이 없어요', async () => {
+    const onPress = jest.fn();
+    const view = await render(<Screen title="설정" back={{ label: '마이로 돌아가기', onPress }} />);
+    const back = screen.getByRole('button', { name: '마이로 돌아가기' });
+    expect(back).toHaveStyle({ minHeight: 44, minWidth: 44 });
+    expect(screen.getByRole('header', { name: '설정' })).toBeOnTheScreen();
+    await fireEvent.press(back);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    await view.rerender(<Screen title="설정" />);
+    expect(screen.queryByRole('button')).toBeNull();
 });
