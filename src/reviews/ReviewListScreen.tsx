@@ -12,7 +12,7 @@ import { reviewStyles as styles } from './styles';
 import { colors, sizes } from '../theme';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
 import { BookHeader, useBookVisibility } from './BookHeader';
-import { HeaderAction, ReportRow, SeeAllButton } from './ReportRow';
+import { EditIconAction, HeaderAction, ReportRow, SeeAllButton } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
@@ -55,10 +55,11 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     const editOneLine = () => router.push({ pathname: '/book/[id]/review/one-line', params: { id: bookId } });
     const lockedReason = oneLineLocked ? (oneLine ? conflictLockMessage : '동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.') : undefined;
     return <>
-        {/* 한줄평은 책마다 하나라 있으면 "수정", 없으면 "+ 쓰기"다. 카드를 눌러도 수정이고, 삭제는 S-51 수정 화면 안에 있다. */}
+        {/* 한줄평은 책마다 하나라 있으면 연필 아이콘("한줄평 수정"), 없으면 "+ 쓰기"다. 카드를 눌러도 수정이고, 삭제는 S-51 수정 화면 안에 있다. */}
         <Section testID="one-line-section" title="한줄평" action={canWrite
-            ? <HeaderAction label={oneLine ? '한줄평 수정' : '한줄평 쓰기'} text={oneLine ? '수정' : '쓰기'} icon={oneLine ? undefined : 'plus'}
-                disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+            ? oneLine
+                ? <EditIconAction label="한줄평 수정" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+                : <HeaderAction label="한줄평 쓰기" text="쓰기" icon="plus" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
             : undefined}>
             {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
                 : <Text style={styles.placeholder}>아직 한줄평이 없어요.</Text>}

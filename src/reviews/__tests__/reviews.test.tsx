@@ -557,7 +557,9 @@ test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은
     expect(sizes.minTouch).toBeGreaterThanOrEqual(44);
     expect(await screen.findByRole('button', { name: '독후감 쓰기' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     expect(screen.getByRole('button', { name: '독후감 전체 보기, 6개' })).toHaveStyle({ minHeight: sizes.minTouch });
-    expect(screen.getByRole('button', { name: '한줄평 수정' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
+    // 연필 아이콘은 hitSlop으로 아이콘 크기 + 양쪽 hitSlop이 44dp 이상이다.
+    const edit = screen.getByRole('button', { name: '한줄평 수정' });
+    expect(sizes.icon * 0.75 + edit.props.hitSlop * 2).toBeGreaterThanOrEqual(sizes.minTouch);
     expect(screen.getByTestId('one-line-card')).toHaveStyle({ minHeight: sizes.minTouch });
     screen.getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ minHeight: sizes.minTouch }));
     await act(async () => router.push(`${base}/one-line`));
@@ -689,7 +691,12 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(card).toHaveProp('accessibilityRole', 'button');
         expect(card).toHaveProp('accessibilityLabel', '한줄평, 알을 깨고 나오는 이야기');
         expect(within(card).getByText('알을 깨고 나오는 이야기')).toBeOnTheScreen();
-        expect(within(screen.getByTestId('one-line-section')).getByRole('button', { name: '한줄평 수정' })).toBeOnTheScreen();
+        // 제목 줄 오른쪽 "수정"은 글자 대신 muted 연필 아이콘이다.
+        const edit = within(screen.getByTestId('one-line-section')).getByRole('button', { name: '한줄평 수정' });
+        expect(within(edit).queryByText('수정')).toBeNull();
+        const icon = within(edit).getByTestId('one-line-edit-icon', { includeHiddenElements: true });
+        // 아이콘 글꼴 글자로 그려져 크기·색은 글자 스타일로 확인한다(설정 닉네임 연필과 같은 크기·색).
+        expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ color: colors.text.muted, fontSize: sizes.icon * 0.75 });
         // 공개 범위는 책 단위라 한줄평 카드에는 칩이 없고 책 정보 줄에만 있다.
         expect(within(card).queryByTestId('visibility-chip')).toBeNull();
         // 한줄평은 책마다 하나라 있으면 "+ 쓰기"를 숨긴다.
@@ -746,7 +753,7 @@ describe('#146 S-50 감상 화면 개편', () => {
             .toEqual(['독후감 4', '독후감 본문 4', '1970. 1. 1.']);
         // 전체 목록도 감상 화면처럼 행마다 테두리 있는 흰 카드이고 카드 사이를 띄운다.
         screen.getAllByTestId('report-row').forEach(row =>
-            expect(row).toHaveStyle({ backgroundColor: colors.surface.card, borderColor: colors.line.border, padding: spacing.md }));
+            expect(row).toHaveStyle({ backgroundColor: colors.surface.card, borderColor: colors.brand.sand, padding: spacing.md }));
         expect(screen.getByTestId('report-list')).toHaveProp('contentContainerStyle', expect.objectContaining({ gap: spacing.sm }));
     });
 
@@ -863,6 +870,8 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         expect(group).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
         expect(within(group).queryByRole('header')).toBeNull();
         expect(within(group).queryByRole('button', { name: '독후감 쓰기' })).toBeNull();
+        // 카드 각각의 테두리는 바깥 테두리보다 한 단계 진한 sand다.
+        within(group).getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ borderColor: colors.brand.sand }));
         for (const testID of ['one-line-section', 'report-section']) {
             const section = screen.getByTestId(testID);
             expect(section).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
@@ -908,7 +917,9 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         // 누르는 영역은 44dp 이상, 가운데 정렬이고 폭을 꽉 채우지 않는다.
         expect(seeAll).toHaveStyle({ alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch });
         const pill = within(seeAll).getByTestId('report-see-all-pill');
-        expect(pill).toHaveStyle({ borderRadius: radii.pill, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth });
+        expect(pill).toHaveStyle({ borderRadius: radii.pill, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth,
+            backgroundColor: colors.surface.sandSoft, borderColor: colors.brand.sand });
+        expect(within(pill).getByText('전체 보기 (4)')).toHaveStyle({ color: colors.brand.espresso, fontFamily: fontFamilies.medium });
         expect(within(pill).getByText('전체 보기 (4)')).toBeOnTheScreen();
         // 전체 목록 화면에는 이 버튼이 없다.
         await fireEvent.press(seeAll);

@@ -21,6 +21,20 @@ export function HeaderAction({ label, text, icon, onPress, disabled = false, hin
     </Pressable>;
 }
 
+const iconSize = sizes.icon * 0.75;
+
+/**
+ * #146 S-50: 한줄평 제목 줄 오른쪽의 연필 버튼(설정 닉네임 수정과 같은 pencil-outline·크기, muted). 아이콘만 보이고
+ * 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
+ */
+export function EditIconAction({ label, onPress, disabled = false, hint }: { label: string; onPress: () => void; disabled?: boolean; hint?: string }) {
+    return <Pressable testID="one-line-edit" accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={(sizes.minTouch - iconSize) / 2}
+        style={({ pressed }) => [styles.iconAction, (pressed || disabled) && styles.dimmed]}>
+        <MaterialCommunityIcons testID="one-line-edit-icon" name="pencil-outline" size={iconSize} color={colors.text.muted} {...hiddenIcon} />
+    </Pressable>;
+}
+
 /**
  * #146 S-50: 독후감 한 행(테두리 있는 흰 카드 하나). 첫 줄 "독후감 N"(굵게), 둘째 줄 미리보기 1줄, 맨 아래 처음 쓴 날짜(작게, muted).
  * 카드 전체를 누르면 독후감 상세를 연다. 번호는 쓴 순서(가장 오래된 것이 1)다(#95).
@@ -48,7 +62,7 @@ export function SeeAllButton({ count, onPress }: { count: number; onPress: () =>
         style={({ pressed }) => [styles.seeAllTouch, pressed && styles.dimmed]}>
         <View testID="report-see-all-pill" style={styles.seeAll}>
             <Text style={styles.seeAllText}>전체 보기 ({count})</Text>
-            <MaterialCommunityIcons name="chevron-right" size={sizes.icon * 0.75} color={colors.text.muted} {...hiddenIcon} />
+            <MaterialCommunityIcons name="chevron-right" size={sizes.icon * 0.75} color={colors.brand.espresso} {...hiddenIcon} />
         </View>
     </Pressable>;
 }

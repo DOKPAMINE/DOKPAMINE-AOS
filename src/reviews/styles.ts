@@ -53,15 +53,19 @@ export const reviewStyles = StyleSheet.create({
     reportList: { gap: spacing.sm },
     // #146 감상 화면에서는 제목 줄을 뺀 독후감 카드들(과 전체 보기)만 바탕색 없이 얇은 border 색 테두리 하나로 감싼다. 안쪽 패딩 spacing.md.
     reportBorder: { padding: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border },
+    // 카드 테두리는 바깥 테두리(line.border)보다 한 단계 진한 brand.sand다.
     reportRow: { minHeight: sizes.minTouch, justifyContent: 'center', gap: spacing.xs, padding: spacing.md,
-        borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, backgroundColor: colors.surface.card },
+        borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand, backgroundColor: colors.surface.card },
     reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
     // "전체 보기 (N) ›": 마지막 카드 아래 가운데, 글자 크기만큼의 알약(좌우 spacing.md). 누르는 영역(seeAllTouch)은 44dp 이상이다.
     seeAllTouch: { alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },
+    // 알약은 sandSoft 바탕에 sand 테두리, 글자·아이콘은 espresso(medium)로 잘 보이게 한다.
     seeAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
         paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.line.border, backgroundColor: colors.surface.card },
-    seeAllText: { ...typography.label, color: colors.brand.espresso, textAlign: 'center' },
+        borderColor: colors.brand.sand, backgroundColor: colors.surface.sandSoft },
+    seeAllText: { ...typography.label, fontFamily: fontFamilies.medium, color: colors.brand.espresso, textAlign: 'center' },
+    // 한줄평 제목 줄 연필 버튼. 아이콘만 보이고 누르는 영역은 hitSlop으로 44dp 이상이다.
+    iconAction: { alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     // 책 정보 줄 저자 아래 공개/비공개 칩. 글자 크기만큼만 차지하고 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,
