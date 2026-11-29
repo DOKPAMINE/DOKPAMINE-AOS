@@ -8,6 +8,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { Camera } from 'expo-camera';
 import * as Notifications from 'expo-notifications';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import RootLayout from '../../../app/_layout';
 import My from '../../../app/(tabs)/my';
 import Settings from '../../../app/settings';
@@ -26,7 +27,7 @@ import { createRecordRepository, type RecordRepository } from '../../db/reposito
 import { memorySQLite } from '../../db/__tests__/sqliteAdapter';
 import { subscribeSyncState } from '../../sync';
 import type { BookRecord } from '../../db/schema';
-import { colors, sizes, typography } from '../../theme';
+import { colors, sizes, spacing, typography } from '../../theme';
 import { reviewPreferences } from '../preferences';
 
 // 첫 render가 react-native 컴포넌트 로딩을 떠안아 시간 제한을 넘지 않도록 파일 로딩 단계에서 불러온다(#103).
@@ -399,19 +400,93 @@ test('FR-08 S-81 공개 범위 저장 실패는 기존 선택과 기존 감상�
     expect(reviewPreferences.load('reader')).toBe('PRIVATE');
 });
 
-test.each([false, true])('FR-15 S-81 참여 상태=%s 스위치는 확인 화면을 열고 확인 후에만 변경해요', async participating => {
+/** #134 FR-15 S-81: 알림창 버튼을 누른다. */
+type AlertSpy = jest.SpyInstance<void, Parameters<typeof Alert.alert>>;
+const pressAlertButton = async (alert: AlertSpy, text: string) => {
+    const buttons = alert.mock.calls[alert.mock.calls.length - 1][2];
+    await act(async () => { buttons?.find(button => button.text === text)?.onPress?.(); });
+};
+
+test.each([
+    [false, '랭킹에 참여할까요?', '이번 주 타이머 독서 시간·순위와 닉네임이 다른 사용자에게 보여요. 언제든 끌 수 있어요.', '참여하기'],
+    [true, '랭킹 참여를 그만할까요?', '랭킹에서 내 이름이 빠져요. 저장한 독서 기록은 그대로예요. 다시 켜면 다시 보여요.', '그만하기'],
+])('FR-15 S-81 참여 상태=%s 스위치는 다른 화면으로 가지 않고 확인 알림창으로 묻고 확인하면 저장해요', async (participating, title, message, confirm) => {
+    const alert = jest.spyOn(Alert, 'alert');
     account.rankingOptIn = participating;
     await renderRouter(routes, { initialUrl: '/settings' });
     await waitForParticipation(participating);
     await fireEvent(rankingSwitch(), 'valueChange', !participating);
-    const confirm = participating ? '참여 중단하기' : '동의하고 참여하기';
-    await screen.findByRole('button', { name: confirm });
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert).toHaveBeenCalledWith(title, message, [expect.objectContaining({ text: '취소', style: 'cancel' }), expect.objectContaining({ text: confirm })]);
+    expect(screen).toHavePathname('/settings');
     expect(patchMe).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: confirm }));
-    // AOS#126: 확인 후에는 랭킹이 아니라 설정으로 돌아와 바뀐 참여 상태를 보여 준다.
+    await pressAlertButton(alert, confirm);
     await waitForParticipation(!participating);
     expect(screen).toHavePathname('/settings');
+    expect(patchMe).toHaveBeenCalledTimes(1);
     expect(patchMe).toHaveBeenCalledWith({ rankingOptIn: !participating });
+});
+
+test.each([false, true])('FR-15 S-81 참여 상태=%s 알림창에서 [취소]하면 요청하지 않고 스위치는 그대로예요', async participating => {
+    const alert = jest.spyOn(Alert, 'alert');
+    account.rankingOptIn = participating;
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await waitForParticipation(participating);
+    await fireEvent(rankingSwitch(), 'valueChange', !participating);
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    await pressAlertButton(alert, '취소');
+    await waitForParticipation(participating);
+    expect(patchMe).not.toHaveBeenCalled();
+});
+
+test('FR-15 S-81 참여 저장이 실패하면 스위치는 원래대로이고 안내를 보여 주며 다시 시도할 수 있어요', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    jest.mocked(patchMe).mockRejectedValueOnce(new ApiError('http', 'INTERNAL_ERROR', '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.', 500));
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await waitForParticipation(false);
+    await fireEvent(rankingSwitch(), 'valueChange', true);
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    await pressAlertButton(alert, '참여하기');
+    expect(await screen.findByText('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeOnTheScreen();
+    await waitForParticipation(false);
+    await fireEvent(rankingSwitch(), 'valueChange', true);
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+    // 새로 시도하면 이전 오류 안내는 지운다.
+    expect(screen.queryByText('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeNull();
+    await pressAlertButton(alert, '참여하기');
+    await waitForParticipation(true);
+    expect(patchMe).toHaveBeenCalledTimes(2);
+});
+
+test('FR-15 S-81 참여 저장 중에는 스위치가 비활성이라 다시 눌러도 알림창과 요청이 늘지 않아요', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    let resolve: (value: typeof account) => void = () => {};
+    jest.mocked(patchMe).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await waitForParticipation(false);
+    await fireEvent(rankingSwitch(), 'valueChange', true);
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    await pressAlertButton(alert, '참여하기');
+    await waitFor(() => expect(rankingSwitch().props.accessibilityState).toEqual({ checked: false, disabled: true }));
+    expect(rankingSwitch()).toBeDisabled();
+    await fireEvent(rankingSwitch(), 'valueChange', true);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(patchMe).toHaveBeenCalledTimes(1);
+    await act(async () => { resolve({ ...account, rankingOptIn: true }); });
+    await waitForParticipation(true);
+});
+
+test('FR-15 S-81 NFR-06 알림창에서 확인한 뒤 연결이 끊겼으면 요청하지 않고 오프라인 안내를 보여 줘요', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await waitForParticipation(false);
+    await fireEvent(rankingSwitch(), 'valueChange', true);
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    jest.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: false } as NetInfoState);
+    await pressAlertButton(alert, '참여하기');
+    expect(await screen.findByText(offlineMessage)).toBeOnTheScreen();
+    await waitForParticipation(false);
+    expect(patchMe).not.toHaveBeenCalled();
 });
 
 test.each(['consent', 'withdraw'])('FR-15 S-74 S-75 AOS#126 %s에서 설정으로 돌아가면 참여를 변경하지 않아요', async route => {
@@ -424,13 +499,15 @@ test.each(['consent', 'withdraw'])('FR-15 S-74 S-75 AOS#126 %s에서 설정으�
     expect(patchMe).not.toHaveBeenCalled();
 });
 
-test('NFR-06 S-81 오프라인 스위치는 1초 안에 안내하고 참여 요청과 화면 이동을 막아요', async () => {
+test('NFR-06 S-81 오프라인 스위치는 1초 안에 안내하고 알림창·참여 요청·화면 이동을 막아요', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
     await renderRouter(routes, { initialUrl: '/settings' });
     await waitForParticipation(false);
     jest.mocked(NetInfo.fetch).mockImplementation(() => new Promise(() => {}));
     await fireEvent(rankingSwitch(), 'valueChange', true);
     expect(await screen.findByText(offlineMessage, {}, { timeout: 900 })).toBeOnTheScreen();
     expect(screen).toHavePathname('/settings');
+    expect(alert).not.toHaveBeenCalled();
     expect(patchMe).not.toHaveBeenCalled();
 });
 
@@ -453,11 +530,11 @@ test('NFR-04 NFR-06 S-80 오프라인 재진입도 저장한 닉네임과 로컬
 test('NFR-07 NFR-08 S-81 권한 조회만 하고 시스템 설정에서 돌아오면 상태를 갱신해요', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
     await renderRouter(routes, { initialUrl: '/settings' });
-    expect(await screen.findByLabelText('카메라 거절됨')).toBeOnTheScreen();
-    expect(screen.getByLabelText('알림 아직 요청하지 않음')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('카메라 허용 안 됨')).toBeOnTheScreen();
+    expect(screen.getByLabelText('알림 아직 묻지 않음')).toBeOnTheScreen();
     expect(Camera.requestCameraPermissionsAsync).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: '시스템 설정 열기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '시스템 설정에서 권한 바꾸기' }));
     expect(openSettings).toHaveBeenCalledTimes(1);
     jest.mocked(Camera.getCameraPermissionsAsync).mockResolvedValue({ status: 'granted' } as Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>);
     await act(async () => { activeCallbacks.forEach(callback => callback('active')); });
@@ -746,27 +823,48 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(screen).toHavePathname('/my');
     });
 
-    test('FR-10 S-81 카드마다 "계정"·"감상 공개"·"랭킹"·"권한" 묶음 제목이 header 역할로 있어요', async () => {
+    test('FR-10 S-81 카드마다 "계정"·"감상 공개"·"랭킹"·"권한" 묶음 제목이 header 역할로 있고 랭킹 카드에는 설명 문구가 없어요', async () => {
         await renderRouter(routes, { initialUrl: '/settings' });
         await screen.findByText('reader_01');
         for (const title of ['계정', '감상 공개', '랭킹', '권한']) expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
-        expect(screen.getByText('켜면 이번 주 타이머 독서 시간이 닉네임과 함께 랭킹에 보여요.')).toBeOnTheScreen();
+        expect(screen.getByText('독서왕 랭킹 참여')).toBeOnTheScreen();
+        expect(screen.queryByText(/켜면 이번 주/)).toBeNull();
     });
 
-    test('FR-08 S-81 공개 범위는 같은 폭의 한 덩어리 선택 버튼이고 선택은 진한 바탕과 selected로 전달하며 "(선택됨)" 글자가 없어요', async () => {
+    test('FR-10 S-81 카드는 목록형이라 아이디 줄과 닉네임 줄 사이에 line.border 구분선이 있고 줄은 44dp 이상이에요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        const idRow = (await screen.findByText('reader_01')).parent!;
+        const card = idRow.parent!;
+        const children = card.children.filter(child => typeof child !== 'string');
+        const flat = (element: typeof idRow) => StyleSheet.flatten(element.props.style);
+        expect(flat(idRow).minHeight).toBeGreaterThanOrEqual(44);
+        const divider = children[children.indexOf(idRow) + 1];
+        expect(typeof divider === 'string' ? undefined : flat(divider)).toMatchObject({ height: 1, backgroundColor: colors.line.border });
+        expect(flat(card)).toMatchObject({ paddingVertical: spacing.xs, gap: 0 });
+    });
+
+    test('FR-08 S-81 감상 공개는 "새 감상 기본 공개" 줄 오른쪽 작은 알약 선택 버튼이고 선택 상태·44dp 이상 누름 영역·저장이 유지돼요', async () => {
         await renderRouter(routes, { initialUrl: '/settings' });
         const privateButton = await screen.findByRole('button', { name: '나만 보기' });
         const publicButton = screen.getByRole('button', { name: '공개' });
+        expect(screen.getByText('새 감상 기본 공개')).toBeOnTheScreen();
+        expect(screen.getByText('이미 쓴 감상은 바뀌지 않아요.')).toBeOnTheScreen();
         expect(screen.queryByText(/선택됨/)).toBeNull();
-        expect(screen.getByText('이미 쓴 감상의 공개 범위는 바뀌지 않아요.')).toBeOnTheScreen();
+        expect(StyleSheet.flatten(screen.getByTestId('visibility-pill').props.style).backgroundColor).toBe(colors.surface.sandSoft);
         const flat = (element: typeof privateButton) => StyleSheet.flatten(element.props.style);
-        expect(privateButton.parent).toBe(publicButton.parent);
-        expect(flat(privateButton).flex).toBe(1);
-        expect(flat(publicButton).flex).toBe(1);
-        expect(flat(privateButton).minHeight).toBeGreaterThanOrEqual(44);
+        for (const button of [privateButton, publicButton]) {
+            // 보이는 높이는 작아도 hitSlop을 더한 누름 높이는 44dp 이상이다.
+            const { top = 0, bottom = 0 } = button.props.hitSlop ?? {};
+            expect((flat(button).minHeight as number) + top + bottom).toBeGreaterThanOrEqual(44);
+            expect(flat(button).minWidth).toBeGreaterThanOrEqual(44);
+            expect(flat(button).flex).toBeUndefined();
+        }
         expect(privateButton).toBeSelected();
+        expect(publicButton).not.toBeSelected();
         expect(flat(privateButton).backgroundColor).toBe(colors.brand.espresso);
-        expect(flat(publicButton).backgroundColor).not.toBe(colors.brand.espresso);
+        expect(StyleSheet.flatten(within(privateButton).getByText('나만 보기').props.style))
+            .toMatchObject({ color: colors.surface.paper, fontSize: typography.caption.fontSize });
+        expect(flat(publicButton).backgroundColor).toBeUndefined();
         await fireEvent.press(publicButton);
         expect(screen.getByRole('button', { name: '공개' })).toBeSelected();
         expect(screen.getByRole('button', { name: '나만 보기' })).not.toBeSelected();
@@ -779,58 +877,76 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
     };
     const cameraFallback = '허용하지 않아도 직접 입력할 수 있어요.';
     const notificationFallback = '허용하지 않아도 앱 안 안내를 볼 수 있어요.';
+    const iconOf = (name: string) => screen.getByTestId(`permission-icon-${name}`, hidden);
+    const glyph = (name: keyof typeof MaterialCommunityIcons.glyphMap) => String.fromCodePoint(Number(MaterialCommunityIcons.glyphMap[name]));
 
-    test('FR-10 S-81 권한이 모두 허용되면 큰 버튼 대신 작은 "시스템 설정에서 바꾸기 ›" 링크(44dp 이상)만 보이고 누르면 시스템 설정을 열어요', async () => {
+    test('FR-10 S-81 묶음 제목 "권한" 오른쪽 "시스템 설정 ›" 링크(버튼·라벨·44dp 이상)를 누르면 시스템 설정을 열어요', async () => {
         const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
         grantPermissions('granted', 'granted');
         await renderRouter(routes, { initialUrl: '/settings' });
-        expect(await screen.findByLabelText('카메라 허용됨')).toBeOnTheScreen();
-        expect(screen.getByLabelText('알림 허용됨')).toBeOnTheScreen();
-        expect(screen.queryByText(/사용해요\./)).toBeNull();
-        expect(screen.queryByRole('button', { name: '시스템 설정 열기' })).toBeNull();
-        expect(screen.queryByText(cameraFallback)).toBeNull();
-        expect(screen.queryByText(notificationFallback)).toBeNull();
+        await screen.findByLabelText('카메라 허용됨');
         const link = screen.getByRole('button', { name: '시스템 설정에서 권한 바꾸기' });
-        expect(link).toHaveTextContent('시스템 설정에서 바꾸기 ›');
+        expect(link).toHaveTextContent('시스템 설정 ›');
+        // 묶음 제목과 같은 줄에 있다.
+        expect(link.parent).toBe(screen.getByRole('header', { name: '권한' }).parent);
         const style = StyleSheet.flatten(typeof link.props.style === 'function' ? link.props.style({ pressed: false }) : link.props.style);
-        expect(style.minHeight).toBeGreaterThanOrEqual(44);
+        const { top = 0, bottom = 0 } = link.props.hitSlop ?? {};
+        expect((style.minHeight as number) + top + bottom).toBeGreaterThanOrEqual(44);
         expect(style.minWidth).toBeGreaterThanOrEqual(44);
         await fireEvent.press(link);
         expect(openSettings).toHaveBeenCalledTimes(1);
     });
 
-    test.each([['카메라', 'denied', 'granted'], ['알림', 'granted', 'denied']])('FR-10 S-81 %s 권한이 거부되면 큰 "시스템 설정 열기" 버튼만 보이고 누르면 시스템 설정을 열어요', async (_name, camera, notifications) => {
-        const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    test.each([['granted', 'granted'], ['denied', 'undetermined']])('FR-10 S-81 권한 상태(카메라 %s, 알림 %s)와 관계없이 큰 "시스템 설정 열기" 버튼과 카드 안 작은 링크는 없어요', async (camera, notifications) => {
         grantPermissions(camera, notifications);
         await renderRouter(routes, { initialUrl: '/settings' });
-        await fireEvent.press(await screen.findByRole('button', { name: '시스템 설정 열기' }));
-        expect(openSettings).toHaveBeenCalledTimes(1);
-        expect(screen.queryByRole('button', { name: '시스템 설정에서 권한 바꾸기' })).toBeNull();
+        await screen.findByRole('button', { name: '시스템 설정에서 권한 바꾸기' });
+        await waitFor(() => expect(screen.queryByLabelText(/확인 중/)).toBeNull());
+        expect(screen.queryByRole('button', { name: '시스템 설정 열기' })).toBeNull();
+        expect(screen.queryByText('시스템 설정에서 바꾸기 ›')).toBeNull();
+        expect(screen.getAllByRole('button', { name: '시스템 설정에서 권한 바꾸기' })).toHaveLength(1);
     });
 
-    test('FR-10 S-81 카메라가 거부되면 카메라 줄 아래에만 직접 입력 안내가 보이고 용도 설명 줄은 없어요', async () => {
-        grantPermissions('denied', 'granted');
+    test('FR-10 S-81 허용된 권한은 check-circle-outline 아이콘과 "허용됨"(text.muted)이고 대체 안내가 없어요', async () => {
+        grantPermissions('granted', 'granted');
         await renderRouter(routes, { initialUrl: '/settings' });
-        expect(await screen.findByText(cameraFallback)).toBeOnTheScreen();
-        expect(screen.queryByText(notificationFallback)).toBeNull();
-        expect(screen.queryByText('바코드 스캔에 사용해요.')).toBeNull();
-        expect(screen.queryByText('타이머 진행 알림에 사용해요.')).toBeNull();
-    });
-
-    test('FR-10 S-81 알림이 거부되면 알림 줄 아래에만 앱 안 안내가 보이고 용도 설명 줄은 없어요', async () => {
-        grantPermissions('granted', 'denied');
-        await renderRouter(routes, { initialUrl: '/settings' });
-        expect(await screen.findByText(notificationFallback)).toBeOnTheScreen();
+        const row = await screen.findByLabelText('카메라 허용됨');
+        expect(screen.getByLabelText('알림 허용됨')).toBeOnTheScreen();
+        expect(StyleSheet.flatten(within(row).getByText('허용됨').props.style).color).toBe(colors.text.muted);
+        expect(iconOf('카메라')).toHaveProp('accessible', false);
+        expect(StyleSheet.flatten(iconOf('카메라').props.style)).toMatchObject({ color: colors.text.muted, fontSize: sizes.icon * 0.6 });
+        expect(iconOf('카메라')).toHaveTextContent(glyph('check-circle-outline'));
         expect(screen.queryByText(cameraFallback)).toBeNull();
+        expect(screen.queryByText(notificationFallback)).toBeNull();
         expect(screen.queryByText(/사용해요\./)).toBeNull();
     });
 
-    test('FR-10 S-81 아직 요청하지 않은 권한은 큰 버튼은 보이지만 거부가 아니라 대체 방법 안내는 보이지 않아요', async () => {
+    test('FR-10 S-81 거부된 카메라는 alert-circle-outline 아이콘과 "허용 안 됨"(state.error)이고 그 줄 아래에만 직접 입력 안내가 보여요', async () => {
+        grantPermissions('denied', 'granted');
+        await renderRouter(routes, { initialUrl: '/settings' });
+        const row = await screen.findByLabelText('카메라 허용 안 됨');
+        expect(StyleSheet.flatten(within(row).getByText('허용 안 됨').props.style).color).toBe(colors.state.error);
+        expect(StyleSheet.flatten(iconOf('카메라').props.style)).toMatchObject({ color: colors.state.error, fontSize: sizes.icon * 0.6 });
+        expect(iconOf('카메라')).toHaveTextContent(glyph('alert-circle-outline'));
+        expect(screen.getByText(cameraFallback)).toBeOnTheScreen();
+        expect(screen.queryByText(notificationFallback)).toBeNull();
+    });
+
+    test('FR-10 S-81 거부된 알림은 "허용 안 됨"이고 그 줄 아래에만 앱 안 안내가 보여요', async () => {
+        grantPermissions('granted', 'denied');
+        await renderRouter(routes, { initialUrl: '/settings' });
+        expect(await screen.findByLabelText('알림 허용 안 됨')).toBeOnTheScreen();
+        expect(screen.getByText(notificationFallback)).toBeOnTheScreen();
+        expect(screen.queryByText(cameraFallback)).toBeNull();
+    });
+
+    test('FR-10 S-81 아직 요청하지 않은 권한은 아이콘과 "아직 묻지 않음"(text.muted)이고 대체 안내는 보이지 않아요', async () => {
         grantPermissions('granted', 'undetermined');
         await renderRouter(routes, { initialUrl: '/settings' });
-        expect(await screen.findByRole('button', { name: '시스템 설정 열기' })).toBeOnTheScreen();
+        const row = await screen.findByLabelText('알림 아직 묻지 않음');
+        expect(StyleSheet.flatten(within(row).getByText('아직 묻지 않음').props.style).color).toBe(colors.text.muted);
+        expect(StyleSheet.flatten(iconOf('알림').props.style).color).toBe(colors.text.muted);
         expect(screen.queryByText(notificationFallback)).toBeNull();
-        expect(screen.queryByRole('button', { name: '시스템 설정에서 권한 바꾸기' })).toBeNull();
     });
 
     test('FR-10 S-81 로그아웃은 맨 아래 오류 글자색 버튼이고 누르면 확인 대화상자가 나와요', async () => {
@@ -849,7 +965,7 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(screen.queryByText(/앱 버전/)).toBeNull();
     });
 
-    test('FR-10 S-81 닉네임 옆은 "바꾸기" 글자 대신 펜 아이콘 버튼(역할·라벨·44×44 이상)이고 누르면 입력 칸이 열려요', async () => {
+    test('FR-10 S-81 닉네임 옆은 책 상세 편집과 같은 크기(sizes.icon * 0.75)·text.muted 펜 아이콘 버튼(역할·라벨·44×44 이상)이고 누르면 입력 칸이 열려요', async () => {
         await renderRouter(routes, { initialUrl: '/settings' });
         const pen = await screen.findByRole('button', { name: '닉네임 바꾸기' });
         expect(screen.queryByText('바꾸기')).toBeNull();
@@ -858,7 +974,7 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(style.minWidth).toBeGreaterThanOrEqual(44);
         const icon = within(pen).getByTestId('nickname-edit-icon', hidden);
         expect(icon).toHaveProp('accessible', false);
-        expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ color: colors.brand.espresso, fontSize: sizes.icon });
+        expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ color: colors.text.muted, fontSize: sizes.icon * 0.75 });
         await fireEvent.press(pen);
         expect(screen.getByLabelText('새 닉네임').props.value).toBe('책산책');
     });

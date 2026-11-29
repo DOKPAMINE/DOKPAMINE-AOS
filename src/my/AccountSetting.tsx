@@ -57,17 +57,18 @@ export function AccountSetting({ profile, onSaved }: { profile: MeResponse | nul
         } finally { savingRef.current = false; setSaving(false); }
     };
 
-    return <Card>
-        <View style={styles.field}>
+    return <Card compact>
+        <View style={styles.row}>
             <Text style={styles.fieldLabel}>아이디</Text>
             <Text style={styles.fieldValue}>{profile ? profile.username ?? '확인하지 못했어요' : '계정 정보를 확인해 주세요'}</Text>
         </View>
-        <View style={styles.field}>
+        <View style={styles.divider} />
+        <View style={styles.row}>
             <Text style={styles.fieldLabel}>닉네임</Text>
             <Text style={styles.fieldValue}>{profile?.nickname ?? '계정 정보를 확인해 주세요'}</Text>
             {profile && !editing && <Pressable accessibilityRole="button" accessibilityLabel="닉네임 바꾸기" onPress={open}
                 style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-                <MaterialCommunityIcons testID="nickname-edit-icon" name="pencil-outline" size={sizes.icon} color={colors.brand.espresso} accessible={false} />
+                <MaterialCommunityIcons testID="nickname-edit-icon" name="pencil-outline" size={sizes.icon * 0.75} color={colors.text.muted} accessible={false} />
             </Pressable>}
         </View>
         {profile && editing && <View style={styles.editor}>
