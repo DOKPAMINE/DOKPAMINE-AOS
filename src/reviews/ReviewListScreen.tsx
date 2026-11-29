@@ -9,9 +9,8 @@ import { requestMixedVisibilityCheck } from './mixedVisibilityCheck';
 import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
-import { confirmDelete } from './CardActions';
-import { removeReviewKeepingVisibility } from './removeReview';
-import { BookHeader, HeaderAction, ReportRow, VisibilityChip } from './ReportRow';
+import { BookHeader } from './BookHeader';
+import { HeaderAction, ReportRow, VisibilityChip } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
@@ -21,7 +20,6 @@ import { BookHeader, HeaderAction, ReportRow, VisibilityChip } from './ReportRow
 export function ReviewListScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const { records, retry } = useReviewRecords(id);
-    const [deleteError, setDeleteError] = useState(false);
     // #140 책이 지워졌으면 마이로, 아니면 책 상세로 제목 줄 < 버튼이 돌아간다.
     const back = records.kind === 'ready' && !records.book
         ? () => router.dismissTo('/(tabs)/my')
@@ -31,38 +29,28 @@ export function ReviewListScreen() {
             <StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책인지 확인해 주세요." />
         ) : <>
             <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} />
-            {deleteError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
-                삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.
-            </Text>}
             {records.conflicts.length > 0 && <View style={styles.section}>
                 {records.conflicts.map(review => <ReviewConflictCard key={review.id} review={review} repository={records.repository} />)}
             </View>}
             <ReviewSections bookId={id} canWrite={Boolean(records.book)} reviews={records.reviews.filter(review => !review.conflict)}
-                oneLineLocked={hasOneLineConflict(records.conflicts)} repository={records.repository} onDeleteError={setDeleteError} />
+                oneLineLocked={hasOneLineConflict(records.conflicts)} />
         </>}
     </Screen>;
 }
 
 /** S-50: 책의 한줄평 카드 하나와 최근 독후감 3개. 쓰기·수정은 S-51·S-53을 그대로 쓴다. */
-function ReviewSections({ bookId, canWrite, reviews, oneLineLocked, repository, onDeleteError }: {
-    bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean; repository: RecordRepository; onDeleteError: (failed: boolean) => void;
+function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
+    bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean;
 }) {
     const oneLine = bookOneLine(reviews);
     const reports = numberedBookReports(reviews);
     const preview = reportPreview(reports);
     const editOneLine = () => router.push({ pathname: '/book/[id]/review/one-line', params: { id: bookId } });
-    // #91: 한줄평 삭제는 확인 뒤 tombstone으로 남긴다. 실패하면 카드를 그대로 두고 알린다.
-    const removeOneLine = () => confirmDelete(() => {
-        try { removeReviewKeepingVisibility(repository, bookId, () => repository.reviews.deleteOneLine(bookId)); onDeleteError(false); }
-        catch { onDeleteError(true); }
-    });
     const lockedReason = oneLineLocked ? (oneLine ? conflictLockMessage : '동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.') : undefined;
     return <>
         <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>한줄평</Text>
-                {canWrite && oneLine && <HeaderAction label="한줄평 삭제" text="삭제" disabled={oneLineLocked} hint={lockedReason} onPress={removeOneLine} />}
-            </View>
+            {/* #146 한줄평 삭제는 카드를 눌러 연 S-51 수정 화면 안에 있다. */}
+            <Text accessibilityRole="header" style={styles.sectionTitle}>한줄평</Text>
             <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
             {canWrite && lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
         </View>
@@ -76,7 +64,7 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked, repository, 
             </View>
             {reports.length === 0 ? <StateView kind="empty" message="아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요." />
                 : <View style={styles.reportList}>
-                    {preview.items.map(({ report, number }) => <ReportRow key={report.id} bookId={bookId} report={report} number={number} />)}
+                    {preview.items.map(({ report }) => <ReportRow key={report.id} bookId={bookId} report={report} />)}
                 </View>}
         </View>
     </>;

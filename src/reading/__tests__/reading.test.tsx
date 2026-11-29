@@ -38,17 +38,17 @@ const t0 = Date.parse('2026-11-02T01:00:00Z');
 const book: SaveInput<BookRecord> = { id, title: '데미안', author: '헤르만 헤세', isbn: null, publisher: null, totalPages: 240, currentPage: 84, genre: '소설/시', status: 'READING', coverUrl: null, sideCoverUrl: null, yes24ProductUrl: null, catalogPending: false, completedCount: 0, completedAt: null };
 let memory: ReturnType<typeof memorySQLite>;
 let prepared: Awaited<ReturnType<typeof prepareRecordDatabase>>;
-const routes = { 'reading-start': ReadingScreen, '(tabs)/index': () => <Text>홈</Text>, 'book/[id]/index': () => <Text>책 상세</Text>, 'book/[id]/review/index': () => <Text>감상과 문장</Text> };
+const routes = { 'reading-start': ReadingScreen, '(tabs)/index': () => <Text>홈</Text>, 'book/[id]/index': () => <Text>책 상세</Text>, 'book/[id]/review/index': () => <Text>감상</Text> };
 /** #142 S-45: 저장에 성공하면 감상 이동을 묻는 알림창이 뜨고, 그 버튼을 눌러요. */
 const pressSavedAlert = async (text: '나중에' | '감상 쓰기') => {
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('독서 기록을 저장했어요', '지금 감상을 남길까요?', expect.any(Array), { cancelable: false }));
     const button = jest.mocked(Alert.alert).mock.calls.at(-1)![2]!.find(item => item.text === text)!;
     await act(() => button.onPress!());
 };
-/** #63 / S-50: 알림창에서 감상 쓰기를 누르면 이 책의 감상과 문장 화면으로 이동해요. */
+/** #63 / S-50: 알림창에서 감상 쓰기를 누르면 이 책의 감상 화면으로 이동해요. */
 const expectReviewScreen = async () => {
     await pressSavedAlert('감상 쓰기');
-    expect(await screen.findByText('감상과 문장')).toBeOnTheScreen();
+    expect(await screen.findByText('감상')).toBeOnTheScreen();
     expect(screen).toHavePathname(`/book/${id}/review`);
 };
 const open = () => renderRouter(routes, { initialUrl: `/reading-start?bookId=${id}` });
@@ -329,7 +329,7 @@ test('#142 FR-03 S-45 S-50 저장 후 알림창에서 감상 쓰기를 누르면
     await open();
     await saveFinishedReading();
     expect(prepared.repository.sessions.get(sessionId)?.endPage).toBe(120);
-    expect(screen.queryByText('감상과 문장')).toBeNull();
+    expect(screen.queryByText('감상')).toBeNull();
     await expectReviewScreen();
     expect(Alert.alert).toHaveBeenCalledTimes(1);
 });
@@ -350,7 +350,7 @@ test.each([
     await pressSavedAlert('나중에');
     expect(await screen.findByText(screenText)).toBeOnTheScreen();
     expect(screen).toHavePathname(pathname);
-    expect(screen.queryByText('감상과 문장')).toBeNull();
+    expect(screen.queryByText('감상')).toBeNull();
 });
 
 const finishedAt120 = () => readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });

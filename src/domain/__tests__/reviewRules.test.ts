@@ -1,4 +1,4 @@
-import { REPORT_PAGE_SIZE, bookOneLine, bookReports, bookVisibility, numberedBookReports, reportHeading, reportPage, reportPreview, hasOneLineConflict, mixedVisibilityBooks, needsPublishConfirm, oneLineSchema, planOneLineSave, planReportSave, planReviewPartDelete, reportSchema, visibilityToKeepAfterDelete } from '../reviewRules';
+import { REPORT_PAGE_SIZE, bookOneLine, bookReports, bookVisibility, numberedBookReports, reportDate, reportHeading, reportPage, reportPreview, hasOneLineConflict, mixedVisibilityBooks, needsPublishConfirm, oneLineSchema, planOneLineSave, planReportSave, planReviewPartDelete, reportSchema, visibilityToKeepAfterDelete } from '../reviewRules';
 import { KST_OFFSET_MS } from '../kstDate';
 
 const entry = (id: string, oneLine: string | null, body: string | null, createdAt: number, updatedAt = createdAt) =>
@@ -135,6 +135,10 @@ describe('#95 S-50 독후감 번호와 날짜', () => {
     test('카드 문구는 "독후감 1 · 2026. 11. 15." 형식이고 스크린리더는 "독후감 1, 2026년 11월 15일"로 읽어요', () => {
         expect(reportHeading(1, kst(2026, 10, 15, 9, 30))).toEqual({ text: '독후감 1 · 2026. 11. 15.', label: '독후감 1, 2026년 11월 15일' });
         expect(reportHeading(12, kst(2026, 0, 5))).toEqual({ text: '독후감 12 · 2026. 1. 5.', label: '독후감 12, 2026년 1월 5일' });
+    });
+    test('#146 S-50 감상 화면의 독후감 날짜는 번호 없이 "2026. 11. 15."이고 스크린리더는 "2026년 11월 15일"로 읽어요', () => {
+        expect(reportDate(kst(2026, 10, 15, 9, 30))).toEqual({ text: '2026. 11. 15.', label: '2026년 11월 15일' });
+        expect(reportDate(kst(2026, 10, 16, 0, 0)).text).toBe('2026. 11. 16.');
     });
     test('날짜는 기기 시간대와 상관없이 KST 자정을 경계로 바뀌어요', () => {
         expect(reportHeading(1, kst(2026, 10, 15, 23, 59, 59, 999)).text).toBe('독후감 1 · 2026. 11. 15.');

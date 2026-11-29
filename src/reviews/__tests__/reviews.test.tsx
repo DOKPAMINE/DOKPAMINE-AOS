@@ -11,7 +11,7 @@ import { createRecordRepository, type RecordRepository } from '../../db/reposito
 import { memorySQLite } from '../../db/__tests__/sqliteAdapter';
 import { tokenStorage } from '../../api/tokenStorage';
 import { bookVisibilityPreferences, reviewPreferences } from '../../my/preferences';
-import { sizes } from '../../theme';
+import { colors, radii, sizes } from '../../theme';
 import { KST_OFFSET_MS } from '../../domain/kstDate';
 
 // #140: 제목 줄 < 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
@@ -327,7 +327,7 @@ describe('#91 감상 수정과 삭제', () => {
     test('#146 FR-07 S-50 S-53 독후감 상세의 수정은 기존 본문을 채워 열고 저장하면 상세로 돌아와 같은 독후감이 바뀌어요', async () => {
         repository.reviews.save({ id: reportId, bookId, oneLine: null, body: '처음 독후감', visibility: 'PUBLIC', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
-        await fireEvent.press(await screen.findByRole('button', { name: /^독후감 1, .*처음 독후감$/ }));
+        await fireEvent.press(await screen.findByRole('button', { name: /, 공개, 처음 독후감$/ }));
         await fireEvent.press(await screen.findByRole('button', { name: '독후감 수정' }));
         expect(await screen.findByText('독후감 수정')).toBeOnTheScreen();
         expect(screen.getByLabelText('독후감')).toHaveDisplayValue('처음 독후감');
@@ -366,20 +366,24 @@ describe('#91 감상 수정과 삭제', () => {
         expect(before).toMatchObject({ syncPending: false });
     });
 
-    test('NFR-04 S-50 한줄평 삭제는 확인창에서 취소하면 그대로이고 삭제하면 사라져 동기화 대기 tombstone이 돼요', async () => {
+    test('#146 NFR-04 S-50 S-51 한줄평 카드를 눌러 연 수정 화면에서 삭제하면 확인 뒤 감상으로 돌아가 동기화 대기 tombstone이 돼요', async () => {
         repository.reviews.save({ id: oneLineId, bookId, oneLine: '지울 한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
         const alert = jest.spyOn(Alert, 'alert');
         await renderRouter(routes, { initialUrl: base });
+        expect(await screen.findByText('지울 한줄평')).toBeOnTheScreen();
+        expect(screen.queryByRole('button', { name: '한줄평 삭제' })).toBeNull();
+        await fireEvent.press(screen.getByRole('button', { name: '한줄평 수정' }));
         await fireEvent.press(await screen.findByRole('button', { name: '한줄평 삭제' }));
         expect(alert).toHaveBeenLastCalledWith('삭제할까요?', '되돌릴 수 없어요.', expect.any(Array));
         await pressAlert(alert, '취소');
-        expect(screen.getByText('지울 한줄평')).toBeOnTheScreen();
+        expect(screen.getByLabelText('한줄평')).toHaveDisplayValue('지울 한줄평');
         expect(repository.reviews.get(oneLineId, true)).toMatchObject({ deleted: false });
 
         await fireEvent.press(screen.getByRole('button', { name: '한줄평 삭제' }));
         await pressAlert(alert, '삭제');
+        expect(await screen.findByText('+ 이 책을 한마디로 남겨 보세요')).toBeOnTheScreen();
+        expect(screen).toHavePathname(base);
         expect(screen.queryByText('지울 한줄평')).toBeNull();
-        expect(screen.getByText('+ 이 책을 한마디로 남겨 보세요')).toBeOnTheScreen();
         expect(repository.reviews.get(oneLineId, true)).toMatchObject({ deleted: true, syncPending: true });
     });
 
@@ -402,12 +406,13 @@ describe('#91 감상 수정과 삭제', () => {
         expect(repository.reviews.get(reportId, true)).toMatchObject({ deleted: true, syncPending: true });
     });
 
-    test('S-50 한줄평과 독후감이 함께 든 예전 감상에서 한줄평만 지우면 독후감은 남아요', async () => {
+    test('S-50 S-51 한줄평과 독후감이 함께 든 예전 감상에서 한줄평만 지우면 독후감은 남아요', async () => {
         repository.reviews.save({ id: oneLineId, bookId, oneLine: '함께 쓴 한줄평', body: '함께 쓴 독후감', visibility: 'PRIVATE', publishedAt: null });
         const alert = jest.spyOn(Alert, 'alert');
-        await renderRouter(routes, { initialUrl: base });
+        await renderRouter(routes, { initialUrl: `${base}/one-line` });
         await fireEvent.press(await screen.findByRole('button', { name: '한줄평 삭제' }));
         await pressAlert(alert, '삭제');
+        expect(await screen.findByText('함께 쓴 독후감')).toBeOnTheScreen();
         expect(screen.queryByText('함께 쓴 한줄평')).toBeNull();
         expect(screen.getByText('함께 쓴 독후감')).toBeOnTheScreen();
         expect(screen.getByRole('button', { name: '한줄평 쓰기' })).toBeOnTheScreen();
@@ -421,15 +426,30 @@ describe('#91 감상 수정과 삭제', () => {
         repository.reviews.markConflict(conflictId);
         const alert = jest.spyOn(Alert, 'alert');
         await renderRouter(routes, { initialUrl: base });
-        for (const name of ['한줄평 수정', '한줄평 삭제']) {
-            const button = await screen.findByRole('button', { name });
-            expect(button).toBeDisabled();
-            await fireEvent.press(button);
-        }
+        const card = await screen.findByRole('button', { name: '한줄평 수정' });
+        expect(card).toBeDisabled();
+        await fireEvent.press(card);
         expect(alert).not.toHaveBeenCalled();
         expect(screen).toHavePathname(base);
         expect(screen.getByText('동기화 충돌을 먼저 해결하면 수정·삭제할 수 있어요.')).toBeOnTheScreen();
         expect(screen.getByText('충돌을 해결하면 이 감상을 수정·삭제할 수 있어요.')).toBeOnTheScreen();
+    });
+
+    test('#146 NFR-05 S-51 수정 화면을 연 뒤 한줄평 충돌이 생기면 삭제하지 않고 안내해요', async () => {
+        const conflictId = '00000000-0000-4000-8000-000000000035';
+        repository.reviews.save({ id: oneLineId, bookId, oneLine: '보이는 한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
+        const alert = jest.spyOn(Alert, 'alert');
+        await renderRouter(routes, { initialUrl: `${base}/one-line` });
+        await screen.findByLabelText('한줄평');
+        await act(async () => {
+            repository.reviews.save({ id: conflictId, bookId, oneLine: '충돌한 한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
+            repository.reviews.markConflict(conflictId);
+        });
+        await fireEvent.press(screen.getByRole('button', { name: '한줄평 삭제' }));
+        await pressAlert(alert, '삭제');
+        expect(screen.getByRole('alert')).toHaveTextContent('동기화 충돌을 먼저 해결하면 한줄평을 지울 수 있어요. 닫고 감상 목록에서 확인해 주세요.');
+        expect(screen).toHavePathname(`${base}/one-line`);
+        expect(repository.reviews.get(oneLineId)).toMatchObject({ oneLine: '보이는 한줄평', deleted: false });
     });
 
     test('NFR-05 S-50 한줄평 충돌만 남은 책은 새 한줄평 쓰기도 막아 한줄평이 둘이 되지 않게 해요', async () => {
@@ -480,7 +500,7 @@ describe('#91 FR-08 마지막 감상을 지울 때 책 공개 범위 보존', ()
         .mockResolvedValue({ accessToken: 'token', expiresAt: '2099-01-01T00:00:00Z', userId });
     const save = (id: string, oneLine: string | null, body: string | null, visibility: 'PRIVATE' | 'PUBLIC') =>
         repository.reviews.save({ id, bookId, oneLine, body, visibility, publishedAt: null });
-    // 독후감 삭제는 #146부터 독후감 상세에 있다.
+    // #146부터 한줄평 삭제는 한줄평 수정 화면, 독후감 삭제는 독후감 상세에 있다.
     const deleteBy = async (button: string) => {
         const alert = jest.spyOn(Alert, 'alert');
         await fireEvent.press(await screen.findByRole('button', { name: button }));
@@ -495,7 +515,7 @@ describe('#91 FR-08 마지막 감상을 지울 때 책 공개 범위 보존', ()
         signIn('keeper');
         reviewPreferences.save('keeper', 'PRIVATE');
         save(id, oneLine, body, 'PUBLIC');
-        await renderRouter(routes, { initialUrl: body ? `${base}/reports/${id}` : base });
+        await renderRouter(routes, { initialUrl: body ? `${base}/reports/${id}` : `${base}/one-line` });
         await deleteBy(button);
         await waitFor(() => expect(bookVisibilityPreferences.load('keeper', bookId)).toBe('PUBLIC'));
         expect(repository.reviews.list({ bookId })).toEqual([]);
@@ -523,30 +543,32 @@ describe('#91 FR-08 마지막 감상을 지울 때 책 공개 범위 보존', ()
         reviewPreferences.save('mixed', 'PUBLIC');
         save('00000000-0000-4000-8000-000000000046', '공개 한줄평', null, 'PUBLIC');
         save('00000000-0000-4000-8000-000000000047', '비공개 한줄평', null, 'PRIVATE');
-        await renderRouter(routes, { initialUrl: base });
+        await renderRouter(routes, { initialUrl: `${base}/one-line` });
         await deleteBy('한줄평 삭제');
         await waitFor(() => expect(bookVisibilityPreferences.load('mixed', bookId)).toBe('PRIVATE'));
     });
 });
 
-test('#91 #146 S-50 감상·독후감 상세의 버튼은 가로·세로 모두 44dp 이상이고 버튼 역할과 이름이 있어요', async () => {
+test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은 가로·세로 모두 44dp 이상이고 버튼 역할과 이름이 있어요', async () => {
     repository.reviews.save({ id: '00000000-0000-4000-8000-000000000051', bookId, oneLine: '한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
     ['2', '3', '4', '5'].forEach(n => repository.reviews.save({ id: `00000000-0000-4000-8000-00000000005${n}`, bookId, oneLine: null, body: `독후감 ${n}`,
         visibility: 'PRIVATE', publishedAt: null }));
     await renderRouter(routes, { initialUrl: base });
     expect(sizes.minTouch).toBeGreaterThanOrEqual(44);
-    for (const name of ['한줄평 삭제', '독후감 쓰기', '독후감 전체 보기, 4개']) {
+    for (const name of ['독후감 쓰기', '독후감 전체 보기, 4개']) {
         expect(await screen.findByRole('button', { name })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     }
     expect(screen.getByRole('button', { name: '한줄평 수정' })).toHaveStyle({ minHeight: sizes.minTouch });
     screen.getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ minHeight: sizes.minTouch }));
+    await act(async () => router.push(`${base}/one-line`));
+    expect(await screen.findByRole('button', { name: '한줄평 삭제' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     await act(async () => router.push(`${base}/reports/00000000-0000-4000-8000-000000000052`));
     for (const name of ['독후감 수정', '독후감 삭제']) {
         expect(await screen.findByRole('button', { name })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     }
 });
 
-describe('#95 S-50 독후감 카드의 번호와 날짜', () => {
+describe('#95 #146 S-50 독후감 행의 날짜', () => {
     // KST 벽시계 시각을 타임스탬프로 바꾼다. 테스트를 돌리는 기기의 시간대와 무관하다.
     const kst = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0, ms = 0) =>
         Date.UTC(year, month, day, hour, minute, second, ms) - KST_OFFSET_MS;
@@ -562,41 +584,34 @@ describe('#95 S-50 독후감 카드의 번호와 날짜', () => {
         timed.reviews.save({ id: id(n), bookId, oneLine, body, visibility: 'PRIVATE', publishedAt: null });
     };
 
-    test('먼저 쓴 독후감이 1번이고 처음 쓴 날짜를 보여 주며 스크린리더는 날짜를 말로 읽어요', async () => {
+    test('#146 S-50 독후감 행은 번호 없이 처음 쓴 날짜를 최신 작성 순으로 보여 주고 스크린리더는 날짜를 말로 읽어요', async () => {
         save(1, '예전 한줄평', '함께 쓴 독후감', kst(2026, 10, 1, 21, 0));
         save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
         await renderRouter(routes, { initialUrl: base });
-        const headings = await screen.findAllByText(/^독후감 \d+ · /);
-        expect(headings.map(node => node.props.children)).toEqual(['독후감 2 · 2026. 11. 15.', '독후감 1 · 2026. 11. 1.']);
-        expect(screen.getByLabelText(/^독후감 2, 2026년 11월 15일, /)).toBeOnTheScreen();
-        expect(screen.getByLabelText(/^독후감 1, 2026년 11월 1일, /)).toBeOnTheScreen();
+        const dates = await screen.findAllByText(/^\d{4}\. \d+\. \d+\.$/);
+        expect(dates.map(node => node.props.children)).toEqual(['2026. 11. 15.', '2026. 11. 1.']);
+        expect(screen.queryByText(/^독후감 \d+ · /)).toBeNull();
+        expect(screen.getByLabelText(/^2026년 11월 15일, 비공개, 둘째 독후감$/)).toBeOnTheScreen();
+        expect(screen.getByLabelText(/^2026년 11월 1일, 비공개, 함께 쓴 독후감$/)).toBeOnTheScreen();
     });
 
-    test('독후감을 고쳐도 번호와 날짜가 그대로이고, 지우면 남은 것끼리 다시 매겨요', async () => {
+    test('독후감을 고쳐도 처음 쓴 날짜가 그대로이고 상세에서도 같은 날짜를 보여 줘요', async () => {
         save(1, null, '첫 독후감', kst(2026, 10, 1, 21, 0));
-        save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
         time = kst(2026, 10, 20, 9, 0);
         timed.reviews.updateReport(id(1), '고친 첫 독후감');
-        const alert = jest.spyOn(Alert, 'alert');
         await renderRouter(routes, { initialUrl: base });
-        expect(await screen.findByText('독후감 1 · 2026. 11. 1.')).toBeOnTheScreen();
+        expect(await screen.findByText('2026. 11. 1.')).toBeOnTheScreen();
         await fireEvent.press(screen.getByRole('button', { name: /고친 첫 독후감$/ }));
-        expect(await screen.findByLabelText('독후감 1, 2026년 11월 1일')).toBeOnTheScreen();
-        await fireEvent.press(screen.getByRole('button', { name: '독후감 삭제' }));
-        const buttons = alert.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
-        await act(async () => { buttons.find(item => item.text === '삭제')?.onPress?.(); });
-        expect(await screen.findByText('독후감 1 · 2026. 11. 15.')).toBeOnTheScreen();
-        expect(screen.queryByText('고친 첫 독후감')).toBeNull();
-        expect(screen.getAllByText(/^독후감 \d+ · /).map(node => node.props.children)).toEqual(['독후감 1 · 2026. 11. 15.']);
+        expect(await screen.findByLabelText('2026년 11월 1일')).toHaveTextContent('2026. 11. 1.');
     });
 
-    test('충돌한 독후감은 번호에서 빼요', async () => {
+    test('충돌한 독후감은 목록에서 빼요', async () => {
         save(1, null, '충돌한 독후감', kst(2026, 10, 1, 21, 0));
         save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
         timed.reviews.markConflict(id(1));
         await renderRouter(routes, { initialUrl: base });
-        expect(await screen.findByText('독후감 1 · 2026. 11. 15.')).toBeOnTheScreen();
-        expect(screen.getAllByText(/^독후감 \d+ · /)).toHaveLength(1);
+        expect(await screen.findByText('2026. 11. 15.')).toBeOnTheScreen();
+        expect(screen.getAllByTestId('report-row')).toHaveLength(1);
     });
 });
 
@@ -620,6 +635,8 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(within(header).getByText('데미안')).toBeOnTheScreen();
         expect(within(header).getByText('헤르만 헤세')).toBeOnTheScreen();
         expect(within(header).getByTestId('liked-cover-icon', { includeHiddenElements: true })).toBeTruthy();
+        expect(within(header).getByTestId('review-book-cover')).toHaveStyle({ borderRadius: radii.small, borderColor: colors.line.border, overflow: 'hidden' });
+        expect(header).toHaveStyle({ flexDirection: 'row', alignItems: 'center' });
     });
 
     test('FR-07 S-50 표지 주소가 있으면 책 정보 줄에 표지 사진을 보여 줘요', async () => {
@@ -645,7 +662,8 @@ describe('#146 S-50 감상 화면 개편', () => {
         await renderRouter(routes, { initialUrl: base });
         const card = await screen.findByRole('button', { name: '한줄평 수정' });
         expect(within(card).getByText('알을 깨고 나오는 이야기')).toBeOnTheScreen();
-        expect(within(card).getByText('공개')).toBeOnTheScreen();
+        // 칩은 카드 폭만큼 늘어나지 않고 글자 크기만큼만 차지한다.
+        expect(within(card).getByText('공개')).toHaveStyle({ alignSelf: 'flex-start' });
         expect(screen.queryByText('+ 이 책을 한마디로 남겨 보세요')).toBeNull();
         await fireEvent.press(card);
         expect(await screen.findByLabelText('한줄평')).toHaveDisplayValue('알을 깨고 나오는 이야기');
@@ -673,7 +691,8 @@ describe('#146 S-50 감상 화면 개편', () => {
         await screen.findByText('독후감 본문 5');
         expect(rowTexts()).toEqual(['독후감 본문 5', '독후감 본문 4', '독후감 본문 3']);
         const rows = screen.getAllByTestId('report-row');
-        expect(within(rows[0]).getByText('독후감 5 · 1970. 1. 1.')).toBeOnTheScreen();
+        expect(within(rows[0]).getByText('1970. 1. 1.')).toBeOnTheScreen();
+        expect(within(rows[0]).getByTestId('report-row-chevron', { includeHiddenElements: true })).toBeTruthy();
         expect(within(rows[0]).getByText('공개')).toBeOnTheScreen();
         expect(within(rows[1]).getByText('비공개')).toBeOnTheScreen();
         expect(within(rows[0]).getByText('독후감 본문 5')).toHaveProp('numberOfLines', 2);
@@ -704,13 +723,16 @@ describe('#146 S-50 감상 화면 개편', () => {
         const long = '가'.repeat(300);
         repository.reviews.save({ id: reportId(1), bookId, oneLine: null, body: long, visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
-        await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^독후감 1, .*, 비공개, ${long}$`) }));
+        await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^1970년 1월 1일, 비공개, ${long}$`) }));
         expect(screen).toHavePathname(`${base}/reports/${reportId(1)}`);
         expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
         expect(screen.getByText(long)).not.toHaveProp('numberOfLines');
         expect(screen.getByText('비공개')).toBeOnTheScreen();
         expect(screen.getByRole('button', { name: '독후감 수정' })).toBeOnTheScreen();
-        expect(screen.getByRole('button', { name: '독후감 삭제' })).toBeOnTheScreen();
+        // 책 정보 줄은 감상 화면과 같고, 수정은 제목 줄 오른쪽, 삭제는 맨 아래 error 색 글자 버튼이다.
+        expect(within(screen.getByTestId('review-book')).getByText('데미안')).toBeOnTheScreen();
+        expect(within(screen.getByTestId('screen-header')).getByRole('button', { name: '독후감 수정' })).toBeOnTheScreen();
+        expect(within(screen.getByRole('button', { name: '독후감 삭제' })).getByText('삭제')).toHaveStyle({ color: colors.state.error });
         await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
         expect(screen).toHavePathname(base);
     });

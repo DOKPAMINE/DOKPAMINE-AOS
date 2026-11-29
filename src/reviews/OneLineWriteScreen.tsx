@@ -7,6 +7,8 @@ import { bookOneLine, bookVisibility, hasOneLineConflict, planOneLineSave } from
 import type { RecordRepository } from '../db/repository';
 import type { ReviewRecord } from '../db/schema';
 import { useBookReviewVisibility, type ReviewVisibility } from '../my/preferences';
+import { confirmDelete, DeleteTextButton } from './CardActions';
+import { removeReviewKeepingVisibility } from './removeReview';
 import { useReviewRecords } from './useReviewRecords';
 import { EditorField, useEditorExit, VisibilityNotice } from './Editor';
 import { reviewStyles as styles } from './styles';
@@ -38,7 +40,9 @@ function OneLineForm({ bookId, title, repository, current, visibility }: {
     const [newId] = useState(() => uuid.v4());
     const [error, setError] = useState<string>();
     const [saved, setSaved] = useState(false);
-    const close = useEditorExit(bookId, text !== initial, saved);
+    // #146: 지운 뒤에는 저장한 것처럼 확인 없이 감상 화면으로 돌아간다.
+    const [deleted, setDeleted] = useState(false);
+    const close = useEditorExit(bookId, text !== initial, saved || deleted);
     const screenTitle = editing ? '한줄평 수정' : '한줄평 쓰기';
     const save = () => {
         let target: ReviewRecord | null | undefined;
@@ -64,12 +68,22 @@ function OneLineForm({ bookId, title, repository, current, visibility }: {
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
+    // #146 #91 S-51: 한줄평 삭제는 수정 화면 맨 아래에서 확인 뒤 tombstone으로 남긴다. 그 책의 한줄평을 모두 지워 예전 한줄평이 대신 나타나지 않는다.
+    // 한줄평이 든 충돌 감상이 있으면 해결 전까지 지우지 않는다. 마지막 감상이면 책 공개 범위를 기기에 남긴다(removeReview).
+    const remove = () => confirmDelete(() => {
+        try {
+            if (hasOneLineConflict(repository.reviews.conflicts(bookId))) { setError('동기화 충돌을 먼저 해결하면 한줄평을 지울 수 있어요. 닫고 감상 목록에서 확인해 주세요.'); return; }
+            removeReviewKeepingVisibility(repository, bookId, () => repository.reviews.deleteOneLine(bookId));
+            setDeleted(true);
+        } catch { setError('삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.'); }
+    });
     return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
         <Text style={styles.heading}>{title}</Text>
         <Text style={styles.meta}>한줄평은 책마다 하나예요. 고치면 기존 한줄평이 바뀌어요.</Text>
         <EditorField label="한줄평" value={text} limit={100} onChangeText={setText} />
         <VisibilityNotice subject="한줄평" visibility={visibility} />
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-        <PrimaryButton label="한줄평 저장" onPress={save} disabled={saved} />
+        <PrimaryButton label="한줄평 저장" onPress={save} disabled={saved || deleted} />
+        {editing && <DeleteTextButton label="한줄평 삭제" onPress={remove} />}
     </Screen></KeyboardAvoidingView>;
 }

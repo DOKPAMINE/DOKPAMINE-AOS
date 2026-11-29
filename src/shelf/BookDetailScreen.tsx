@@ -88,7 +88,7 @@ function BookDetail({ book, repository }: { book: BookRecord; repository: Record
                 </View>
                 <Text accessible={false} style={local.chevron}>{'›'}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="감상과 문장" accessibilityHint={`한줄평 ${reviewLabel}`}
+            <Pressable accessibilityRole="button" accessibilityLabel="감상" accessibilityHint={`한줄평 ${reviewLabel}`}
                 onPress={openReview} style={({ pressed }) => [local.linkRow, pressed && styles.pressed]}>
                 <View style={local.linkText}>
                     <Text style={styles.label}>한줄평</Text>

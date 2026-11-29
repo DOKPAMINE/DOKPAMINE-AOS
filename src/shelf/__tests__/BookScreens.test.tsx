@@ -22,7 +22,7 @@ jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: ()
 
 const id = '00000000-0000-4000-8000-000000000001';
 const routes = { 'book/[id]/index': BookDetailScreen, 'book/[id]/edit': BookEditScreen,
-    'book/[id]/records/index': () => <Text>기록 목록 연결</Text>, 'book/[id]/review': () => <Text>감상과 문장 연결</Text> };
+    'book/[id]/records/index': () => <Text>기록 목록 연결</Text>, 'book/[id]/review': () => <Text>감상 연결</Text> };
 let memory: ReturnType<typeof memorySQLite>;
 let repository: RecordRepository;
 beforeEach(async () => {
@@ -49,7 +49,7 @@ test('NFR-04 S-34 과거 세션보다 작은 전체 쪽수는 입력을 보존�
     expect(screen).toHavePathname(`/book/${id}/edit`);
 });
 
-test.each([['기록 보기', 'records', '기록 목록 연결'], ['감상과 문장', 'review', '감상과 문장 연결']])(
+test.each([['기록 보기', 'records', '기록 목록 연결'], ['감상', 'review', '감상 연결']])(
     'FR-04 S-31 책 상세의 %s는 책 ID를 유지한 %s 경로로 이동해요', async (label, suffix, target) => {
         await renderRouter(routes, { initialUrl: `/book/${id}` });
         await fireEvent.press(await screen.findByRole('button', { name: label }));

@@ -26,6 +26,6 @@ export function ReportListScreen() {
             data={page.items} keyExtractor={({ report }) => report.id} initialNumToRender={REPORT_PAGE_SIZE}
             onEndReached={() => { if (page.hasMore) setPages(value => value + 1); }} onEndReachedThreshold={0.5}
             ListEmptyComponent={<StateView kind="empty" message="아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요." />}
-            renderItem={({ item }) => <ReportRow bookId={id} report={item.report} number={item.number} />} />
+            renderItem={({ item }) => <ReportRow bookId={id} report={item.report} />} />
     </Screen>;
 }

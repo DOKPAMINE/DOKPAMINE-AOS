@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
-import { Screen, StateView } from '../components';
-import { numberedBookReports, reportHeading } from '../domain/reviewRules';
-import { CardActions, confirmDelete } from './CardActions';
+import { Card, Screen, StateView } from '../components';
+import { numberedBookReports, reportDate } from '../domain/reviewRules';
+import { BookHeader } from './BookHeader';
+import { confirmDelete, DeleteTextButton } from './CardActions';
 import { removeReviewKeepingVisibility } from './removeReview';
-import { VisibilityChip } from './ReportRow';
+import { HeaderAction, VisibilityChip } from './ReportRow';
 import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
 
@@ -16,8 +17,8 @@ export function backToReviews(bookId: string) {
 }
 
 /**
- * #146 S-50 하위 독후감 상세 · FR-07, FR-08: 독후감 전체 글과 수정·삭제.
- * 수정은 S-53을 그대로 쓰고, 삭제는 확인 뒤 tombstone으로 남겨 동기화한 다음 들어온 곳으로 돌아간다.
+ * #146 S-50 하위 독후감 상세 · FR-07, FR-08: 맨 위에 감상 화면과 같은 책 정보 줄, 날짜와 공개 칩, Card 안의 전체 글.
+ * "수정"은 제목 줄 오른쪽에서 S-53을 열고, "삭제"는 맨 아래 글자 버튼에서 확인 뒤 tombstone으로 남겨 동기화한 다음 들어온 곳으로 돌아간다.
  * 충돌했거나 지워진 독후감은 찾을 수 없다고 안내한다(충돌 해결은 감상 화면의 충돌 카드에서 한다).
  */
 export function ReportDetailScreen() {
@@ -34,26 +35,29 @@ export function ReportDetailScreen() {
             <StateView kind="empty" message="독후감을 찾을 수 없어요. 삭제됐거나 동기화 충돌 중인지 감상 화면에서 확인해 주세요." />
         </Screen>;
     }
-    const { report, number } = found;
-    const heading = reportHeading(number, report.createdAt);
+    const { report } = found;
+    const date = reportDate(report.createdAt);
     const remove = () => confirmDelete(() => {
         try { removeReviewKeepingVisibility(records.repository, id, () => records.repository.reviews.deleteReport(report.id)); }
         catch { setDeleteError(true); return; }
         back();
     });
-    return <Screen title="독후감" back={back}>
-        {records.book && <Text style={styles.meta}>{records.book.title}</Text>}
+    // 삭제된 책의 독후감은 읽기만 한다.
+    const edit = records.book ? <HeaderAction label="독후감 수정" text="수정"
+        onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id, reviewId: report.id } })} /> : undefined;
+    return <Screen title="독후감" back={back} action={edit}>
+        <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} />
         <View style={styles.rowTop}>
-            <Text accessibilityLabel={heading.label} style={styles.label}>{heading.text}</Text>
+            <Text accessibilityLabel={date.label} style={styles.label}>{date.text}</Text>
             <VisibilityChip visibility={report.visibility} />
         </View>
-        <Text selectable style={styles.body}>{report.body}</Text>
+        <Card>
+            <Text selectable style={styles.reportBody}>{report.body}</Text>
+        </Card>
         {report.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
         {deleteError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
             삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.
         </Text>}
-        {/* 삭제된 책의 독후감은 읽기만 한다. */}
-        {records.book && <CardActions subject="독후감"
-            onEdit={() => router.push({ pathname: '/book/[id]/review/report', params: { id, reviewId: report.id } })} onDelete={remove} />}
+        {records.book && <DeleteTextButton label="독후감 삭제" onPress={remove} />}
     </Screen>;
 }

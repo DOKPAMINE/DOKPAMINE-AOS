@@ -1,20 +1,15 @@
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text } from 'react-native';
 import { reviewStyles as styles } from './styles';
 
-/** #91 S-50: 카드마다 둔 수정·삭제 버튼. 막혀 있으면 비활성 상태와 이유를 함께 알린다. */
-export function CardActions({ subject, onEdit, onDelete, lockedReason }: {
-    subject: string; onEdit: () => void; onDelete: () => void; lockedReason?: string;
-}) {
-    const disabled = lockedReason !== undefined;
-    const action = (label: string, onPress: () => void) => <Pressable accessibilityRole="button" accessibilityLabel={`${subject} ${label}`}
-        accessibilityHint={lockedReason} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-        style={({ pressed }) => [styles.action, (disabled || pressed) && styles.dimmed]}>
-        <Text style={styles.label}>{label}</Text>
+/**
+ * #146 S-51·독후감 상세 맨 아래의 삭제 글자 버튼. error 색 글자에 "삭제" 글자를 함께 써 색만으로 구분하지 않는다.
+ * 누르는 영역은 44dp 이상이다.
+ */
+export function DeleteTextButton({ label, text = '삭제', onPress }: { label: string; text?: string; onPress: () => void }) {
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+        style={({ pressed }) => [styles.deleteButton, pressed && styles.dimmed]}>
+        <Text style={styles.deleteText}>{text}</Text>
     </Pressable>;
-    return <View style={styles.section}>
-        <View style={styles.row}>{action('수정', onEdit)}{action('삭제', onDelete)}</View>
-        {lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
-    </View>;
 }
 
 /** #91 S-50: 삭제는 되돌릴 수 없으므로 한 번 확인한다. */

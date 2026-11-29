@@ -42,12 +42,18 @@ export function reportPage<T>(reports: readonly T[], pages: number): { items: T[
 }
 
 /**
- * #95 S-50: 독후감 카드 위쪽 문구. 날짜는 처음 쓴 날(createdAt)을 앱의 다른 날짜처럼 KST(kstDate) 기준으로 보여 주고
- * 기기 시간대에 영향을 받지 않는다. 스크린리더는 "독후감 1, 2026년 11월 15일"처럼 읽는다.
+ * #146 S-50: 독후감 행·상세의 날짜. 처음 쓴 날(createdAt)을 앱의 다른 날짜처럼 KST(kstDate) 기준으로 보여 주고
+ * 기기 시간대에 영향을 받지 않는다. 스크린리더는 "2026년 11월 15일"처럼 읽는다.
  */
-export function reportHeading(number: number, createdAt: number): { text: string; label: string } {
+export function reportDate(createdAt: number): { text: string; label: string } {
     const [year, month, day] = kstDate(createdAt).split('-').map(Number);
-    return { text: `독후감 ${number} · ${year}. ${month}. ${day}.`, label: `독후감 ${number}, ${year}년 ${month}월 ${day}일` };
+    return { text: `${year}. ${month}. ${day}.`, label: `${year}년 ${month}월 ${day}일` };
+}
+
+/** #95: 번호를 붙인 독후감 문구("독후감 1 · 2026. 11. 15."). 감상 화면은 #146부터 날짜만 쓰고, 라운지(S-76)가 쓴다. */
+export function reportHeading(number: number, createdAt: number): { text: string; label: string } {
+    const date = reportDate(createdAt);
+    return { text: `독후감 ${number} · ${date.text}`, label: `독후감 ${number}, ${date.label}` };
 }
 
 const visibilitySchema = z.enum(['PRIVATE', 'PUBLIC']).default('PRIVATE');
