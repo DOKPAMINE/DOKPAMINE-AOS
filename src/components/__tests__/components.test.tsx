@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
 
 import { PrimaryButton, SecondaryButton } from '../Button';
 import { Card } from '../Card';
 import { ProgressBar } from '../ProgressBar';
 import { Screen } from '../Screen';
 import { StateView } from '../StateView';
-import { spacing } from '../../theme';
+import { sizes, spacing } from '../../theme';
 
 // #134: 뒤로 버튼 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn(), useFonts: () => [true, null] }));
@@ -63,15 +63,32 @@ test('NFR-07 · S-73 AOS#126 스크롤 없는 화면만 아래쪽 안전 영역�
     expect(edgesOf()).toMatchObject({ top: 'additive', left: 'additive', right: 'additive', bottom: 'off' });
 });
 
-test('#138 제목은 위쪽 안전 영역 바로 아래 spacing.sm만 띄우고 좌우·아래 여백은 그대로예요', async () => {
-    const expected = { paddingTop: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl };
+test('#138 제목 줄은 위쪽 안전 영역 바로 아래 spacing.md만 띄우고 좌우·아래 여백은 그대로예요', async () => {
+    const expected = { paddingTop: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl };
     const view = await render(<Screen title="마이" />);
-    // 스크롤 화면은 제목을 감싼 스크롤 영역의 contentContainerStyle에 여백이 있다.
-    let node = screen.getByRole('header', { name: '마이' }).parent;
+    // 스크롤 화면은 제목 줄을 감싼 스크롤 영역의 contentContainerStyle에 여백이 있다.
+    let node = screen.getByTestId('screen-header').parent;
     while (node && !node.props.contentContainerStyle) node = node.parent;
     expect(StyleSheet.flatten(node?.props.contentContainerStyle as ViewStyle)).toMatchObject(expected);
     await view.rerender(<Screen title="고정 화면" scroll={false} />);
-    expect(StyleSheet.flatten(screen.getByRole('header', { name: '고정 화면' }).parent?.props.style as ViewStyle)).toMatchObject(expected);
+    expect(StyleSheet.flatten(screen.getByTestId('screen-header').parent?.props.style as ViewStyle)).toMatchObject(expected);
+});
+
+test('NFR-07 · #138 제목 줄 높이는 back·action 유무와 관계없이 44dp로 같고 제목은 세로 가운데이며 버튼은 44dp 이상이에요', async () => {
+    const headerStyle = (): ViewStyle => StyleSheet.flatten(screen.getByTestId('screen-header').props.style as ViewStyle) ?? {};
+    const action = <Pressable accessibilityRole="button" accessibilityLabel="설정" style={{ minHeight: 44, minWidth: 44 }} />;
+    const view = await render(<Screen title="홈" />);
+    const plain = headerStyle();
+    expect(plain).toMatchObject({ height: sizes.minTouch, alignItems: 'center' });
+
+    await view.rerender(<Screen title="마이" action={action} />);
+    expect(headerStyle().height).toBe(plain.height);
+    expect(headerStyle().alignItems).toBe('center');
+
+    await view.rerender(<Screen title="설정" back={{ label: '마이로 돌아가기', onPress: jest.fn() }} />);
+    expect(headerStyle().height).toBe(plain.height);
+    expect(headerStyle().alignItems).toBe('center');
+    expect(screen.getByRole('button', { name: '마이로 돌아가기' })).toHaveStyle({ minHeight: 44, minWidth: 44 });
 });
 
 test('NFR-07 · S-81 #134 back을 주면 제목 왼쪽에 44dp 이상 뒤로 버튼이 생기고 주지 않으면 버튼이 없어요', async () => {
