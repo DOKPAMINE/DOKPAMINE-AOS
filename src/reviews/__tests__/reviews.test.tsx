@@ -327,7 +327,7 @@ describe('#91 감상 수정과 삭제', () => {
     test('#146 FR-07 S-50 S-53 독후감 상세의 수정은 기존 본문을 채워 열고 저장하면 상세로 돌아와 같은 독후감이 바뀌어요', async () => {
         repository.reviews.save({ id: reportId, bookId, oneLine: null, body: '처음 독후감', visibility: 'PUBLIC', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
-        await fireEvent.press(await screen.findByRole('button', { name: /, 공개, 처음 독후감$/ }));
+        await fireEvent.press(await screen.findByRole('button', { name: /, 처음 독후감$/ }));
         await fireEvent.press(await screen.findByRole('button', { name: '독후감 수정' }));
         expect(await screen.findByText('독후감 수정')).toBeOnTheScreen();
         expect(screen.getByLabelText('독후감')).toHaveDisplayValue('처음 독후감');
@@ -591,8 +591,8 @@ describe('#95 #146 S-50 독후감 번호와 날짜', () => {
         await renderRouter(routes, { initialUrl: base });
         await screen.findByText('둘째 독후감');
         expect(headings()).toEqual(['독후감 2 · 2026. 11. 15.', '독후감 1 · 2026. 11. 1.']);
-        expect(screen.getByLabelText(/^독후감 2, 2026년 11월 15일, 비공개, 둘째 독후감$/)).toBeOnTheScreen();
-        expect(screen.getByLabelText(/^독후감 1, 2026년 11월 1일, 비공개, 함께 쓴 독후감$/)).toBeOnTheScreen();
+        expect(screen.getByLabelText(/^독후감 2, 2026년 11월 15일, 둘째 독후감$/)).toBeOnTheScreen();
+        expect(screen.getByLabelText(/^독후감 1, 2026년 11월 1일, 함께 쓴 독후감$/)).toBeOnTheScreen();
     });
 
     test('FR-07 S-50 독후감을 고쳐도 번호와 날짜가 그대로이고 상세와 전체 목록도 같은 번호를 보여 줘요', async () => {
@@ -672,13 +672,13 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(screen).toHavePathname(`${base}/one-line`);
     });
 
-    test('FR-07 FR-08 S-50 한줄평이 있으면 카드에 공개 칩과 함께 크게 보여 주고 누르면 한줄평 수정을 열어요', async () => {
+    test('FR-07 S-50 한줄평이 있으면 카드에 크게 보여 주고 누르면 한줄평 수정을 열어요', async () => {
         repository.reviews.save({ id: reportId(99), bookId, oneLine: '알을 깨고 나오는 이야기', body: null, visibility: 'PUBLIC', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
         const card = await screen.findByRole('button', { name: '한줄평 수정' });
         expect(within(card).getByText('알을 깨고 나오는 이야기')).toBeOnTheScreen();
-        // 칩은 카드 폭만큼 늘어나지 않고 글자 크기만큼만 차지한다.
-        expect(within(card).getByText('공개')).toHaveStyle({ alignSelf: 'flex-start' });
+        // 공개 범위는 책 단위라 한줄평 카드에는 칩이 없고 책 정보 줄에만 있다.
+        expect(within(card).queryByTestId('visibility-chip')).toBeNull();
         expect(screen.queryByText('+ 이 책을 한마디로 남겨 보세요')).toBeNull();
         await fireEvent.press(card);
         expect(await screen.findByLabelText('한줄평')).toHaveDisplayValue('알을 깨고 나오는 이야기');
@@ -708,8 +708,7 @@ describe('#146 S-50 감상 화면 개편', () => {
         const rows = screen.getAllByTestId('report-row');
         expect(within(rows[0]).getByText('독후감 6 · 1970. 1. 1.')).toBeOnTheScreen();
         expect(within(rows[0]).getByTestId('report-row-chevron', { includeHiddenElements: true })).toBeTruthy();
-        expect(within(rows[0]).getByText('비공개')).toBeOnTheScreen();
-        expect(within(rows[1]).getByText('공개')).toBeOnTheScreen();
+        rows.forEach(row => expect(within(row).queryByTestId('visibility-chip')).toBeNull());
         expect(within(rows[0]).getByText('독후감 본문 6')).toHaveProp('numberOfLines', 2);
         // 수정·삭제는 목록 행이 아니라 독후감 상세에 있다.
         expect(screen.queryByRole('button', { name: '독후감 수정' })).toBeNull();
@@ -738,11 +737,13 @@ describe('#146 S-50 감상 화면 개편', () => {
         const long = '가'.repeat(300);
         repository.reviews.save({ id: reportId(1), bookId, oneLine: null, body: long, visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
-        await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^독후감 1, 1970년 1월 1일, 비공개, ${long}$`) }));
+        await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^독후감 1, 1970년 1월 1일, ${long}$`) }));
         expect(screen).toHavePathname(`${base}/reports/${reportId(1)}`);
         expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
         expect(screen.getByText(long)).not.toHaveProp('numberOfLines');
-        expect(screen.getByText('비공개')).toBeOnTheScreen();
+        // 공개 칩은 책 정보 줄에 한 번만 있다.
+        expect(screen.getAllByTestId('visibility-chip')).toHaveLength(1);
+        expect(within(screen.getByTestId('review-book')).getByText('비공개')).toBeOnTheScreen();
         expect(screen.getByRole('button', { name: '독후감 수정' })).toBeOnTheScreen();
         // 책 정보 줄은 감상 화면과 같고, 수정은 제목 줄 오른쪽, 삭제는 맨 아래 error 색 글자 버튼이다.
         expect(within(screen.getByTestId('review-book')).getByText('데미안')).toBeOnTheScreen();
@@ -759,5 +760,54 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(screen.queryByText('좋아하는 문장')).toBeNull();
         expect(screen.queryByText('남아 있는 문장')).toBeNull();
         expect(repository.quotes.list({ bookId })).toEqual([expect.objectContaining({ text: '남아 있는 문장', deleted: false })]);
+    });
+});
+
+describe('#146 FR-08 S-50 공개 칩은 책 정보 줄에 한 번만', () => {
+    const save = (n: number, oneLine: string | null, body: string | null, visibility: 'PRIVATE' | 'PUBLIC') =>
+        repository.reviews.save({ id: `00000000-0000-4000-8000-0000000007${n}0`, bookId, oneLine, body, visibility, publishedAt: null });
+    const chip = () => within(screen.getByTestId('review-book')).getByTestId('visibility-chip');
+
+    test('감상이 모두 공개면 제목 옆에 공개 칩 하나만 보이고 한줄평·독후감 행에는 칩이 없어요', async () => {
+        save(1, '공개 한줄평', null, 'PUBLIC');
+        save(2, null, '공개 독후감 1', 'PUBLIC');
+        save(3, null, '공개 독후감 2', 'PUBLIC');
+        await renderRouter(routes, { initialUrl: base });
+        await screen.findByText('공개 독후감 2');
+        await waitFor(() => expect(chip()).toHaveTextContent('공개'));
+        expect(chip()).toHaveStyle({ alignSelf: 'flex-start' });
+        expect(chip()).toHaveProp('accessibilityLabel', '감상 공개');
+        expect(screen.getAllByTestId('visibility-chip')).toHaveLength(1);
+    });
+
+    test('감상이 없으면 책 상세에서 고른 책별 값을 따라요', async () => {
+        jest.mocked(tokenStorage.getSession).mockResolvedValue({ accessToken: 'token', expiresAt: '2099-01-01T00:00:00Z', userId: 'chip' });
+        reviewPreferences.save('chip', 'PRIVATE');
+        bookVisibilityPreferences.save('chip', bookId, 'PUBLIC');
+        await renderRouter(routes, { initialUrl: base });
+        await waitFor(() => expect(chip()).toHaveTextContent('공개'));
+    });
+
+    test('책 상세 스위치처럼 감상이 있으면 기기의 책별 값보다 감상들의 공개 범위를 따라요', async () => {
+        jest.mocked(tokenStorage.getSession).mockResolvedValue({ accessToken: 'token', expiresAt: '2099-01-01T00:00:00Z', userId: 'chip2' });
+        bookVisibilityPreferences.save('chip2', bookId, 'PUBLIC');
+        save(1, '비공개 한줄평', null, 'PRIVATE');
+        await renderRouter(routes, { initialUrl: base });
+        await waitFor(() => expect(chip()).toHaveTextContent('비공개'));
+    });
+
+    test('공개 범위가 섞인 책은 책 상세 스위치와 같은 기존 규칙대로 비공개로 보여요', async () => {
+        save(1, '공개 한줄평', null, 'PUBLIC');
+        save(2, null, '비공개 독후감', 'PRIVATE');
+        await renderRouter(routes, { initialUrl: base });
+        await waitFor(() => expect(chip()).toHaveTextContent('비공개'));
+    });
+
+    test('독후감 상세에도 책 정보 줄의 칩 하나만 있어요', async () => {
+        save(1, null, '공개 독후감', 'PUBLIC');
+        await renderRouter(routes, { initialUrl: `${base}/reports/00000000-0000-4000-8000-000000000710` });
+        await screen.findByText('공개 독후감');
+        await waitFor(() => expect(chip()).toHaveTextContent('공개'));
+        expect(screen.getAllByTestId('visibility-chip')).toHaveLength(1);
     });
 });

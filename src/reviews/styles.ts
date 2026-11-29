@@ -24,6 +24,7 @@ export const reviewStyles = StyleSheet.create({
     // 표지 둥근 모서리와 얇은 테두리. 사진이 모서리 밖으로 나오지 않게 자른다.
     cover: { borderRadius: radii.small, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, overflow: 'hidden' },
     bookText: { flex: 1, gap: spacing.xs },
+    bookTitle: { flexShrink: 1 },
     // 섹션 제목 줄: 제목 오른쪽에 "+ 쓰기"·"전체 보기 ›". 큰 글자로 줄이 모자라면 버튼이 다음 줄로 내려간다.
     sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
     sectionTitle: { ...typography.title, color: colors.brand.espresso, flexGrow: 1 },
@@ -42,7 +43,7 @@ export const reviewStyles = StyleSheet.create({
         borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border, backgroundColor: colors.surface.card },
     reportRowText: { flex: 1, gap: spacing.xs },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-    // 공개/비공개는 색이 아니라 글자로 구분한다.
+    // 책 정보 줄 제목 옆 공개/비공개 칩. 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,
         borderRadius: radii.pill, backgroundColor: colors.surface.chip, overflow: 'hidden' },
     // 독후감 상세 본문: Card 안에서 본문보다 조금 크게, 줄 간격은 넉넉하게.

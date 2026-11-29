@@ -9,8 +9,8 @@ import { requestMixedVisibilityCheck } from './mixedVisibilityCheck';
 import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
-import { BookHeader } from './BookHeader';
-import { HeaderAction, ReportRow, VisibilityChip } from './ReportRow';
+import { BookHeader, useBookVisibility } from './BookHeader';
+import { HeaderAction, ReportRow } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 5개.
@@ -20,6 +20,8 @@ import { HeaderAction, ReportRow, VisibilityChip } from './ReportRow';
 export function ReviewListScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const { records, retry } = useReviewRecords(id);
+    // #146 FR-08: 공개 범위는 책 단위라 책 정보 줄에 한 번만 보인다. 책 상세의 "감상 공개" 스위치와 같은 값이다.
+    const visibility = useBookVisibility(id, records.kind === 'ready' ? records.reviews : undefined);
     // #140 책이 지워졌으면 마이로, 아니면 책 상세로 제목 줄 < 버튼이 돌아간다.
     const back = records.kind === 'ready' && !records.book
         ? () => router.dismissTo('/(tabs)/my')
@@ -28,7 +30,7 @@ export function ReviewListScreen() {
         {records.kind !== 'ready' ? <StateView kind={records.kind} onRetry={records.kind === 'error' ? retry : undefined} /> : !records.book && records.conflicts.length === 0 ? (
             <StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책인지 확인해 주세요." />
         ) : <>
-            <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} />
+            <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} visibility={visibility} />
             {records.conflicts.length > 0 && <View style={styles.section}>
                 {records.conflicts.map(review => <ReviewConflictCard key={review.id} review={review} repository={records.repository} />)}
             </View>}
@@ -78,7 +80,6 @@ function OneLineCard({ oneLine, canWrite, lockedReason, onPress }: {
     oneLine?: ReviewRecord; canWrite: boolean; lockedReason?: string; onPress: () => void;
 }) {
     const content = oneLine ? <>
-        <VisibilityChip visibility={oneLine.visibility} />
         <Text style={styles.oneLine}>{oneLine.oneLine}</Text>
         {oneLine.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
     </> : <Text style={styles.placeholder}>{canWrite ? '+ 이 책을 한마디로 남겨 보세요' : '아직 한줄평이 없어요.'}</Text>;
