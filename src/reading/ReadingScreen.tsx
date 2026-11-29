@@ -18,7 +18,8 @@ const COVER_WIDTH = Math.round(sizes.minTouch * 2.5);
 export default function ReadingScreen() {
     const { bookId } = useLocalSearchParams<{ bookId?: string }>();
     const reading = useReadingTimer(bookId);
-    const [confirmation, setConfirmation] = useState<'reread' | 'complete' | null>(null);
+    // #144: 되돌아 읽기 확인 화면에서도 처음 고른 저장 방식(완독 여부)을 이어 간다.
+    const [rereadComplete, setRereadComplete] = useState<boolean | null>(null);
     const [pageError, setPageError] = useState<string | null>(null);
     const { book, draft, saved, now } = reading;
     const home = () => router.dismissTo('/(tabs)');
@@ -42,15 +43,17 @@ export default function ReadingScreen() {
     const finished = timer?.finishedAtMs !== null && timer !== undefined;
     const paused = timer?.runningSinceMs === null;
     const checkDue = Boolean(draft && !saved && readingCheckDue(draft.timer, draft.confirmedChecks, now));
-    const title = confirmation === 'complete' && book.status !== 'DONE' ? '완독하셨나요?' : finished ? '오늘 읽은 만큼' : timer ? paused ? '잠깐 쉬는 중이에요' : '독서 측정 중' : '독서 시작';
-    const save = () => {
-        if (!timer) return;
+    const title = finished ? '오늘 읽은 만큼' : timer ? paused ? '잠깐 쉬는 중이에요' : '독서 측정 중' : '독서 시작';
+    const { saving } = reading;
+    // #144 S-43·S-44: 완독 확인 화면 없이 "저장"은 기록만, "완독으로 저장"은 기록과 완독을 한 번에 저장한다.
+    // #63: 마지막 쪽이 아니어도 완독으로 저장할 수 있다.
+    const save = (complete: boolean) => {
+        if (!timer || saving) return;
         const result = parseEndPage(timer.endPageDraft, timer.startPage, book.totalPages);
         if (result.kind === 'invalid') { setPageError(result.message); return; }
         setPageError(null);
-        if (result.kind === 'reread') { setConfirmation('reread'); return; }
-        // #63: 마지막 쪽이 아니어도 완독을 고를 수 있게 항상 확인 화면을 보여 준다.
-        setConfirmation('complete');
+        if (result.kind === 'reread') { setRereadComplete(complete); return; }
+        reading.save(complete);
     };
 
     // #140 홈으로 가는 버튼은 제목 줄 < 버튼 하나로 둔다. 타이머는 시각 기반이라 나가도 그대로 이어진다.
@@ -101,9 +104,13 @@ export default function ReadingScreen() {
             </View></>}
 
         {/* S-43·44·E-02 */}
-        {timer && finished && !saved && confirmation === null && <><PageField label="마지막으로 읽은 쪽 (선택)" value={timer.endPageDraft} onChange={text => { setPageError(null); reading.setEndPage(text); }} /><Text style={styles.secondary}>빈칸으로 두시면 독서 시간만 저장해요.</Text><PrimaryButton label="저장" onPress={save} /></>}
-        {!saved && confirmation === 'reread' && <><Text style={styles.body}>시작 쪽보다 앞쪽을 입력하셨어요. 되돌아 읽은 기록으로 저장할까요? 읽은 쪽수는 0쪽으로 집계해요.</Text><PrimaryButton label="되돌아 읽기로 저장" onPress={() => reading.save(false)} /><SecondaryButton label="쪽 다시 입력" onPress={() => setConfirmation(null)} /></>}
-        {!saved && confirmation === 'complete' && <><Text style={styles.body}>{book.status === 'DONE' ? '이미 완독한 책이에요. 완독 상태를 유지하고 기록을 저장해요.' : '이 책을 완독하셨나요? 마지막 쪽까지 읽지 않으셨어도 완독으로 저장할 수 있어요.'}</Text>{book.status === 'DONE' ? <PrimaryButton label="기록 저장" onPress={() => reading.save(true)} /> : <><PrimaryButton label="완독으로 저장" onPress={() => reading.save(true)} /><SecondaryButton label="기록 저장" onPress={() => reading.save(false)} /></>}<SecondaryButton label="쪽 다시 입력" onPress={() => setConfirmation(null)} /></>}
+        {timer && finished && !saved && rereadComplete === null && <><PageField label="마지막으로 읽은 쪽 (선택)" value={timer.endPageDraft} onChange={text => { setPageError(null); reading.setEndPage(text); }} /><Text style={styles.secondary}>빈칸으로 두시면 독서 시간만 저장해요.</Text>
+            {/* #144: 타이머 화면 버튼과 같은 버튼 컴포넌트·간격. 이미 완독한 책은 완독 상태를 유지하므로 "저장"만 둔다. */}
+            <View style={styles.stack}>
+                <PrimaryButton label="저장" disabled={saving} onPress={() => save(false)} />
+                {book.status !== 'DONE' && <SecondaryButton label="완독으로 저장" disabled={saving} onPress={() => save(true)} />}
+            </View></>}
+        {!saved && rereadComplete !== null && <><Text style={styles.body}>시작 쪽보다 앞쪽을 입력하셨어요. 되돌아 읽은 기록으로 저장할까요? 읽은 쪽수는 0쪽으로 집계해요.</Text><PrimaryButton label="되돌아 읽기로 저장" disabled={saving} onPress={() => reading.save(rereadComplete)} /><SecondaryButton label="쪽 다시 입력" disabled={saving} onPress={() => setRereadComplete(null)} /></>}
 
         {/* S-46 / NFR-08: 알림 권한과 독립된 앱 안 대화상자 */}
         <Modal visible={checkDue} animationType="none" onRequestClose={() => reading.confirmCheck(false)}>
@@ -153,6 +160,7 @@ const styles = StyleSheet.create({
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.text.muted },
     progressRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
     actions: { flexDirection: 'row', gap: spacing.md },
+    stack: { gap: spacing.md },
     action: { flex: 1 },
     error: { ...typography.bodySmall, color: colors.state.error },
     field: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

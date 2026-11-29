@@ -52,6 +52,11 @@ const expectReviewScreen = async () => {
     expect(screen).toHavePathname(`/book/${id}/review`);
 };
 const open = () => renderRouter(routes, { initialUrl: `/reading-start?bookId=${id}` });
+/** #144 S-43: 저장 버튼을 누르면 비활성을 먼저 그린 뒤 기기 DB에 써요. */
+const pressSave = async (name: '저장' | '완독으로 저장' | '되돌아 읽기로 저장') => {
+    await fireEvent.press(await screen.findByRole('button', { name }));
+    await act(() => { jest.advanceTimersByTime(0); });
+};
 beforeEach(async () => {
     Storage.clearSync();
     memory = memorySQLite();
@@ -72,13 +77,11 @@ test('FR-15 S-43 모순된 활성 시간은 저장하지 않고 타이머 입력
         runningSinceMs: null, finishedAtMs: t0 + 1000, endPageDraft: '100' };
     readingStorage('reader').save({ timer, confirmedChecks: 0 });
     await open();
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     expect(await screen.findByText('활성 시간이 시작부터 종료까지의 시간을 초과해요. 기기 시각을 확인하거나 기록을 직접 추가해 주세요.')).toBeOnTheScreen();
     expect(prepared.repository.sessions.list()).toEqual([]);
     expect(prepared.repository.books.get(id)?.currentPage).toBe(84);
     expect(readingStorage('reader').load()?.timer).toEqual(timer);
-    await fireEvent.press(screen.getByRole('button', { name: '쪽 다시 입력' }));
     expect(screen.getByLabelText('마지막으로 읽은 쪽 (선택)')).toHaveDisplayValue('100');
 });
 
@@ -97,8 +100,7 @@ test('FR-02 FR-03 S-40~44 S-50 시작·일시정지·재개·기록 저장 후 �
     jest.setSystemTime(t0 + 3630000);
     await fireEvent.changeText(screen.getByLabelText('지금 읽는 쪽 (선택)'), '120');
     await fireEvent.press(screen.getByRole('button', { name: '마치기' }));
-    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     await expectReviewScreen();
     expect(prepared.repository.sessions.list()).toEqual([expect.objectContaining({ id: draft.timer.sessionId, source: 'TIMER', startPage: 60, endPage: 120, activeSeconds: 91, syncPending: true })]);
     expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 120, status: 'READING', syncPending: true });
@@ -124,22 +126,18 @@ test('FR-03 S-43 E-02 범위 오류는 저장하지 않고 빈칸은 시간만 �
     expect(screen.getByText('페이지를 확인해 주세요')).toBeOnTheScreen();
     expect(prepared.repository.sessions.list()).toHaveLength(0);
     await fireEvent.changeText(screen.getByLabelText('마지막으로 읽은 쪽 (선택)'), '');
-    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-    expect(screen.getByRole('button', { name: '완독으로 저장' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     expect(prepared.repository.sessions.get(sessionId)?.endPage).toBeNull();
     expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 84, status: 'READING' });
     await expectReviewScreen();
 });
 
-test('FR-03 S-44 완독 확인 후 끝 쪽·완독 횟수·날짜를 저장해요', async () => {
+test('#144 FR-03 S-44 완독으로 저장을 누르면 확인 화면 없이 끝 쪽·완독 횟수·날짜를 저장해요', async () => {
     const timer = { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '240' };
     readingStorage('reader').save({ timer, confirmedChecks: 0 });
     await open();
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    expect(prepared.repository.sessions.list()).toHaveLength(0);
-    expect(screen.getByRole('button', { name: '기록 저장' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: '완독으로 저장' }));
+    expect(await screen.findByRole('button', { name: '저장' })).toBeOnTheScreen();
+    await pressSave('완독으로 저장');
     expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 240, status: 'DONE', completedCount: 1, completedAt: t0 + 60000 });
     await expectReviewScreen();
     await act(() => { prepared.repository.atomic(() => saveReading(prepared.repository, timer, true, t0 + 70000)); });
@@ -150,10 +148,8 @@ test('FR-03 S-44 완독 확인 후 끝 쪽·완독 횟수·날짜를 저장해�
 test('#63 FR-03 S-44 마지막 쪽이 아니어도 완독으로 저장하고 감상으로 이동해요', async () => {
     readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });
     await open();
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    expect(screen.getByRole('header', { name: '완독하셨나요?' })).toBeOnTheScreen();
-    expect(prepared.repository.sessions.list()).toHaveLength(0);
-    await fireEvent.press(screen.getByRole('button', { name: '완독으로 저장' }));
+    await pressSave('완독으로 저장');
+    expect(screen.queryByRole('header', { name: '완독하셨나요?' })).toBeNull();
     expect(prepared.repository.sessions.get(sessionId)?.endPage).toBe(120);
     expect(prepared.repository.books.get(id)).toMatchObject({ status: 'DONE', currentPage: 240, completedCount: 1, completedAt: t0 + 60000 });
     await expectReviewScreen();
@@ -162,10 +158,10 @@ test('#63 FR-03 S-44 마지막 쪽이 아니어도 완독으로 저장하고 감
 test('FR-03 E-02 되돌아 읽기는 확인하고 저장해요', async () => {
     readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '60' }, confirmedChecks: 0 });
     await open();
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
+    await pressSave('저장');
     expect(prepared.repository.sessions.list()).toHaveLength(0);
-    await fireEvent.press(screen.getByRole('button', { name: '되돌아 읽기로 저장' }));
-    expect(prepared.repository.books.get(id)?.currentPage).toBe(60);
+    await pressSave('되돌아 읽기로 저장');
+    expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 60, status: 'READING' });
     await expectReviewScreen();
 });
 
@@ -173,13 +169,12 @@ test('NFR-04 S-45 기기 쓰기 실패는 책 변경을 롤백하고 같은 ID�
     readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });
     const save = jest.spyOn(prepared.repository.sessions, 'save').mockImplementationOnce(() => { throw new Error('SQLITE_FULL'); });
     await open();
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     expect(screen.getByRole('alert')).toHaveTextContent(/저장하지 못했어요/);
     expect(prepared.repository.books.get(id)?.currentPage).toBe(84);
     expect(readingStorage('reader').load()?.timer.sessionId).toBe(sessionId);
     save.mockRestore();
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     expect(prepared.repository.sessions.get(sessionId)?.endPage).toBe(120);
 });
 
@@ -239,17 +234,14 @@ test.each([true, false].flatMap(complete => ['120', '60', '240', ''].map(endPage
     expect(prepared.repository.sessions.list()).toEqual([expect.objectContaining({ id: sessionId, endPage: endPageDraft === '' ? null : Number(endPageDraft) })]);
 });
 
-test('FR-03 S-44 이미 완독한 책은 읽는 중 저장 선택을 숨기고 완독 정보를 유지해요', async () => {
+test('#144 FR-03 S-43 이미 완독한 책은 완독으로 저장 버튼을 숨기고 완독 정보를 유지해요', async () => {
     prepared.repository.books.save({ ...book, status: 'DONE', currentPage: 240, completedCount: 2, completedAt: t0 + 30000 });
     const timer = { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '240' };
     readingStorage('reader').save({ timer, confirmedChecks: 0 });
     await open();
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    expect(screen.getByText('이미 완독한 책이에요. 완독 상태를 유지하고 기록을 저장해요.')).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: '오늘 읽은 만큼' })).toBeOnTheScreen();
-    expect(screen.queryByRole('header', { name: '완독하셨나요?' })).toBeNull();
+    expect(await screen.findByRole('header', { name: '오늘 읽은 만큼' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: '완독으로 저장' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     await expectReviewScreen();
     expect(prepared.repository.books.get(id)).toMatchObject({ status: 'DONE', currentPage: 240, completedCount: 2, completedAt: t0 + 30000 });
 });
@@ -265,8 +257,7 @@ test.each([true, false])('NFR-04 S-42 S-45 저장 뒤 초기화가 실패한 세
     readingStorage('reader').save({ timer: finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), confirmedChecks: 0 });
     await open();
     jest.mocked(Storage.removeItemSync).mockImplementationOnce(() => { throw new Error('SQLITE_FULL'); });
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     expect(screen.getByRole('alert')).toHaveTextContent(/저장하지 못했어요/);
     expect(prepared.repository.sessions.get(sessionId)).not.toBeNull();
     await screen.unmount();
@@ -312,8 +303,7 @@ test('#66 FR-02 FR-03 S-40~43 시작 쪽과 지금 읽는 쪽을 진행 막대�
     await fireEvent.changeText(screen.getByLabelText('지금 읽는 쪽 (선택)'), '');
     jest.setSystemTime(t0 + 60000);
     await fireEvent.press(screen.getByRole('button', { name: '마치기' }));
-    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+    await pressSave('저장');
     await expectReviewScreen();
     expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 100, status: 'READING' });
 });
@@ -332,10 +322,7 @@ test('#142 FR-02 S-41 S-42 표지·상태 칩과 진행 막대 아래 쪽수·�
     expect(screen.getByRole('button', { name: '마치기' })).toBeOnTheScreen();
 });
 
-const saveFinishedReading = async () => {
-    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
-    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
-};
+const saveFinishedReading = () => pressSave('저장');
 
 test('#142 FR-03 S-45 S-50 저장 후 알림창에서 감상 쓰기를 누르면 감상 화면으로 이동해요', async () => {
     readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });
@@ -364,4 +351,62 @@ test.each([
     expect(await screen.findByText(screenText)).toBeOnTheScreen();
     expect(screen).toHavePathname(pathname);
     expect(screen.queryByText('감상과 문장')).toBeNull();
+});
+
+const finishedAt120 = () => readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });
+
+test('#144 FR-03 S-43 저장을 누르면 완독 확인 화면 없이 기록만 저장하고 감상 알림창을 띄워요', async () => {
+    finishedAt120();
+    await open();
+    expect(await screen.findByRole('button', { name: '완독으로 저장' })).toBeOnTheScreen();
+    await pressSave('저장');
+    expect(screen.queryByRole('header', { name: '완독하셨나요?' })).toBeNull();
+    expect(prepared.repository.sessions.list()).toEqual([expect.objectContaining({ id: sessionId, endPage: 120, syncPending: true })]);
+    expect(prepared.repository.books.get(id)).toMatchObject({ status: 'READING', currentPage: 120, completedCount: 0, completedAt: null });
+    await expectReviewScreen();
+});
+
+test('#144 FR-03 S-43 저장 중에는 저장·완독으로 저장 버튼을 모두 누를 수 없고 기록은 한 번만 저장해요', async () => {
+    finishedAt120();
+    await open();
+    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '완독으로 저장' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: '완독으로 저장' }));
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    await act(() => { jest.advanceTimersByTime(0); });
+    expect(prepared.repository.sessions.list()).toHaveLength(1);
+    expect(prepared.repository.books.get(id)?.status).toBe('READING');
+    await pressSavedAlert('나중에');
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+});
+
+test('#144 NFR-04 S-44 완독 처리에 실패하면 기록도 함께 되돌리고 다시 누르면 한 번만 저장해요', async () => {
+    finishedAt120();
+    const save = jest.spyOn(prepared.repository.books, 'save').mockImplementationOnce(() => { throw new Error('SQLITE_FULL'); });
+    await open();
+    await pressSave('완독으로 저장');
+    expect(screen.getByRole('alert')).toHaveTextContent(/저장하지 못했어요/);
+    expect(prepared.repository.sessions.list()).toEqual([]);
+    expect(prepared.repository.books.get(id)).toMatchObject({ status: 'READING', currentPage: 84 });
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '완독으로 저장' })).toBeEnabled();
+    save.mockRestore();
+    await pressSave('완독으로 저장');
+    expect(prepared.repository.sessions.list()).toHaveLength(1);
+    expect(prepared.repository.books.get(id)).toMatchObject({ status: 'DONE', currentPage: 240, completedCount: 1, completedAt: t0 + 60000 });
+    await expectReviewScreen();
+});
+
+test('#144 NFR-04 S-45 기록 저장 뒤 정리에 실패해 완독으로 다시 저장하면 세션은 하나로 두고 완독을 반영해요', async () => {
+    finishedAt120();
+    await open();
+    jest.mocked(Storage.removeItemSync).mockImplementationOnce(() => { throw new Error('SQLITE_FULL'); });
+    await pressSave('저장');
+    expect(screen.getByRole('alert')).toHaveTextContent(/저장하지 못했어요/);
+    expect(prepared.repository.books.get(id)?.status).toBe('READING');
+    await pressSave('완독으로 저장');
+    expect(prepared.repository.sessions.list({ includeDeleted: true })).toHaveLength(1);
+    expect(prepared.repository.books.get(id)).toMatchObject({ status: 'DONE', currentPage: 240, completedCount: 1, completedAt: t0 + 60000 });
+    await expectReviewScreen();
 });

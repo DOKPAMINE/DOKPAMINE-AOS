@@ -22,6 +22,8 @@ export function useReadingTimer(bookId: string | undefined) {
     const [loadError, setLoadError] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
     const [attempt, setAttempt] = useState(0);
     const [now, setNow] = useState(Date.now);
     const storage = useRef<ReturnType<typeof readingStorage> | null>(null);
@@ -107,7 +109,7 @@ export function useReadingTimer(bookId: string | undefined) {
         commit({ ...draft, timer: change(stopAtReadingCheck(draft.timer, draft.confirmedChecks, timestamp), timestamp) });
     };
     return {
-        ready: prepared !== null, book, draft, now, startPage, setStartPage, error, setError, loadError, notice, saved,
+        ready: prepared !== null, book, draft, now, startPage, setStartPage, error, setError, loadError, notice, saved, saving,
         retry: () => { setPrepared(null); setLoadError(false); setAttempt(value => value + 1); },
         start() {
             if (!book || draft) return;
@@ -125,14 +127,23 @@ export function useReadingTimer(bookId: string | undefined) {
             const paused = stopAtReadingCheck(draft.timer, draft.confirmedChecks, timestamp);
             commit({ timer: continueReading ? resumeTimer(paused, timestamp) : pauseTimer(paused, timestamp), confirmedChecks: draft.confirmedChecks + 1 });
         },
+        /** #144 S-43·S-45: 저장 중에는 다시 받지 않는다. 버튼 비활성을 먼저 그린 뒤 기기 DB에 쓴다. */
         save(complete: boolean) {
-            if (!draft || !prepared) return;
-            try {
-                prepared.repository.atomic(() => saveReading(prepared.repository, draft.timer, complete, Date.now()));
-                storage.current!.clear();
-                setSaved(true);
-                setError(null);
-            } catch (cause) { setError(cause instanceof SyncValidationError ? cause.message : STORAGE_ERROR); }
+            if (!draft || !prepared || savingRef.current) return;
+            savingRef.current = true;
+            setSaving(true);
+            setTimeout(() => {
+                try {
+                    prepared.repository.atomic(() => saveReading(prepared.repository, draft.timer, complete, Date.now()));
+                    storage.current!.clear();
+                    if (mounted.current) { setSaved(true); setError(null); }
+                } catch (cause) {
+                    if (mounted.current) setError(cause instanceof SyncValidationError ? cause.message : STORAGE_ERROR);
+                } finally {
+                    savingRef.current = false;
+                    if (mounted.current) setSaving(false);
+                }
+            }, 0);
         },
     };
 }
