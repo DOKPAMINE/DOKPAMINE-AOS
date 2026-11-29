@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Alert, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { PrimaryButton, Screen, SecondaryButton, StateView } from '../components';
 import { readingPercent } from '../domain/homeBooks';
 import { parseEndPage, readingDisplayPage } from '../domain/pageRules';
@@ -22,6 +22,18 @@ export default function ReadingScreen() {
     const [pageError, setPageError] = useState<string | null>(null);
     const { book, draft, saved, now } = reading;
     const home = () => router.dismissTo('/(tabs)');
+    const savedBookId = reading.saved ? reading.draft?.timer.bookId : undefined;
+    const prompted = useRef(false);
+    // #142 S-45·S-50: 저장에 성공하면 바로 감상으로 가지 않고 알림창으로 묻는다. 한 번만 띄운다.
+    useEffect(() => {
+        if (!savedBookId || prompted.current) return;
+        prompted.current = true;
+        Alert.alert('독서 기록을 저장했어요', '지금 감상을 남길까요?', [
+            // 나중에: 독서 화면에 오기 전 화면으로, 없으면 홈으로 간다.
+            { text: '나중에', style: 'cancel', onPress: () => { if (router.canGoBack()) router.back(); else router.dismissTo('/(tabs)'); } },
+            { text: '감상 쓰기', onPress: () => router.replace({ pathname: '/book/[id]/review', params: { id: savedBookId } }) },
+        ], { cancelable: false });
+    }, [savedBookId]);
     if (reading.loadError) return <Screen title="독서 시작" back={home}><StateView kind="error" message="타이머를 불러오지 못했어요. 저장된 기록을 보존하고 있어요." onRetry={reading.retry} /></Screen>;
     if (!reading.ready) return <Screen title="독서 시작" back={home}><StateView kind="loading" /></Screen>;
     if (!book) return <Screen title="독서 시작" back={home}>{reading.notice && <Text style={styles.secondary}>{reading.notice}</Text>}<StateView kind="empty" message="책을 찾을 수 없어요. 책장에서 읽을 책을 선택해 주세요." /></Screen>;
@@ -40,9 +52,6 @@ export default function ReadingScreen() {
         // #63: 마지막 쪽이 아니어도 완독을 고를 수 있게 항상 확인 화면을 보여 준다.
         setConfirmation('complete');
     };
-
-    // #63 / S-50: 저장하면 저장 완료 화면(S-45) 대신 이 책의 감상과 문장 화면으로 이동한다.
-    if (saved && timer) return <Redirect href={{ pathname: '/book/[id]/review', params: { id: timer.bookId } }} />;
 
     // #140 홈으로 가는 버튼은 제목 줄 < 버튼 하나로 둔다. 타이머는 시각 기반이라 나가도 그대로 이어진다.
     // #66: 독서 중에는 지금 읽는 쪽, 없으면 시작 쪽으로 진행을 보여 준다.
