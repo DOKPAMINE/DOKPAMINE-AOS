@@ -22,10 +22,9 @@ export function HeaderAction({ label, text, icon, onPress, disabled = false, hin
 }
 
 /**
- * #146 S-50: 독후감 한 행(흰 카드 하나). 맨 위 "독후감 N"(medium), 본문 2줄 미리보기, 맨 아래 처음 쓴 날짜(작게, muted) 순서이고
- * 세로 가운데의 "›"로 눌린다는 것을 알린다.
- * 번호는 쓴 순서(가장 오래된 것이 1)다(#95). 누르면 독후감 상세를 연다. 스크린리더는 "독후감 2, 본문, 2026년 11월 15일"로 읽는다.
- * 공개 범위는 책 정보 줄에 한 번만 보인다.
+ * #146 S-50: 독후감 한 행(테두리 있는 흰 카드 하나). 첫 줄 왼쪽 "독후감 N"(굵게), 오른쪽 처음 쓴 날짜(작게, muted), 둘째 줄 미리보기 1줄.
+ * 카드 전체를 누르면 독후감 상세를 연다. 번호는 쓴 순서(가장 오래된 것이 1)다(#95).
+ * 스크린리더는 "독후감 2, 본문, 2026년 11월 15일"로 읽는다. 공개 범위는 책 정보 줄에 한 번만 보인다.
  */
 export function ReportRow({ bookId, report, number }: { bookId: string; report: ReviewRecord; number: number }) {
     const date = reportDate(report.createdAt);
@@ -34,20 +33,19 @@ export function ReportRow({ bookId, report, number }: { bookId: string; report: 
         accessibilityLabel={`독후감 ${number}, ${body}, ${date.label}`}
         onPress={() => router.push({ pathname: '/book/[id]/review/reports/[reviewId]', params: { id: bookId, reviewId: report.id } })}
         style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
-        <View style={styles.reportRowText}>
+        <View style={styles.reportRowTop}>
             <Text style={styles.reportNumber}>독후감 {number}</Text>
-            <Text numberOfLines={2} style={styles.body}>{body}</Text>
             <Text style={styles.meta}>{date.text}</Text>
         </View>
-        <MaterialCommunityIcons testID="report-row-chevron" name="chevron-right" size={sizes.icon} color={colors.text.muted} {...hiddenIcon} />
+        <Text numberOfLines={1} style={styles.body}>{body}</Text>
     </Pressable>;
 }
 
-/** #146 S-50: 마지막 독후감 카드 아래, sandSoft 바탕 위 가운데의 "전체 보기 ›" 글자 버튼. 누르는 영역은 가로·세로 44dp 이상이다. */
-export function SeeAllButton({ label, onPress }: { label: string; onPress: () => void }) {
-    return <Pressable testID="report-see-all" accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-        style={({ pressed }) => [styles.seeAll, pressed && styles.dimmed]}>
-        <Text style={styles.headerActionText}>전체 보기</Text>
+/** #146 S-50: 독후감 카드들 아래의 "독후감 전체 보기 (N) ›". 흰 카드와 같은 모양의 넓은 테두리 버튼에 글자를 가운데 둔다. 44dp 이상. */
+export function SeeAllButton({ count, onPress }: { count: number; onPress: () => void }) {
+    return <Pressable testID="report-see-all" accessibilityRole="button" accessibilityLabel={`독후감 전체 보기, ${count}개`} onPress={onPress}
+        style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
+        <Text style={styles.seeAllText}>독후감 전체 보기 ({count})</Text>
         <MaterialCommunityIcons name="chevron-right" size={sizes.icon * 0.75} color={colors.text.muted} {...hiddenIcon} />
     </Pressable>;
 }

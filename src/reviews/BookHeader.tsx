@@ -23,7 +23,7 @@ export function useBookVisibility(bookId: string, reviews: readonly ReviewRecord
 
 /**
  * #146 S-50 감상·독후감 상세 맨 위의 책 정보 한 줄. 작은 표지(둥근 모서리 + 얇은 테두리)와 제목·저자를 세로 가운데로 맞춘다.
- * 제목 옆에 책의 공개/비공개 칩을 한 번만 둔다(공개 범위는 책 단위). 큰 글자에서는 제목이 여러 줄로 늘고 칩은 다음 줄로 내려간다.
+ * 제목(굵게)·저자 아래 줄에 책의 공개/비공개 칩을 한 번만 둔다(공개 범위는 책 단위). 큰 글자에서는 제목이 여러 줄로 늘어난다.
  * 표지가 없거나 못 불러오면 책 아이콘 칸이다(LikedCover). 표지는 꾸밈이라 보조 기술에서 숨긴다.
  */
 export function BookHeader({ title, author, coverUrl, visibility }: {
@@ -34,13 +34,11 @@ export function BookHeader({ title, author, coverUrl, visibility }: {
             <LikedCover key={coverUrl ?? 'none'} uri={coverUrl} width={sizes.minTouch} />
         </View>
         <View style={styles.bookText}>
-            <View style={styles.rowTop}>
-                <Text style={[styles.heading, styles.bookTitle]}>{title}</Text>
-                {visibility && <Text testID="visibility-chip" accessibilityLabel={`감상 ${visibilityText(visibility)}`} style={styles.chip}>
-                    {visibilityText(visibility)}
-                </Text>}
-            </View>
+            <Text style={styles.bookTitle}>{title}</Text>
             {author ? <Text style={styles.meta}>{author}</Text> : null}
+            {visibility && <Text testID="visibility-chip" accessibilityLabel={`감상 ${visibilityText(visibility)}`} style={styles.chip}>
+                {visibilityText(visibility)}
+            </Text>}
         </View>
     </View>;
 }
