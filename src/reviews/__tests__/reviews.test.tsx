@@ -13,6 +13,8 @@ import { bookVisibilityPreferences, reviewPreferences } from '../../my/preferenc
 import { sizes } from '../../theme';
 import { KST_OFFSET_MS } from '../../domain/kstDate';
 
+// #140: 제목 줄 < 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn() }));
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('expo-sqlite/kv-store', () => {
     const store = new Map<string, string>();
@@ -116,7 +118,7 @@ test.each([
     await renderRouter(routes, { initialUrl: base });
     await fireEvent.press(await screen.findByRole('button', { name: button }));
     await fireEvent.changeText(await screen.findByLabelText(label), '작성 중인 내용');
-    await fireEvent.press(screen.getByRole('button', { name: '닫기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     expect(alert).toHaveBeenCalledWith('작성 중인 감상을 닫을까요?', expect.any(String), expect.any(Array));
     await act(async () => { alert.mock.calls[0][2]?.find(item => item.text === '계속 작성')?.onPress?.(); });
     expect(screen.getByLabelText(label)).toHaveDisplayValue('작성 중인 내용');

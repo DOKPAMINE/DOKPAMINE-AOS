@@ -4,7 +4,7 @@ import { Alert, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme';
 import { reviewStyles as styles } from './styles';
 
-/** D-03: 닫기 버튼과 Android 뒤로 가기를 동일한 확인으로 처리한다. */
+/** D-03: 제목 줄 < 버튼(#140)·Android 뒤로 가기·iOS 밀어서 뒤로 가기를 동일한 확인으로 처리한다. */
 export function useEditorExit(bookId: string, dirty: boolean, saved: boolean) {
     const [discarded, setDiscarded] = useState(false);
     usePreventRemove(dirty && !saved && !discarded, ({ repeat }) => {

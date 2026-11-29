@@ -218,7 +218,7 @@ test('FR-02 S-40 S-42 선택한 책도 삭제되면 초기화 안내와 홈 경�
     await open();
     expect(await screen.findByText(/진행 중이던 책을 찾을 수 없어/)).toBeOnTheScreen();
     expect(readingStorage('reader').load()).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: '홈으로' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     expect(await screen.findByText('홈')).toBeOnTheScreen();
 });
 

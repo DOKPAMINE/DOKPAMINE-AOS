@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import type { LikedBookGroup, LikedPerson } from '../api/types';
-import { Screen, SecondaryButton, StateView } from '../components';
+import { Screen, StateView } from '../components';
 import { hiddenPeopleCount, likedPersonLabel, mergeLikedPages, morePeopleText, visiblePeople } from '../domain/likedReviews';
 import { colors, sizes } from '../theme';
 import { LikedCover } from './LikedCover';
@@ -47,16 +47,15 @@ export function LikedReviewsScreen() {
     const toggle = (bookKey: string) => setExpanded(previous => new Set(previous).add(bookKey));
     // 첫 페이지를 받은 뒤 새로고침이 실패하면 목록은 두고 위에 안내한다. 다음 페이지 실패는 목록 아래에 안내한다.
     const refreshError = query.isRefetchError && !query.isFetchNextPageError;
-    const back = <SecondaryButton label="마이로 돌아가기" onPress={() => router.dismissTo('/my')} />;
+    // #140 뒤로 가기는 제목 줄 < 버튼으로 마이에 돌아간다.
+    const back = () => router.dismissTo('/my');
 
     if (!query.data) {
-        return <Screen title={title}>
-            {back}
+        return <Screen title={title} back={back}>
             {query.isError ? <LikedError error={query.error} retry={retryFirst} restart={restart} /> : <StateView kind="loading" />}
         </Screen>;
     }
-    return <Screen title={title} scroll={false}>
-        {back}
+    return <Screen title={title} scroll={false} back={back}>
         <FlatList testID="liked-list" style={likedStyles.list} contentContainerStyle={likedStyles.listContent}
             data={groups} keyExtractor={group => group.bookKey} initialNumToRender={20}
             onEndReached={loadMore} onEndReachedThreshold={0.5}

@@ -16,7 +16,7 @@ export function RecordListScreen() {
     if (error || !repository) return <Screen title="독서 기록"><StateView kind={error ? 'error' : 'loading'} onRetry={error ? retry : undefined} /></Screen>;
     const book = repository.books.get(id);
     const detail = () => router.dismissTo({ pathname: '/book/[id]', params: { id } });
-    if (!book) return <Screen title="독서 기록"><StateView kind="empty" message="책을 찾을 수 없어요." /><SecondaryButton label="책장으로" onPress={() => router.dismissTo('/shelf')} /></Screen>;
+    if (!book) return <Screen title="독서 기록" back={() => router.dismissTo('/shelf')}><StateView kind="empty" message="책을 찾을 수 없어요." /></Screen>;
     const records = newestRecords(repository.sessions.list({ bookId: id }));
     const remove = (operation = pendingDelete) => {
         try { operation?.(); setPendingDelete(null); setNotice(null); }
@@ -29,7 +29,7 @@ export function RecordListScreen() {
             catch { setNotice('삭제할 기록을 찾을 수 없어요.'); }
         } },
     ]);
-    return <Screen title="독서 기록">
+    return <Screen title="독서 기록" back={detail}>
         <Text style={styles.label}>{book.title}</Text>
         <Text style={styles.muted}>최신순 · {records.length}건 · {readingTimeLabel(records)}</Text>
         <PrimaryButton label="기록 직접 추가" disabled={!!pendingDelete} onPress={() => router.push({ pathname: '/book/[id]/records/new', params: { id } })} />
@@ -53,6 +53,5 @@ export function RecordListScreen() {
                 </View>
             </Card>;
         })}
-        <SecondaryButton label="책 상세로" onPress={detail} />
     </Screen>;
 }

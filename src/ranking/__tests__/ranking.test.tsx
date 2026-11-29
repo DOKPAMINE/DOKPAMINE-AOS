@@ -77,7 +77,7 @@ test('FR-15 S-70 S-73 AOS#126 라운지에서 열면 Top 30 탭과 위에 고정
     expect(screen.getByLabelText('30위, 독서가 30, 4시간 30분')).toBeOnTheScreen();
     expect(screen.queryByLabelText('31위, 독서가 31, 4시간 29분')).toBeNull();
     expect(screen.getByText('2026-11-02 시작 주 · 한국 시간')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '라운지로' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeOnTheScreen();
     // 참여·중단은 설정(S-81)으로 옮겼다.
     expect(screen.queryByRole('button', { name: '참여 중단' })).toBeNull();
     expect(screen.queryByRole('button', { name: '랭킹 참여 안내' })).toBeNull();

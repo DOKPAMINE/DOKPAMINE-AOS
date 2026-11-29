@@ -88,12 +88,11 @@ test('FR-09 S-80 전체 보기에서 어린 왕자 묶음 안에 하늘님 ♥2,
     expect(screen).toHavePathname('/lounge/user-books/ub-sky');
 });
 
-test('FR-09 S-76 좋아요한 감상 목록에서 열면 아래 버튼이 "돌아가기"이고 누르면 스크롤하던 목록으로 다시 받지 않고 돌아가요', async () => {
+test('FR-09 S-76 #140 좋아요한 감상 목록에서 열면 제목 줄 < 버튼("뒤로 가기")을 누르면 스크롤하던 목록으로 다시 받지 않고 돌아가요', async () => {
     await renderRouter(routes, { initialUrl: '/liked-reviews' });
     await fireEvent.press(await screen.findByRole('button', { name: '어린 왕자, 하늘님, 좋아요 2개, 감상 보기' }));
-    const back = await screen.findByRole('button', { name: '돌아가기' });
-    expect(within(back).getByText('돌아가기')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: '라운지로 돌아가기' })).toBeNull();
+    const back = await screen.findByRole('button', { name: '뒤로 가기' });
+    expect(screen.queryByText(/돌아가기/)).toBeNull();
     await fireEvent.press(back);
     expect(await screen.findByRole('header', { name: '어린 왕자' })).toBeOnTheScreen();
     expect(screen).toHavePathname('/liked-reviews');
@@ -101,11 +100,10 @@ test('FR-09 S-76 좋아요한 감상 목록에서 열면 아래 버튼이 "돌�
     expect(likedBooks).toHaveBeenCalledTimes(1);
 });
 
-test('FR-08 S-76 라운지에서 열면 아래 버튼은 지금처럼 "라운지로 돌아가기"예요', async () => {
+test('FR-08 S-76 #140 라운지에서 열어도 뒤로 가기는 제목 줄 < 버튼 하나이고 글자 버튼은 없어요', async () => {
     await renderRouter(routes, { initialUrl: '/lounge/user-books/ub-sky' });
-    const back = await screen.findByRole('button', { name: '라운지로 돌아가기' });
-    expect(within(back).getByText('라운지로 돌아가기')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: '돌아가기' })).toBeNull();
+    expect(await screen.findAllByRole('button', { name: '뒤로 가기' })).toHaveLength(1);
+    expect(screen.queryByText(/돌아가기/)).toBeNull();
 });
 
 test('FR-09 S-80 S-76에서 좋아요를 취소하면 좋아요한 감상 미리보기·목록을 무효로 하고 돌아왔을 때 목록이 맞아요', async () => {
@@ -118,7 +116,7 @@ test('FR-09 S-80 S-76에서 좋아요를 취소하면 좋아요한 감상 미리
     // 라운지 감상 모음은 기존처럼 바로 바뀐다.
     expect(await screen.findByRole('button', { name: '한줄평 좋아요' })).toBeOnTheScreen();
     await waitFor(() => expect(client.getQueryState(likedBookKeys.preview)?.isInvalidated).toBe(true));
-    await fireEvent.press(screen.getByRole('button', { name: '돌아가기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     await waitFor(() => expect(screen.getAllByTestId('liked-person')).toHaveLength(1));
     expect(screen.getByRole('button', { name: '어린 왕자, 별님, 좋아요 1개, 감상 보기' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /하늘님/ })).toBeNull();
@@ -283,7 +281,7 @@ test('FR-09 S-80 사람 줄은 버튼 역할·라벨과 44dp 이상 터치 영�
         expect(heart).toHaveProp('accessibilityElementsHidden', true);
         expect(heart).toHaveProp('importantForAccessibility', 'no-hide-descendants');
     }
-    expect(screen.getByRole('button', { name: '마이로 돌아가기' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeOnTheScreen();
 });
 
 // 마이 탭 대신 "좋아요한 감상" 칸만 둔 경로. 스택 아래에 남아 있으면 미리보기 조회도 화면에 떠 있는 상태다.
@@ -301,7 +299,7 @@ test('FR-09 S-80 좋아요를 바꿔도 마이 미리보기는 바로 다시 받
     await waitFor(() => expect(client.getQueryState(likedBookKeys.preview)?.isInvalidated).toBe(true));
     expect(callsWithSize(3)).toBe(1);
     jest.mocked(likedBooks).mockResolvedValue(page([group('isbn:prince', '어린 왕자', [star])]));
-    await fireEvent.press(screen.getByRole('button', { name: '라운지로 돌아가기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     expect(await screen.findByText('어린 왕자 · 별님')).toBeOnTheScreen();
     expect(callsWithSize(3)).toBe(2);
 });
@@ -335,7 +333,7 @@ test('FR-09 S-76 좋아요 목록에서 연 감상이 404면 돌아왔을 때 �
     await fireEvent.press(await screen.findByRole('button', { name: '어린 왕자, 하늘님, 좋아요 2개, 감상 보기' }));
     expect(await screen.findByText(removedReviewMessage)).toBeOnTheScreen();
     await waitFor(() => expect(callsWithSize(20)).toBe(2));
-    await fireEvent.press(screen.getByRole('button', { name: '돌아가기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     await waitFor(() => expect(screen.getAllByTestId('liked-person')).toHaveLength(1));
     expect(screen.getByRole('button', { name: '어린 왕자, 별님, 좋아요 1개, 감상 보기' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /하늘님/ })).toBeNull();
@@ -345,15 +343,16 @@ test.each([
     ['from=lounge', '/lounge/user-books/ub-sky?from=lounge'],
     ['from=LIKED', '/lounge/user-books/ub-sky?from=LIKED'],
     ['from 두 번', '/lounge/user-books/ub-sky?from=liked&from=liked'],
-])('FR-08 S-76 잘못된 from 값(%s)이면 아래 버튼은 기본 문구 "라운지로 돌아가기"예요', async (_name, url) => {
+])('FR-08 S-76 #140 잘못된 from 값(%s)이면 라운지에서 연 것으로 보고 이전 화면이 없을 때 < 버튼은 좋아요한 감상 목록으로 가지 않아요', async (_name, url) => {
     await renderRouter(routes, { initialUrl: url });
-    expect(await screen.findByRole('button', { name: '라운지로 돌아가기' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: '돌아가기' })).toBeNull();
+    await fireEvent.press(await screen.findByRole('button', { name: '뒤로 가기' }));
+    // 이 테스트의 경로에는 라운지 탭이 없어 라운지 대신 첫 화면으로 간다.
+    expect(screen).not.toHavePathname('/liked-reviews');
 });
 
-test('FR-09 S-76 좋아요 목록에서 열었는데 이전 화면이 없으면 "돌아가기"는 좋아요한 감상 목록으로 가요', async () => {
+test('FR-09 S-76 #140 좋아요 목록에서 열었는데 이전 화면이 없으면 < 버튼은 좋아요한 감상 목록으로 가요', async () => {
     await renderRouter(routes, { initialUrl: '/lounge/user-books/ub-sky?from=liked' });
-    await fireEvent.press(await screen.findByRole('button', { name: '돌아가기' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '뒤로 가기' }));
     expect(await screen.findByRole('header', { name: '어린 왕자' })).toBeOnTheScreen();
     expect(screen).toHavePathname('/liked-reviews');
 });

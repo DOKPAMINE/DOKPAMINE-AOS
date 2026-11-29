@@ -22,7 +22,11 @@ export function ReviewListScreen() {
     const remove = (work: () => void) => confirmDelete(() => {
         try { work(); setDeleteError(false); } catch { setDeleteError(true); }
     });
-    return <Screen title="감상과 문장">
+    // #140 책이 지워졌으면 마이로, 아니면 책 상세로 제목 줄 < 버튼이 돌아간다.
+    const back = records.kind === 'ready' && !records.book
+        ? () => router.dismissTo('/(tabs)/my')
+        : () => router.dismissTo({ pathname: '/book/[id]', params: { id } });
+    return <Screen title="감상과 문장" back={back}>
         {records.kind !== 'ready' ? <StateView kind={records.kind} onRetry={records.kind === 'error' ? retry : undefined} /> : !records.book && records.conflicts.length === 0 ? (
             <StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책인지 확인해 주세요." />
         ) : <>
@@ -42,9 +46,6 @@ export function ReviewListScreen() {
                     <QuoteCard key={quote.id} bookId={id} quote={quote} onDelete={() => remove(() => records.repository.quotes.softDelete(quote.id))} />)}
             </View>}
         </>}
-        {records.kind === 'ready' && !records.book
-            ? <SecondaryButton label="마이로" onPress={() => router.dismissTo('/(tabs)/my')} />
-            : <SecondaryButton label="책 상세로" onPress={() => router.dismissTo({ pathname: '/book/[id]', params: { id } })} />}
     </Screen>;
 }
 
