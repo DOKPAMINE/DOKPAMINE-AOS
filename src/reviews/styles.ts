@@ -4,8 +4,9 @@ import { colors, fontFamilies, radii, sizes, spacing, typography } from '../them
 // #146 독후감 노트(NotePaper) 글자: 본문(16)과 제목(18) 사이 크기, 줄 간격은 넉넉하게(글자 + spacing.md). 가로줄도 이 간격으로 긋는다.
 export const noteFontSize = ((typography.body.fontSize ?? 0) + (typography.title.fontSize ?? 0)) / 2;
 export const noteLineHeight = noteFontSize + spacing.md;
-// 노트 종이 안쪽 여백. 왼쪽은 여백선(spacing.xl 위치) 오른쪽으로 spacing.md만큼 띄워 글자를 시작한다.
-export const notePadding = { top: spacing.lg, bottom: spacing.lg, left: spacing.xl + spacing.md, right: spacing.lg } as const;
+// 노트 종이 안쪽 여백(세로 여백선 없이 사방 spacing.lg)과 최소 높이(줄 10칸, 약 300).
+export const notePadding = { top: spacing.lg, bottom: spacing.lg, left: spacing.lg, right: spacing.lg } as const;
+export const noteMinHeight = noteLineHeight * 10;
 // 한줄평 입력칸은 1줄 높이에서 시작해 3줄까지 늘어난다.
 const oneLineLineHeight = typography.body.lineHeight ?? 0;
 
@@ -71,16 +72,17 @@ export const reviewStyles = StyleSheet.create({
     // 책 정보 줄 저자 아래 공개/비공개 칩. 글자 크기만큼만 차지하고 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,
         borderRadius: radii.pill, backgroundColor: colors.surface.chip, overflow: 'hidden' },
-    // #146 노트 종이(NotePaper). 앞 종이는 paper 바탕·sand 테두리, 뒤 두 장은 같은 크기로 살짝 돌리고 어긋나게 깐다.
-    noteStack: { marginHorizontal: spacing.xs, marginVertical: spacing.xs },
-    noteSheet: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radii.button,
-        borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand },
-    noteSheetBack: { backgroundColor: colors.surface.sandSoft, transform: [{ rotate: '-1.5deg' }, { translateX: -spacing.xs / 2 }, { translateY: spacing.xs / 2 }] },
-    noteSheetMiddle: { backgroundColor: colors.surface.card, transform: [{ rotate: '1deg' }, { translateX: spacing.xs / 2 }, { translateY: spacing.xs / 4 }] },
-    notePaper: { overflow: 'hidden', borderRadius: radii.button, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand,
-        backgroundColor: colors.surface.paper },
-    noteLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.brand.sand },
-    noteMargin: { position: 'absolute', top: 0, bottom: 0, left: spacing.xl, width: 1, backgroundColor: colors.brand.camel },
+    // #146 줄 노트(NotePaper): 앞 종이 한 장(card 바탕, sand 테두리, radii.small, 옅은 그림자)과 뒤 종이 한 장(chip 바탕, sand 테두리)을
+    // 약 2도 돌리고 오른쪽 아래로 어긋나게 깔아 가장자리가 살짝 보이게 한다. 돌린 뒤 종이가 화면 밖으로 넘치지 않게 바깥 여백을 둔다.
+    noteStack: { marginTop: spacing.xs, marginLeft: spacing.xs, marginRight: spacing.md, marginBottom: spacing.md },
+    noteSheet: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radii.small,
+        borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand, backgroundColor: colors.surface.chip,
+        transform: [{ translateX: spacing.xs }, { translateY: spacing.xs }, { rotate: '2deg' }] },
+    notePaper: { borderRadius: radii.small, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand,
+        backgroundColor: colors.surface.card, shadowColor: colors.brand.espresso, shadowOpacity: 0.08,
+        shadowRadius: spacing.xs, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+    // 가로줄은 sand보다 연한 line.border, 1pt. 세로선은 없다.
+    noteLine: { position: 'absolute', left: spacing.lg, right: spacing.lg, height: 1, backgroundColor: colors.line.border },
     noteContent: { flexGrow: 1, gap: spacing.sm, paddingTop: notePadding.top, paddingBottom: notePadding.bottom,
         paddingLeft: notePadding.left, paddingRight: notePadding.right },
     noteText: { ...typography.body, fontSize: noteFontSize, lineHeight: noteLineHeight, color: colors.brand.espresso },

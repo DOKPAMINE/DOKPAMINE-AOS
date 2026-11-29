@@ -13,6 +13,7 @@ import { tokenStorage } from '../../api/tokenStorage';
 import { bookVisibilityPreferences, reviewPreferences } from '../../my/preferences';
 import { colors, fontFamilies, radii, sizes, spacing, typography } from '../../theme';
 import { KST_OFFSET_MS } from '../../domain/kstDate';
+import { noteMinHeight } from '../styles';
 
 // #140: 제목 줄 < 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn() }));
@@ -1043,13 +1044,14 @@ describe('#146 S-50 S-51 S-53 노트 종이와 쓰기·수정 화면 정리', ()
     const layout = (node: ReturnType<typeof screen.getByTestId>, height: number) =>
         fireEvent(node, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } });
 
-    test('FR-07 S-50 독후감 상세 본문은 겹친 종이 2장·여백선이 있는 노트 종이이고 높이를 재면 가로줄을 그려요', async () => {
+    test('FR-07 S-50 독후감 상세 본문은 줄 노트 한 장 + 뒤 종이 한 장이고 세로선 없이 높이를 재면 가로줄을 그려요', async () => {
         repository.reviews.save({ id: reportId, bookId, oneLine: null, body: '노트에 쓴 독후감', visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: `${base}/reports/${reportId}` });
         const paper = await screen.findByTestId('note-paper');
         expect(within(paper).getByText('노트에 쓴 독후감')).toBeOnTheScreen();
-        expect(within(paper).getAllByTestId('note-sheet', { includeHiddenElements: true })).toHaveLength(2);
-        expect(within(paper).getByTestId('note-margin', { includeHiddenElements: true })).toBeTruthy();
+        expect(within(paper).getAllByTestId('note-sheet', { includeHiddenElements: true })).toHaveLength(1);
+        expect(within(paper).queryByTestId('note-margin', { includeHiddenElements: true })).toBeNull();
+        expect(within(paper).getByTestId('note-paper-page')).toHaveStyle({ minHeight: noteMinHeight });
         await layout(within(paper).getByTestId('note-paper-page'), 400);
         expect(within(paper).queryAllByTestId('note-line', { includeHiddenElements: true }).length).toBeGreaterThan(0);
     });
@@ -1061,7 +1063,8 @@ describe('#146 S-50 S-51 S-53 노트 종이와 쓰기·수정 화면 정리', ()
         expect(screen.queryByText('독후감은 쓸 때마다 새로 쌓여요.')).toBeNull();
         expect(screen.queryByText('독후감')).toBeNull();
         const field = screen.getByTestId('note-field');
-        expect(within(field).getAllByTestId('note-sheet', { includeHiddenElements: true })).toHaveLength(2);
+        expect(within(field).getAllByTestId('note-sheet', { includeHiddenElements: true })).toHaveLength(1);
+        expect(within(field).getByTestId('note-field-page')).toHaveStyle({ minHeight: noteMinHeight });
         expect(within(field).getByText('0 / 5,000자')).toHaveStyle({ color: colors.text.muted });
         // iOS 여러 줄 입력칸은 줄과 글자가 어긋날 수 있어 가로줄을 빼고, Android는 그린다.
         await layout(within(field).getByTestId('note-field-page'), 400);

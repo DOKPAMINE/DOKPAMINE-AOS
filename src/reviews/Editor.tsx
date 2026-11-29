@@ -4,7 +4,7 @@ import { Alert, Platform, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, sizes } from '../theme';
 import { NotePaper } from './NotePaper';
-import { noteLineHeight, reviewStyles as styles } from './styles';
+import { reviewStyles as styles } from './styles';
 
 /**
  * D-03: 제목 줄 < 버튼(#140)·Android 뒤로 가기·iOS 밀어서 뒤로 가기를 동일한 확인으로 처리한다.
@@ -51,19 +51,16 @@ export function OneLineField({ value, onChangeText, limit }: { value: string; on
 /**
  * #146 S-53: 독후감 입력칸. 독후감 상세와 같은 노트 종이(NotePaper) 안에 쓰고, 오른쪽 아래에 글자 수를 둔다.
  * iOS의 여러 줄 TextInput은 lineHeight를 줄마다 정확히 지키지 않아 가로줄과 글자가 어긋날 수 있으므로 iOS에서는 가로줄을 빼고
- * 종이·여백선·겹친 종이만 보인다(Android는 가로줄도 보인다).
+ * 종이 모양(앞 종이·뒤 종이)만 보인다(Android는 가로줄도 보인다).
  */
 export function NoteField({ value, onChangeText, limit }: { value: string; onChangeText: (value: string) => void; limit: number }) {
-    return <NotePaper testID="note-field" minHeight={noteInputMinHeight} lines={Platform.OS !== 'ios'}>
+    return <NotePaper testID="note-field" lines={Platform.OS !== 'ios'}>
         <TextInput accessibilityLabel="독후감" value={value} onChangeText={onChangeText} multiline scrollEnabled={false}
             placeholder="이 책을 읽고 어떤 생각이 들었나요?" placeholderTextColor={colors.text.muted}
             style={styles.noteInput} selectionColor={colors.brand.camel} />
         <CharCount value={value} limit={limit} />
     </NotePaper>;
 }
-
-// 독후감 입력칸 최소 높이(약 240): 노트 줄 8줄 남짓.
-const noteInputMinHeight = noteLineHeight * 8;
 
 /**
  * #146 키보드가 올라오면 화면 높이를 줄여 입력칸이 가려지지 않게 한다. Android는 창 크기를 줄이는 height,

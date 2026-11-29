@@ -9,7 +9,7 @@ import { NotePaper } from './NotePaper';
 import { removeReviewKeepingVisibility } from './removeReview';
 import { IconAction } from './ReportRow';
 import { useReviewRecords } from './useReviewRecords';
-import { noteLineHeight, reviewStyles as styles } from './styles';
+import { reviewStyles as styles } from './styles';
 
 /** #146 S-50 하위 화면은 들어온 곳(감상·독후감 전체 목록)으로 돌아가고, 바로 열렸으면 감상 화면으로 간다. */
 export function backToReviews(bookId: string) {
@@ -55,8 +55,8 @@ export function ReportDetailScreen() {
     return <Screen title={`독후감 ${number}`} back={back} action={actions}>
         <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} visibility={visibility} />
         <Text accessibilityLabel={date.label} style={styles.meta}>{date.text}</Text>
-        {/* #146 본문은 노트 종이처럼(최소 높이 약 160). */}
-        <NotePaper minHeight={noteLineHeight * 5}>
+        {/* #146 본문은 줄 노트 한 장 + 뒤 한 장(최소 높이 약 300). */}
+        <NotePaper>
             <Text selectable style={styles.noteText}>{report.body}</Text>
         </NotePaper>
         {report.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
