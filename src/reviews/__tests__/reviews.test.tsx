@@ -1,4 +1,4 @@
-import { Alert, Text } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import ReviewList from '../../../app/book/[id]/review';
@@ -11,7 +11,7 @@ import { createRecordRepository, type RecordRepository } from '../../db/reposito
 import { memorySQLite } from '../../db/__tests__/sqliteAdapter';
 import { tokenStorage } from '../../api/tokenStorage';
 import { bookVisibilityPreferences, reviewPreferences } from '../../my/preferences';
-import { colors, fontFamilies, radii, sizes } from '../../theme';
+import { colors, fontFamilies, radii, sizes, spacing, typography } from '../../theme';
 import { KST_OFFSET_MS } from '../../domain/kstDate';
 
 // #140: 제목 줄 < 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
@@ -555,9 +555,9 @@ test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은
         visibility: 'PRIVATE', publishedAt: null }));
     await renderRouter(routes, { initialUrl: base });
     expect(sizes.minTouch).toBeGreaterThanOrEqual(44);
-    for (const name of ['독후감 쓰기', '독후감 전체 보기, 6개']) {
-        expect(await screen.findByRole('button', { name })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
-    }
+    expect(await screen.findByRole('button', { name: '독후감 쓰기' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
+    // "전체 보기"는 흰 카드 폭 전체를 쓰는 마지막 행이라 세로만 확인한다.
+    expect(screen.getByRole('button', { name: '독후감 전체 보기, 6개' })).toHaveStyle({ minHeight: sizes.minTouch });
     expect(screen.getByRole('button', { name: '한줄평 수정' })).toHaveStyle({ minHeight: sizes.minTouch });
     screen.getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ minHeight: sizes.minTouch }));
     await act(async () => router.push(`${base}/one-line`));
@@ -705,35 +705,41 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(screen.getByRole('button', { name: '독후감 쓰기' })).toBeOnTheScreen();
     });
 
-    test('FR-07 S-50 독후감이 5개면 모두 행으로 보이고 전체 보기는 없어요', async () => {
-        await saveReports(5);
+    test('FR-07 S-50 독후감이 3개면 모두 행으로 보이고 전체 보기는 없어요', async () => {
+        await saveReports(3);
         await renderRouter(routes, { initialUrl: base });
-        await screen.findByText('독후감 본문 5');
-        expect(rowTexts()).toEqual(['독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']);
+        await screen.findByText('독후감 본문 3');
+        expect(rowTexts()).toEqual(['독후감 본문 3', '독후감 본문 2', '독후감 본문 1']);
         expect(screen.queryByRole('button', { name: /^독후감 전체 보기/ })).toBeNull();
     });
 
-    test('FR-07 S-50 독후감이 6개 이상이면 최근 5개만 행으로 보이고 전체 보기로 모든 독후감을 열어요', async () => {
-        await saveReports(6);
+    test('FR-07 S-50 독후감이 4개 이상이면 최근 3개만 행으로 보이고 전체 보기로 모든 독후감을 열어요', async () => {
+        await saveReports(4);
         await renderRouter(routes, { initialUrl: base });
-        await screen.findByText('독후감 본문 6');
-        expect(rowTexts()).toEqual(['독후감 본문 6', '독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2']);
+        await screen.findByText('독후감 본문 4');
+        expect(rowTexts()).toEqual(['독후감 본문 4', '독후감 본문 3', '독후감 본문 2']);
         const rows = screen.getAllByTestId('report-row');
-        // 행은 "독후감 N"(굵게) → 본문 2줄 → 날짜(작게, muted) 순서다.
+        // 행은 "독후감 N"(medium) → 본문 2줄 → 날짜(작게, muted) 순서다.
         const parts = within(rows[0]).getAllByText(/./).map(node => [node.props.children].flat().join(''));
-        expect(parts).toEqual(['독후감 6', '독후감 본문 6', '1970. 1. 1.']);
-        expect(within(rows[0]).getByText('독후감 6')).toHaveStyle({ fontFamily: fontFamilies.bold });
+        expect(parts).toEqual(['독후감 4', '독후감 본문 4', '1970. 1. 1.']);
+        expect(within(rows[0]).getByText('독후감 4')).toHaveStyle({ fontFamily: fontFamilies.medium });
+        expect(within(rows[0]).getByText('독후감 본문 4')).toHaveStyle({ fontFamily: fontFamilies.regular });
         expect(within(rows[0]).getByText('1970. 1. 1.')).toHaveStyle({ color: colors.text.muted });
         expect(within(rows[0]).getByTestId('report-row-chevron', { includeHiddenElements: true })).toBeTruthy();
         rows.forEach(row => expect(within(row).queryByTestId('visibility-chip')).toBeNull());
-        expect(within(rows[0]).getByText('독후감 본문 6')).toHaveProp('numberOfLines', 2);
+        expect(within(rows[0]).getByText('독후감 본문 4')).toHaveProp('numberOfLines', 2);
         // 수정·삭제는 목록 행이 아니라 독후감 상세에 있다.
         expect(screen.queryByRole('button', { name: '독후감 수정' })).toBeNull();
         expect(screen.queryByRole('button', { name: '독후감 삭제' })).toBeNull();
 
-        await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 6개' }));
+        await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 4개' }));
         expect(screen).toHavePathname(`${base}/reports`);
-        await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 6', '독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
+        await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
+        // 전체 목록도 흰 카드 하나 안에서 첫 행 말고는 위쪽 구분선으로 나눈다.
+        const listRows = screen.getAllByTestId('report-row');
+        expect(listRows[0]).not.toHaveStyle({ borderTopWidth: StyleSheet.hairlineWidth });
+        expect(listRows[1]).toHaveStyle({ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line.border });
+        expect(screen.getByTestId('report-list')).toHaveProp('contentContainerStyle', expect.arrayContaining([expect.objectContaining({ backgroundColor: colors.surface.card })]));
     });
 
     test('FR-07 S-50 독후감 전체 목록은 기기에서 20개씩 나눠 보여 주고 아래로 스크롤하면 나머지를 이어 보여 줘요', async () => {
@@ -830,29 +836,43 @@ describe('#146 FR-08 S-50 공개 칩은 책 정보 줄에 한 번만', () => {
 });
 
 describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
-    test('FR-07 S-50 두 섹션은 sandSoft 바깥 카드 안 맨 위에 제목과 + 쓰기를 두고 독후감 행은 흰 안쪽 카드예요', async () => {
+    test('FR-07 S-50 두 섹션은 같은 sandSoft 바깥 카드 안 맨 위에 굵은 제목과 + 쓰기를 두고 독후감 행은 흰 카드 하나 안에 있어요', async () => {
         repository.reviews.save({ id: '00000000-0000-4000-8000-000000000801', bookId, oneLine: null, body: '독후감 하나', visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
         await screen.findByText('독후감 하나');
         for (const [testID, title] of [['one-line-section', '한줄평'], ['report-section', '독후감']]) {
             const section = screen.getByTestId(testID);
-            expect(section).toHaveStyle({ backgroundColor: colors.surface.sandSoft });
-            expect(within(section).getByRole('header', { name: title })).toBeOnTheScreen();
+            expect(section).toHaveStyle({ backgroundColor: colors.surface.sandSoft, gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md });
+            expect(within(section).getByRole('header', { name: title })).toHaveStyle({ fontFamily: fontFamilies.bold });
             expect(within(section).getByRole('button', { name: `${title} 쓰기` })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
         }
-        expect(within(screen.getByTestId('report-section')).getByTestId('report-row')).toHaveStyle({ backgroundColor: colors.surface.card });
+        expect(within(screen.getByTestId('report-section')).getByTestId('report-group')).toHaveStyle({ backgroundColor: colors.surface.card });
     });
 
-    test('FR-07 S-50 독후감이 6개 이상이면 전체 보기는 바깥 카드 맨 아래 행들 뒤에 있어요', async () => {
-        for (let n = 1; n <= 6; n += 1) {
+    test('FR-07 S-50 섹션 제목 줄은 + 쓰기가 없어도 같은 높이이고 한줄평은 본문 크기 글자의 흰 카드예요', async () => {
+        repository.reviews.save({ id: '00000000-0000-4000-8000-000000000802', bookId, oneLine: '한줄평 문장', body: null, visibility: 'PRIVATE', publishedAt: null });
+        await renderRouter(routes, { initialUrl: base });
+        const card = await screen.findByRole('button', { name: '한줄평 수정' });
+        expect(screen.queryByRole('button', { name: '한줄평 쓰기' })).toBeNull();
+        for (const testID of ['one-line-section', 'report-section']) {
+            const header = within(screen.getByTestId(testID)).getByRole('header').parent;
+            expect(header).toHaveStyle({ minHeight: sizes.minTouch });
+        }
+        expect(card).toHaveStyle({ backgroundColor: colors.surface.card });
+        expect(within(card).getByText('한줄평 문장')).toHaveStyle({ fontSize: typography.body.fontSize });
+    });
+
+    test('FR-07 S-50 독후감이 4개 이상이면 전체 보기는 흰 카드 안 마지막 행(구분선 위)이에요', async () => {
+        for (let n = 1; n <= 4; n += 1) {
             repository.reviews.save({ id: `00000000-0000-4000-8000-00000000081${n}`, bookId, oneLine: null, body: `독후감 ${n}`, visibility: 'PRIVATE', publishedAt: null });
         }
         await renderRouter(routes, { initialUrl: base });
         const section = await screen.findByTestId('report-section');
-        await waitFor(() => expect(within(section).getAllByTestId('report-row')).toHaveLength(5));
-        const buttons = within(section).getAllByRole('button').map(node => node.props.accessibilityLabel);
-        expect(buttons.at(0)).toBe('독후감 쓰기');
-        expect(buttons.at(-1)).toBe('독후감 전체 보기, 6개');
+        await waitFor(() => expect(within(section).getAllByTestId('report-row')).toHaveLength(3));
+        const group = within(section).getByTestId('report-group');
+        const buttons = within(group).getAllByRole('button').map(node => node.props.accessibilityLabel);
+        expect(buttons.at(-1)).toBe('독후감 전체 보기, 4개');
+        expect(within(group).getByTestId('report-see-all')).toHaveStyle({ justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth });
     });
 
     test('NFR-05 S-50 한줄평 충돌만 남은 책은 섹션의 + 쓰기를 막고 이유를 보여 줘요', async () => {

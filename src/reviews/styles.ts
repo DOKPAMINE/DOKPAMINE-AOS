@@ -25,28 +25,33 @@ export const reviewStyles = StyleSheet.create({
     cover: { borderRadius: radii.small, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, overflow: 'hidden' },
     bookText: { flex: 1, gap: spacing.xs },
     bookTitle: { flexShrink: 1 },
-    // 섹션 제목 줄: 제목 오른쪽에 "+ 쓰기"·"전체 보기 ›". 큰 글자로 줄이 모자라면 버튼이 다음 줄로 내려간다.
-    sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
-    sectionTitle: { ...typography.title, color: colors.brand.espresso, flexGrow: 1 },
+    // 섹션 제목 줄: 제목 오른쪽에 "+ 쓰기". "+ 쓰기"가 없어도 같은 높이(minTouch)이고, 큰 글자로 줄이 모자라면 버튼이 다음 줄로 내려간다.
+    sectionHeader: { minHeight: sizes.minTouch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
+    // 글자 위계: 섹션 제목은 굵게, 독후감 행의 "독후감 N"은 medium, 미리보기는 본문, 날짜는 작게 muted.
+    sectionTitle: { ...typography.title, fontFamily: fontFamilies.bold, color: colors.brand.espresso, flexGrow: 1 },
     headerAction: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         paddingHorizontal: spacing.xs, borderRadius: radii.button },
     headerActionText: { ...typography.label, color: colors.text.muted },
-    // #146 섹션 바깥 카드: 마이 "나의 독서" 칸(MySection)처럼 테두리 없이 sandSoft 바탕. 안쪽 카드는 흰 card다.
-    sectionCard: { gap: spacing.md, padding: spacing.md, borderRadius: radii.button, backgroundColor: colors.surface.sandSoft },
-    // 바깥 카드 맨 아래 "전체 보기 ›".
-    sectionFooter: { alignItems: 'center' },
-    // 한줄평 안쪽 카드: 문장을 크게. 카드 전체가 눌린다. 독후감 행도 같은 흰 바탕·테두리다.
-    card: { minHeight: sizes.minTouch, padding: spacing.lg, gap: spacing.sm, borderRadius: radii.card, borderWidth: 1,
-        borderColor: colors.line.border, backgroundColor: colors.surface.card },
-    oneLine: { ...typography.titleLarge, color: colors.brand.espresso },
+    // #146 섹션 바깥 카드: 마이 "나의 독서" 칸(MySection)처럼 테두리 없이 sandSoft 바탕. 두 섹션의 패딩·간격이 같다.
+    // 제목 줄이 minTouch 높이라 위쪽은 좁게, 아래쪽은 흰 카드 둘레와 같은 spacing.md다.
+    sectionCard: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md,
+        borderRadius: radii.button, backgroundColor: colors.surface.sandSoft },
+    // 흰 안쪽 카드 하나. 한줄평은 그 자체로 눌리고, 독후감은 행들을 얇은 구분선으로만 나눈다(iOS 그룹 목록처럼).
+    card: { minHeight: sizes.minTouch, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs,
+        borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, backgroundColor: colors.surface.card },
+    group: { borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border,
+        backgroundColor: colors.surface.card, overflow: 'hidden' },
+    divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line.border },
+    oneLine: { ...typography.body, color: colors.brand.espresso },
     placeholder: { ...typography.body, color: colors.text.muted },
-    // 독후감 행: "독후감 N"(굵게), 본문 2줄 미리보기, 날짜(작게), 오른쪽 끝 "›".
-    reportList: { gap: spacing.sm },
+    // 독후감 행: "독후감 N", 본문 2줄 미리보기, 날짜(작게), 세로 가운데의 "›". 행 위아래는 spacing.md, 줄 사이는 좁게.
     reportRow: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-        paddingLeft: spacing.lg, paddingRight: spacing.sm, paddingVertical: spacing.md,
-        borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border, backgroundColor: colors.surface.card },
-    reportRowText: { flex: 1, gap: spacing.xs },
-    reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
+        paddingLeft: spacing.lg, paddingRight: spacing.sm, paddingVertical: spacing.md },
+    reportRowText: { flex: 1, gap: spacing.xs / 2 },
+    reportNumber: { ...typography.titleSmall, color: colors.brand.espresso },
+    // 흰 카드 안 마지막 행 "전체 보기 ›": 구분선 위, 가운데 정렬, 44dp 이상.
+    seeAllRow: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
+        paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     // 책 정보 줄 제목 옆 공개/비공개 칩. 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,
@@ -54,7 +59,7 @@ export const reviewStyles = StyleSheet.create({
     // 독후감 상세 본문: Card 안에서 본문보다 조금 크게, 줄 간격은 넉넉하게.
     reportBody: { ...typography.body, fontSize: typography.title.fontSize, lineHeight: (typography.title.fontSize ?? 0) + spacing.md,
         color: colors.brand.espresso },
-    // 독후감 전체 목록은 화면 남은 높이를 목록이 쓴다.
+    // 독후감 전체 목록은 화면 남은 높이를 목록이 쓰고, 행들은 감상 화면과 같은 흰 카드 하나 안에 구분선으로 나눈다.
     list: { flex: 1 },
-    listContent: { gap: spacing.sm, paddingBottom: spacing.xl },
+    listContent: { flexGrow: 0 },
 });

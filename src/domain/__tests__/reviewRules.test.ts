@@ -148,7 +148,7 @@ describe('#95 S-50 독후감 번호와 날짜', () => {
 
 describe('#146 S-50 독후감 미리보기와 전체 목록 나누기', () => {
     const reports = (count: number) => Array.from({ length: count }, (_, index) => index);
-    test.each([[0, 0, false], [5, 5, false], [6, 5, true]])('FR-07 S-50 독후감 %i개면 감상 화면에 %i개를 보여 주고 전체 보기는 %s예요', (count, shown, more) => {
+    test.each([[0, 0, false], [3, 3, false], [4, 3, true]])('FR-07 S-50 독후감 %i개면 감상 화면에 %i개를 보여 주고 전체 보기는 %s예요', (count, shown, more) => {
         expect(reportPreview(reports(count))).toEqual({ items: reports(shown), hasMore: more });
     });
     test('FR-07 S-50 전체 목록은 기기에서 20개씩 나눠 보여 주고 마지막 페이지에서 더 불러오기를 멈춰요', () => {
