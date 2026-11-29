@@ -8,6 +8,9 @@ export function saveReading(repository: RecordRepository, timer: TimerState, com
     const existing = repository.sessions.get(timer.sessionId, true);
     if (existing) {
         if (existing.deleted || existing.bookId !== timer.bookId) throw new Error('저장할 기록을 확인해 주세요.');
+        // #144: 기록은 이미 저장됐고 완독으로 다시 저장하면 세션은 그대로 두고 완독만 반영한다.
+        const saved = complete ? repository.books.get(timer.bookId) : null;
+        if (saved && saved.status !== 'DONE') repository.books.save(completeReading(saved, timer.finishedAtMs!));
         return existing;
     }
     const book = repository.books.get(timer.bookId);
