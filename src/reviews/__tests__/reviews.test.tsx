@@ -556,8 +556,7 @@ test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은
     await renderRouter(routes, { initialUrl: base });
     expect(sizes.minTouch).toBeGreaterThanOrEqual(44);
     expect(await screen.findByRole('button', { name: '독후감 쓰기' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
-    // "전체 보기"는 흰 카드 폭 전체를 쓰는 마지막 행이라 세로만 확인한다.
-    expect(screen.getByRole('button', { name: '독후감 전체 보기, 6개' })).toHaveStyle({ minHeight: sizes.minTouch });
+    expect(screen.getByRole('button', { name: '독후감 전체 보기, 6개' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     expect(screen.getByRole('button', { name: '한줄평 수정' })).toHaveStyle({ minHeight: sizes.minTouch });
     screen.getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ minHeight: sizes.minTouch }));
     await act(async () => router.push(`${base}/one-line`));
@@ -735,11 +734,10 @@ describe('#146 S-50 감상 화면 개편', () => {
         await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 5개' }));
         expect(screen).toHavePathname(`${base}/reports`);
         await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
-        // 전체 목록도 흰 카드 하나 안에서 첫 행 말고는 위쪽 구분선으로 나눈다.
-        const listRows = screen.getAllByTestId('report-row');
-        expect(listRows[0]).not.toHaveStyle({ borderTopWidth: StyleSheet.hairlineWidth });
-        expect(listRows[1]).toHaveStyle({ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line.border });
-        expect(screen.getByTestId('report-list')).toHaveProp('contentContainerStyle', expect.arrayContaining([expect.objectContaining({ backgroundColor: colors.surface.card })]));
+        // 전체 목록도 감상 화면처럼 행마다 테두리 있는 흰 카드이고 카드 사이를 띄운다.
+        screen.getAllByTestId('report-row').forEach(row =>
+            expect(row).toHaveStyle({ backgroundColor: colors.surface.card, borderColor: colors.line.border, padding: spacing.md }));
+        expect(screen.getByTestId('report-list')).toHaveProp('contentContainerStyle', expect.objectContaining({ gap: spacing.sm }));
     });
 
     test('FR-07 S-50 독후감 전체 목록은 기기에서 20개씩 나눠 보여 주고 아래로 스크롤하면 나머지를 이어 보여 줘요', async () => {
@@ -842,12 +840,17 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         await screen.findByText('독후감 하나');
         for (const [testID, title] of [['one-line-section', '한줄평'], ['report-section', '독후감']]) {
             const section = screen.getByTestId(testID);
-            // 바깥 카드 패딩은 사방 같고(spacing.md), 제목 줄과 흰 카드 사이는 spacing.sm이다.
-            expect(section).toHaveStyle({ backgroundColor: colors.surface.sandSoft, gap: spacing.sm, padding: spacing.md });
             expect(within(section).getByRole('header', { name: title })).toHaveStyle({ fontFamily: fontFamilies.bold });
             expect(within(section).getByRole('button', { name: `${title} 쓰기` })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
         }
-        expect(within(screen.getByTestId('report-section')).getByTestId('report-group')).toHaveStyle({ backgroundColor: colors.surface.card });
+        // 한줄평은 바깥 카드 없이 화면 바탕 위에 있고, 독후감만 sandSoft 바깥 카드(사방 spacing.md)다. 제목 줄과 아래 내용 사이는 둘 다 spacing.sm이다.
+        expect(screen.getByTestId('one-line-section')).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
+        expect(screen.getByTestId('one-line-section')).toHaveStyle({ gap: spacing.sm });
+        expect(screen.getByTestId('report-section')).toHaveStyle({ backgroundColor: colors.surface.sandSoft, gap: spacing.sm, padding: spacing.md });
+        // 독후감 행은 행마다 분리된 흰 카드다.
+        expect(within(screen.getByTestId('report-section')).getByTestId('report-row'))
+            .toHaveStyle({ backgroundColor: colors.surface.card, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, alignItems: 'center' });
+        expect(within(screen.getByTestId('report-section')).getByTestId('report-group')).toHaveStyle({ gap: spacing.sm });
     });
 
     test('FR-07 S-50 섹션 제목 줄은 + 쓰기가 없어도 같은 높이이고 한줄평은 본문 크기 글자의 흰 카드예요', async () => {
@@ -860,11 +863,11 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
             const header = within(screen.getByTestId(testID)).getByRole('header').parent;
             expect(header).toHaveStyle({ minHeight: sizes.minTouch, alignItems: 'center', alignContent: 'center' });
         }
-        expect(card).toHaveStyle({ backgroundColor: colors.surface.card });
+        expect(card).toHaveStyle({ backgroundColor: colors.surface.card, borderColor: colors.line.border });
         expect(within(card).getByText('한줄평 문장')).toHaveStyle({ fontSize: typography.body.fontSize });
     });
 
-    test('FR-07 S-50 독후감이 5개 이상이면 전체 보기는 흰 카드 안 마지막 행(구분선 위)이에요', async () => {
+    test('FR-07 S-50 독후감이 5개 이상이면 전체 보기는 흰 카드 밖, 마지막 카드 아래 가운데 글자 버튼이에요', async () => {
         for (let n = 1; n <= 5; n += 1) {
             repository.reviews.save({ id: `00000000-0000-4000-8000-00000000081${n}`, bookId, oneLine: null, body: `독후감 ${n}`, visibility: 'PRIVATE', publishedAt: null });
         }
@@ -872,9 +875,12 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         const section = await screen.findByTestId('report-section');
         await waitFor(() => expect(within(section).getAllByTestId('report-row')).toHaveLength(4));
         const group = within(section).getByTestId('report-group');
-        const buttons = within(group).getAllByRole('button').map(node => node.props.accessibilityLabel);
+        expect(within(group).queryByTestId('report-see-all')).toBeNull();
+        const buttons = within(section).getAllByRole('button').map(node => node.props.accessibilityLabel);
         expect(buttons.at(-1)).toBe('독후감 전체 보기, 5개');
-        expect(within(group).getByTestId('report-see-all')).toHaveStyle({ justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth });
+        expect(within(section).getByTestId('report-see-all'))
+            .toHaveStyle({ alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch });
+        expect(within(section).getByTestId('report-see-all')).not.toHaveStyle({ backgroundColor: colors.surface.card });
     });
 
     test('NFR-05 S-50 한줄평 충돌만 남은 책은 섹션의 + 쓰기를 막고 이유를 보여 줘요', async () => {

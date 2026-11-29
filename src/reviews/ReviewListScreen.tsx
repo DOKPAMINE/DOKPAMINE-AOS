@@ -10,7 +10,7 @@ import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
 import { BookHeader, useBookVisibility } from './BookHeader';
-import { HeaderAction, ReportRow, SeeAllRow } from './ReportRow';
+import { HeaderAction, ReportRow, SeeAllButton } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 4개.
@@ -41,8 +41,8 @@ export function ReviewListScreen() {
 }
 
 /**
- * S-50: 한줄평과 최근 독후감 5개. #146 섹션마다 마이 "나의 독서" 칸처럼 sandSoft 바깥 카드 하나로 묶고,
- * 섹션 제목과 오른쪽 "+ 쓰기"를 그 카드 맨 위에 둔다. 쓰기·수정은 S-51·S-53을 그대로 쓴다.
+ * S-50: 한줄평과 최근 독후감 4개. #146 한줄평은 화면 바탕 위에 제목과 흰 카드, 독후감은 마이 "나의 독서" 칸처럼 sandSoft 바깥 카드에
+ * 제목·"+ 쓰기"와 행마다 분리된 흰 카드, 그 아래 "전체 보기 ›"를 둔다. 쓰기·수정은 S-51·S-53을 그대로 쓴다.
  */
 function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean;
@@ -53,8 +53,8 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     const editOneLine = () => router.push({ pathname: '/book/[id]/review/one-line', params: { id: bookId } });
     const lockedReason = oneLineLocked ? (oneLine ? conflictLockMessage : '동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.') : undefined;
     return <>
-        {/* 한줄평은 책마다 하나라 있으면 "+ 쓰기"를 숨기고 안쪽 카드를 눌러 고친다. 삭제는 S-51 수정 화면 안에 있다. */}
-        <SectionCard testID="one-line-section" title="한줄평" action={canWrite && !oneLine
+        {/* 한줄평은 바깥 카드 없이 화면 바탕 위에 둔다. 책마다 하나라 있으면 "+ 쓰기"를 숨기고 흰 카드를 눌러 고친다. 삭제는 S-51 수정 화면 안에 있다. */}
+        <SectionCard testID="one-line-section" plain title="한줄평" action={canWrite && !oneLine
             ? <HeaderAction label="한줄평 쓰기" text="쓰기" icon="plus" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
             : undefined}>
             {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
@@ -66,19 +66,21 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
                 onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />
             : undefined}>
             {reports.length === 0 ? <Text style={styles.placeholder}>아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.</Text>
-                : <View testID="report-group" style={styles.group}>
-                    {preview.items.map(({ report, number }, index) =>
-                        <ReportRow key={report.id} bookId={bookId} report={report} number={number} divider={index > 0} />)}
-                    {preview.hasMore && <SeeAllRow label={`독후감 전체 보기, ${reports.length}개`}
-                        onPress={() => router.push({ pathname: '/book/[id]/review/reports', params: { id: bookId } })} />}
+                : <View testID="report-group" style={styles.reportList}>
+                    {preview.items.map(({ report, number }) => <ReportRow key={report.id} bookId={bookId} report={report} number={number} />)}
                 </View>}
+            {preview.hasMore && <SeeAllButton label={`독후감 전체 보기, ${reports.length}개`}
+                onPress={() => router.push({ pathname: '/book/[id]/review/reports', params: { id: bookId } })} />}
         </SectionCard>
     </>;
 }
 
-/** #146 S-50: 섹션 바깥 카드(sandSoft). 맨 위 줄에 섹션 제목과 오른쪽 action, 그 아래 내용. 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다. */
-function SectionCard({ testID, title, action, children }: PropsWithChildren<{ testID: string; title: string; action?: ReactNode }>) {
-    return <View testID={testID} style={styles.sectionCard}>
+/**
+ * #146 S-50: 섹션. 맨 위 줄에 섹션 제목과 오른쪽 action, 그 아래 내용. 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다.
+ * 기본은 sandSoft 바깥 카드(독후감)이고, plain이면 바깥 카드 없이 화면 바탕 위에 둔다(한줄평).
+ */
+function SectionCard({ testID, title, action, plain = false, children }: PropsWithChildren<{ testID: string; title: string; action?: ReactNode; plain?: boolean }>) {
+    return <View testID={testID} style={plain ? styles.plainSection : styles.sectionCard}>
         <View style={styles.sectionHeader}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
             {action}
