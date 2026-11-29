@@ -1,4 +1,5 @@
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import Storage from 'expo-sqlite/kv-store';
 import * as Notifications from 'expo-notifications';
@@ -37,9 +38,16 @@ const t0 = Date.parse('2026-11-02T01:00:00Z');
 const book: SaveInput<BookRecord> = { id, title: '데미안', author: '헤르만 헤세', isbn: null, publisher: null, totalPages: 240, currentPage: 84, genre: '소설/시', status: 'READING', coverUrl: null, sideCoverUrl: null, yes24ProductUrl: null, catalogPending: false, completedCount: 0, completedAt: null };
 let memory: ReturnType<typeof memorySQLite>;
 let prepared: Awaited<ReturnType<typeof prepareRecordDatabase>>;
-const routes = { 'reading-start': ReadingScreen, '(tabs)/index': () => <Text>홈</Text>, 'book/[id]/review/index': () => <Text>감상과 문장</Text> };
-/** #63 / S-50: 저장하면 이 책의 감상과 문장 화면으로 이동해요. */
+const routes = { 'reading-start': ReadingScreen, '(tabs)/index': () => <Text>홈</Text>, 'book/[id]/index': () => <Text>책 상세</Text>, 'book/[id]/review/index': () => <Text>감상과 문장</Text> };
+/** #142 S-45: 저장에 성공하면 감상 이동을 묻는 알림창이 뜨고, 그 버튼을 눌러요. */
+const pressSavedAlert = async (text: '나중에' | '감상 쓰기') => {
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('독서 기록을 저장했어요', '지금 감상을 남길까요?', expect.any(Array), { cancelable: false }));
+    const button = jest.mocked(Alert.alert).mock.calls.at(-1)![2]!.find(item => item.text === text)!;
+    await act(() => button.onPress!());
+};
+/** #63 / S-50: 알림창에서 감상 쓰기를 누르면 이 책의 감상과 문장 화면으로 이동해요. */
 const expectReviewScreen = async () => {
+    await pressSavedAlert('감상 쓰기');
     expect(await screen.findByText('감상과 문장')).toBeOnTheScreen();
     expect(screen).toHavePathname(`/book/${id}/review`);
 };
@@ -53,6 +61,7 @@ beforeEach(async () => {
     jest.mocked(tokenStorage.getSession).mockResolvedValue({ userId: 'reader', accessToken: 'token', expiresAt: '2099-01-01' });
     jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: false, canAskAgain: true } as Notifications.NotificationPermissionsStatus);
     jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue({ granted: false } as Notifications.NotificationPermissionsStatus);
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     jest.useFakeTimers();
     jest.setSystemTime(t0);
 });
@@ -297,9 +306,9 @@ test('#66 FR-02 FR-03 S-40~43 시작 쪽과 지금 읽는 쪽을 진행 막대�
     await open();
     await fireEvent.changeText(await screen.findByLabelText('시작 쪽'), '100');
     await fireEvent.press(screen.getByRole('button', { name: '독서 시작' }));
-    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '100 / 240쪽' });
+    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '41%, 100 / 240쪽' });
     await fireEvent.changeText(screen.getByLabelText('지금 읽는 쪽 (선택)'), '120');
-    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '120 / 240쪽' });
+    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '50%, 120 / 240쪽' });
     await fireEvent.changeText(screen.getByLabelText('지금 읽는 쪽 (선택)'), '');
     jest.setSystemTime(t0 + 60000);
     await fireEvent.press(screen.getByRole('button', { name: '마치기' }));
@@ -307,4 +316,52 @@ test('#66 FR-02 FR-03 S-40~43 시작 쪽과 지금 읽는 쪽을 진행 막대�
     await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
     await expectReviewScreen();
     expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 100, status: 'READING' });
+});
+
+test('#142 FR-02 S-41 S-42 표지·상태 칩과 진행 막대 아래 쪽수·퍼센트·시작한 쪽을 보여 줘요', async () => {
+    prepared.repository.books.save({ ...book, totalPages: 380, currentPage: 4 });
+    await open();
+    expect(await screen.findByTestId('liked-cover-default', { includeHiddenElements: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '독서 시작' }));
+    expect(screen.getByText('4 / 380쪽 · 1%')).toBeOnTheScreen();
+    expect(screen.getByText('시작한 쪽 4쪽')).toBeOnTheScreen();
+    expect(screen.getByLabelText('상태 읽는 중')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '잠깐 쉬기' }));
+    expect(screen.getByLabelText('상태 쉬는 중')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '계속 읽기' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '마치기' })).toBeOnTheScreen();
+});
+
+const saveFinishedReading = async () => {
+    await fireEvent.press(await screen.findByRole('button', { name: '저장' }));
+    await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
+};
+
+test('#142 FR-03 S-45 S-50 저장 후 알림창에서 감상 쓰기를 누르면 감상 화면으로 이동해요', async () => {
+    readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });
+    await open();
+    await saveFinishedReading();
+    expect(prepared.repository.sessions.get(sessionId)?.endPage).toBe(120);
+    expect(screen.queryByText('감상과 문장')).toBeNull();
+    await expectReviewScreen();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+    { previous: true, screenText: '책 상세', pathname: `/book/${id}` },
+    { previous: false, screenText: '홈', pathname: '/' },
+])('#142 FR-03 S-45 저장 후 알림창에서 나중에를 누르면 이전 화면(있음=$previous), 없으면 홈으로 가요', async ({ previous, screenText, pathname }) => {
+    readingStorage('reader').save({ timer: { ...finishTimer(startTimer(sessionId, id, 84, t0), t0 + 60000), endPageDraft: '120' }, confirmedChecks: 0 });
+    if (previous) {
+        await renderRouter(routes, { initialUrl: `/book/${id}` });
+        await act(() => router.push(`/reading-start?bookId=${id}`));
+    } else {
+        await open();
+    }
+    await saveFinishedReading();
+    expect(prepared.repository.sessions.get(sessionId)?.endPage).toBe(120);
+    await pressSavedAlert('나중에');
+    expect(await screen.findByText(screenText)).toBeOnTheScreen();
+    expect(screen).toHavePathname(pathname);
+    expect(screen.queryByText('감상과 문장')).toBeNull();
 });
