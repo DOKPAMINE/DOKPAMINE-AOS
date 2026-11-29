@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
     content: { flexGrow: 1, paddingTop: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg },
     fixed: { flex: 1 },
     title: { ...typography.heading, color: colors.brand.espresso, flex: 1 },
-    // 높이를 고정해 버튼(44dp)이 있어도 줄이 높아지지 않는다.
-    header: { height: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
+    // 높이를 고정해 버튼(44dp)이 있어도 줄이 높아지지 않는다. 첫 내용과는 content의 gap(spacing.lg)만큼만 띄운다.
+    header: { height: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     // 뒤로 버튼은 화면 여백 안쪽 왼쪽 끝에 붙이고 제목과의 간격은 spacing.xs로 좁힌다.
     headerWithBack: { gap: spacing.xs, marginLeft: -spacing.md },
     back: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },

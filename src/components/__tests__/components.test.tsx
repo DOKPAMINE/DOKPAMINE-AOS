@@ -64,7 +64,7 @@ test('NFR-07 · S-73 AOS#126 스크롤 없는 화면만 아래쪽 안전 영역�
 });
 
 test('#138 제목 줄은 위쪽 안전 영역 바로 아래 spacing.md만 띄우고 좌우·아래 여백은 그대로예요', async () => {
-    const expected = { paddingTop: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl };
+    const expected = { paddingTop: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg };
     const view = await render(<Screen title="마이" />);
     // 스크롤 화면은 제목 줄을 감싼 스크롤 영역의 contentContainerStyle에 여백이 있다.
     let node = screen.getByTestId('screen-header').parent;
@@ -80,6 +80,8 @@ test('NFR-07 · #138 제목 줄 높이는 back·action 유무와 관계없이 44
     const view = await render(<Screen title="홈" />);
     const plain = headerStyle();
     expect(plain).toMatchObject({ height: sizes.minTouch, alignItems: 'center' });
+    // 제목 줄과 첫 내용 사이는 content gap(spacing.lg)만 두고 제목 줄 아래 여백을 더하지 않는다.
+    expect(plain.marginBottom).toBeUndefined();
 
     await view.rerender(<Screen title="마이" action={action} />);
     expect(headerStyle().height).toBe(plain.height);
