@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { FeedItem } from '../api/types';
-import { withMine } from '../domain/loungeRules';
+import { mineChipText } from '../reviews/Chip';
 import { ReportCard } from '../reviews/ReportRow';
 import { LikeCount } from './LikeButton';
 
@@ -10,8 +10,8 @@ import { LikeCount } from './LikeButton';
  */
 export function ReviewRow({ item }: { item: FeedItem }) {
     const text = (item.oneLine || item.body || '').trim();
-    return <ReportCard testID="lounge-review-row" title={withMine(item.nickname, item.mine)} preview={text}
-        label={`${item.bookTitle} · ${item.nickname}님의 감상 보기, 추천 ${item.likeCount}개`}
+    return <ReportCard testID="lounge-review-row" title={item.nickname} badge={item.mine ? mineChipText : undefined} preview={text}
+        label={`${item.bookTitle} · ${item.nickname}님의 감상 보기${item.mine ? `, ${mineChipText}` : ''}, 추천 ${item.likeCount}개`}
         onPress={() => router.push({ pathname: '/lounge/[id]', params: { id: item.id } })}
         trailing={<LikeCount count={item.likeCount} liked={item.likedByMe} />} />;
 }

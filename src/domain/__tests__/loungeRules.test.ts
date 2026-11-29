@@ -1,8 +1,7 @@
-import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, withMine, writtenDate } from '../loungeRules';
+import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, writtenDate } from '../loungeRules';
 
-test('#113 S-70 S-76 스크린리더는 『제목』 줄을 "『제목』 내 감상"으로 한 번에 읽어요', () => {
-    expect(bookTitleLabel('데미안', false)).toBe('『데미안』');
-    expect(bookTitleLabel('데미안', true)).toBe('『데미안』 내 감상');
+test('#113 #148 S-70 스크린리더는 『제목』 줄을 "『제목』"으로 한 번에 읽어요', () => {
+    expect(bookTitleLabel('데미안')).toBe('『데미안』');
 });
 
 test.each([
@@ -112,19 +111,17 @@ test('#113 S-70 S-71 스크린리더용 감상 앞부분은 공백을 한 칸으
     expect(previewText('📚'.repeat(81))).toBe(`${'📚'.repeat(80)}…`);
 });
 
-test('#113 S-70 박스는 『제목』 → 닉네임 → 감상 → 날짜 순서로 읽고, 내 박스면 제목 뒤에 "내 감상"을 붙여요', () => {
+test('#113 #148 S-70 박스는 『제목』 → 닉네임 → 감상 → 날짜 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: '오래 남았어요.', date: { label: '2026년 11월 25일' } }))
         .toBe('『데미안』, 독자, 오래 남았어요., 2026년 11월 25일에 쓴 독후감');
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: true, text: '한줄평', date: null }))
-        .toBe('『데미안』 내 감상, 독자, 한줄평');
+        .toBe('『데미안』, 독자, 내 감상, 한줄평');
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: ' ', date: null })).toBe('『데미안』, 독자');
 });
 
-test('#113 S-71 박스는 책 제목 없이 닉네임 → 감상 → 날짜 순서로 읽고, 내 박스면 닉네임 뒤에 "(내 감상)"을 붙여요', () => {
-    expect(withMine('독자', false)).toBe('독자');
-    expect(withMine('독자', true)).toBe('독자 (내 감상)');
+test('#113 #148 S-71 박스는 책 제목 없이 닉네임 → 감상 → 날짜 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
     expect(loungeBoxLabel({ nickname: '독자', mine: true, text: '오래 남았어요.', date: { label: '2026년 11월 25일' } }))
-        .toBe('독자 (내 감상), 오래 남았어요., 2026년 11월 25일에 쓴 독후감');
+        .toBe('독자, 내 감상, 오래 남았어요., 2026년 11월 25일에 쓴 독후감');
     expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null })).toBe('독자, 한줄평');
 });
 

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Text, View } from 'react-native';
 import { ApiError } from '../api/errors';
 import { Screen, StateView } from '../components';
-import { reportTitle, splitUserBookReviews, userBookReportNumbers, withMine, writtenDate } from '../domain/loungeRules';
+import { reportTitle, splitUserBookReviews, userBookReportNumbers, writtenDate } from '../domain/loungeRules';
 import { BookHeader } from '../reviews/BookHeader';
 import { NotePaper } from '../reviews/NotePaper';
 import { OneLineCard } from '../reviews/OneLineCard';
@@ -47,7 +47,7 @@ export function ReviewDetailScreen({ id }: { id: string }) {
                 <LikeButton item={item} pending={like.pending} onPress={() => like.toggle(item)} />
             </View>}>
             <BookHeader testID="review-detail-book" title={item.bookTitle} author={item.bookAuthor} coverUrl={item.coverUrl}
-                byline={withMine(item.nickname, item.mine)} />
+                byline={item.nickname} mine={item.mine} />
             {date && <Text accessibilityLabel={date.label} style={reviewStyles.meta}>{date.text}</Text>}
             {body && <NotePaper>
                 <Text selectable style={reviewStyles.noteText}>{body}</Text>

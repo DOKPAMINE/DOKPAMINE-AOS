@@ -382,6 +382,15 @@ describe('#148 S-72 감상 상세·추천 하트', () => {
         expect(within(screen.getByTestId('note-paper')).getByText(item.body!)).toBeOnTheScreen();
         expect(within(screen.getByTestId('review-detail-one-line')).getByText(item.oneLine!)).toBeOnTheScreen();
         expect(screen.queryByRole('button', { name: /수정|삭제/ })).toBeNull();
+        expect(screen.queryByTestId('mine-chip')).toBeNull();
+    });
+
+    test('내 독후감이면 작성자 닉네임 오른쪽에 "(내 감상)" 글자 대신 "내 감상" 칩을 붙여요', async () => {
+        jest.mocked(feedItem).mockResolvedValue({ ...item, mine: true });
+        await renderRouter(routes, { initialUrl: '/lounge/review-1' });
+        expect(await screen.findByTestId('review-book-byline')).toHaveTextContent(/^독자$/);
+        expect(screen.getByTestId('mine-chip')).toHaveTextContent('내 감상');
+        expect(screen.queryByText(/\(내 감상\)/)).toBeNull();
     });
 
     test('S-76에서 받아 둔 감상 모음이 있으면 제목 줄에 그 사람이 그 책에 쓴 순서 번호를 붙이고, 새로 요청하지 않아요', async () => {

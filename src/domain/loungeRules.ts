@@ -1,10 +1,5 @@
 import { kstDate } from './kstDate';
 
-/** #113 S-70·S-71·S-76: 내가 쓴 박스면 첫 줄 뒤에 "(내 감상)"을 붙인다. */
-export function withMine(text: string, mine: boolean): string {
-    return mine ? `${text} (내 감상)` : text;
-}
-
 /**
  * #113 S-70 S-76: 독후감을 쓴 날(서버의 bodyWrittenAt)을 기기 시간대와 관계없이 KST 날짜로 보여 준다.
  * 화면 문구는 "2026. 11. 25.", 스크린리더는 "2026년 11월 25일"로 읽는다. 시각이 없거나 읽을 수 없으면 null이다.
@@ -138,14 +133,16 @@ export function previewText(text: string, max = 80): string {
 
 /**
  * #113 S-70·S-71: 박스의 스크린리더 문구. 화면 순서와 같게 읽는다.
- * S-70: 『제목』(내 감상) → 닉네임 → 감상 앞부분 → 날짜. 예: "『데미안』 내 감상, 독자, 각자의 길을 찾는 이야기, 2026년 11월 25일에 쓴 독후감"
- * S-71: 책 제목은 묶음 제목에서 보여 주므로 bookTitle 없이 닉네임(내 감상) → 감상 앞부분 → 날짜. 예: "독자 (내 감상), 각자의 길을 찾는 이야기"
+ * S-70: 『제목』 → 닉네임 → (내 감상 칩) → 감상 앞부분 → 날짜. 예: "『데미안』, 독자, 내 감상, 각자의 길을 찾는 이야기, 2026년 11월 25일에 쓴 독후감"
+ * S-71: 책 제목은 묶음 제목에서 보여 주므로 bookTitle 없이 닉네임 → (내 감상 칩) → 감상 앞부분 → 날짜. 예: "독자, 내 감상, 각자의 길을 찾는 이야기"
  */
 export function loungeBoxLabel({ nickname, bookTitle, mine, text, date }: {
     nickname: string; bookTitle?: string; mine: boolean; text: string; date: { label: string } | null;
 }): string {
     return [
-        ...bookTitle === undefined ? [withMine(nickname, mine)] : [bookTitleLabel(bookTitle, mine), nickname],
+        ...bookTitle === undefined ? [] : [bookTitleLabel(bookTitle)],
+        nickname,
+        mine ? '내 감상' : '',
         previewText(text),
         date ? `${date.label}에 쓴 독후감` : '',
     ].filter(Boolean).join(', ');
@@ -171,9 +168,9 @@ export function openingBracketIndent(fontSize: number, fontScale: number, notoLo
     return Math.round(OPENING_BRACKET_INDENT_EM * fontSize * fontScale * 10) / 10;
 }
 
-/** #113 S-70·S-76: 『제목』 줄을 스크린리더가 한 번에 읽는 문구. 내가 쓴 박스면 "『데미안』 내 감상"이다. */
-export function bookTitleLabel(bookTitle: string, mine: boolean): string {
-    return mine ? `『${bookTitle}』 내 감상` : `『${bookTitle}』`;
+/** #113 S-70: 『제목』 줄을 스크린리더가 한 번에 읽는 문구. 예: "『데미안』" */
+export function bookTitleLabel(bookTitle: string): string {
+    return `『${bookTitle}』`;
 }
 
 /** #124 S-70·S-71: 자동완성 목록에 보이는 책은 최대 5권이다. */

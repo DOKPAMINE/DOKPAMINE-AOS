@@ -7,6 +7,7 @@ import { Screen, StateView } from '../components';
 import { hiddenPeopleCount, likedPersonLabel, mergeLikedPages, morePeopleText, visiblePeople } from '../domain/likedReviews';
 import { LikeCount } from '../lounge/LikeButton';
 import { BookHeader } from '../reviews/BookHeader';
+import { mineChipText } from '../reviews/Chip';
 import { ReportCard, ReportGroup, SeeAllButton } from '../reviews/ReportRow';
 import { colors } from '../theme';
 import { LikedError } from './LikedError';
@@ -88,7 +89,7 @@ function BookGroup({ group, expanded, onExpand }: { group: LikedBookGroup; expan
 
 /** #148 사람 줄: 독후감 카드와 같은 흰 카드. 닉네임(굵게)과 "내 감상" 칩, 오른쪽 아래 내가 추천한 감상 수(채운 하트). */
 function PersonRow({ bookTitle, person }: { bookTitle: string; person: LikedPerson }) {
-    return <ReportCard testID="liked-person" title={person.nickname} badge={person.mine ? '내 감상' : undefined}
+    return <ReportCard testID="liked-person" title={person.nickname} badge={person.mine ? mineChipText : undefined}
         label={likedPersonLabel(bookTitle, person)}
         onPress={() => router.push({ pathname: '/lounge/user-books/[userBookId]', params: { userBookId: person.userBookId, from: 'liked' } })}
         trailing={<LikeCount testID="liked-heart" count={person.likedCount} liked />} />;

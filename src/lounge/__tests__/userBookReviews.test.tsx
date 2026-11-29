@@ -14,6 +14,7 @@ import type { BookReviewSearchResponse, FeedItem } from '../../api/types';
 import { colors, radii } from '../../theme';
 import { connectLoungeSyncRefresh, loungeKeys } from '../queries';
 import { openingBracketIndent, previewText } from '../../domain/loungeRules';
+import { reviewStyles } from '../../reviews/styles';
 
 jest.mock('../../api/endpoints', () => ({
     feedItem: jest.fn(), feedList: jest.fn(), feedUserBook: jest.fn(), likeReview: jest.fn(), searchBookReviews: jest.fn(), unlikeReview: jest.fn(),
@@ -376,12 +377,26 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(feedItem).toHaveBeenCalledWith('review-old', expect.anything());
     });
 
-    test('내가 쓴 박스는 닉네임 뒤에 "(내 감상)"을 붙여요', async () => {
+    test('#148 내가 쓴 박스는 닉네임 오른쪽에 좋아요한 감상과 같은 "내 감상" 칩을 붙여요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r1, mine: true }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const box = await screen.findByHintText(openBox);
-        expect(labelOf(box)).toBe('독자 (내 감상), 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감');
-        expect(texts(within(box).getByTestId('lounge-box-text'))[0]).toHaveTextContent('독자 (내 감상)');
+        expect(labelOf(box)).toBe('독자, 내 감상, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감');
+        const nickname = within(box).getByTestId('lounge-box-nickname');
+        expect(styleOf(nickname)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+        expect(texts(nickname)[0]).toHaveTextContent(/^독자$/);
+        expect(within(nickname).getByTestId('mine-chip')).toHaveTextContent('내 감상');
+        expect(styleOf(within(nickname).getByTestId('mine-chip'))).toMatchObject(StyleSheet.flatten(reviewStyles.chip) as never);
+        expect(within(box).queryByText(/\(내 감상\)/)).toBeNull();
+    });
+
+    test('#148 userBookId가 없는 예전 응답의 내 감상도 닉네임 옆에 같은 "내 감상" 칩을 붙여요', async () => {
+        jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r4, mine: true }] }]);
+        await renderRouter(routes, { initialUrl: s71(demianKey) });
+        const row = await screen.findByRole('button', { name: '데미안 · 옛 독자님의 감상 보기, 내 감상, 추천 0개' });
+        expect(within(row).getByText(/^옛 독자$/)).toBeOnTheScreen();
+        expect(within(row).getByTestId('lounge-review-row-badge')).toHaveTextContent('내 감상');
+        expect(within(row).queryByText(/\(내 감상\)/)).toBeNull();
     });
 });
 
@@ -540,8 +555,11 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         const box = await screen.findByHintText(openBox);
         expect(labelOf(box)).toBe(`『${longTitle}』, 아주긴닉네임을가진독자님, ${previewText(longItem.body!)}, 2026년 11월 25일에 쓴 독후감`);
         const mineBox = screen.getByHintText('감상 상세를 열어요');
-        expect(labelOf(mineBox)).toBe(`『데미안』 내 감상, 독자, ${reportNew.body}, 2026년 11월 25일에 쓴 독후감`);
-        expect(within(mineBox).getByTestId('bracket-mine')).toHaveTextContent('(내 감상)');
+        expect(labelOf(mineBox)).toBe(`『데미안』, 독자, 내 감상, ${reportNew.body}, 2026년 11월 25일에 쓴 독후감`);
+        // #148 제목 옆 "(내 감상)" 글자 대신 닉네임 오른쪽에 "내 감상" 칩을 둔다.
+        expect(within(mineBox).queryByText(/\(내 감상\)/)).toBeNull();
+        expect(within(within(mineBox).getByTestId('lounge-box-nickname')).getByTestId('mine-chip')).toHaveTextContent('내 감상');
+        expect(within(screen.getByHintText(openBox)).queryByTestId('mine-chip')).toBeNull();
     });
 
     test('S-71 검색 박스는 표지 없이 글 칸만 두고 칸 안에서 줄바꿈하며, 묶음 제목은 잘리지 않고 줄바꿈해요', async () => {
@@ -561,17 +579,19 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         expect(groupTitle.props.accessibilityRole).toBe('header');
     });
 
-    test('S-76 위쪽은 #148 감상 화면과 같은 책 정보 줄: 왼쪽 표지, 오른쪽 칸에 제목, 저자, 작성자 닉네임(내 감상)을 두고 줄바꿈해요', async () => {
+    test('S-76 위쪽은 #148 감상 화면과 같은 책 정보 줄: 왼쪽 표지, 오른쪽 칸에 제목, 저자, 작성자 닉네임과 "내 감상" 칩을 두고 줄바꿈해요', async () => {
         jest.mocked(feedUserBook).mockResolvedValue([{ ...longItem, mine: true }, oneLine]);
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
         const column = await screen.findByTestId('user-book-header-text');
         expectScalableWrapping(column);
-        const [title, author, nickname] = texts(column);
+        const [title, author, nickname, chip] = texts(column);
         expect(title).toHaveTextContent(longTitle);
         expect(title.props.numberOfLines).toBeUndefined();
         expect(author).toHaveTextContent('헤르만 헤세');
-        expect(nickname).toHaveTextContent('아주긴닉네임을가진독자님 (내 감상)');
-        expect(nickname).toHaveProp('accessibilityLabel', '작성자 아주긴닉네임을가진독자님 (내 감상)');
+        expect(nickname).toHaveTextContent(/^아주긴닉네임을가진독자님$/);
+        expect(nickname).toHaveProp('accessibilityLabel', '작성자 아주긴닉네임을가진독자님');
+        expect(chip).toHaveProp('testID', 'mine-chip');
+        expect(chip).toHaveTextContent('내 감상');
         expect(styleOf(screen.getByTestId('liked-cover-default', hidden))).toMatchObject({ width: 44, height: 66 });
         expect(styleOf(screen.getByTestId('user-book-header'))).toMatchObject({ flexDirection: 'row' });
     });
@@ -585,29 +605,29 @@ describe('#113 S-70 S-76 『제목』 줄(BracketTitle)', () => {
         open: within(root).getByTestId('bracket-open'),
         title: within(root).getByTestId('bracket-title'),
         close: within(root).getByTestId('bracket-close'),
-        mine: within(root).queryByTestId('bracket-mine'),
     });
 
-    test('S-70 박스는 한 줄 안에 『, 제목, 』, (내 감상)을 두고 『만 당기며, 제목만 1줄로 줄여요', async () => {
+    test('S-70 박스는 한 줄 안에 『, 제목, 』을 두고 『만 당기며, 제목만 1줄로 줄여요', async () => {
         jest.mocked(feedList).mockResolvedValue([{ ...reportNew, bookTitle: longTitle, mine: true }]);
         await renderRouter(routes, { initialUrl: '/lounge' });
         const box = await screen.findByHintText(openBox);
-        const { row, open, title, close, mine } = pieces(within(box).getByLabelText(`『${longTitle}』 내 감상`));
+        const { row, open, title, close } = pieces(within(box).getByLabelText(`『${longTitle}』`));
         expect(styleOf(row)).toMatchObject({ flexDirection: 'row' });
         // 『만 Noto Sans KR의 빈 공간만큼 왼쪽으로 당기고, 나머지는 당기지 않는다.
         expect(styleOf(open).marginLeft).toBe(-indentFor(16));
-        for (const text of [title, close, mine!]) expect(styleOf(text).marginLeft).toBeUndefined();
-        // 제목만 줄어들고 1줄을 넘으면 …으로 줄인다. 』와 (내 감상)은 줄지 않아 항상 보인다.
+        for (const text of [title, close]) expect(styleOf(text).marginLeft).toBeUndefined();
+        // 제목만 줄어들고 1줄을 넘으면 …으로 줄인다. 』는 줄지 않아 항상 보인다.
         expect(styleOf(title)).toMatchObject({ flexShrink: 1 });
         expect(title.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
-        for (const text of [open, close, mine!]) {
+        for (const text of [open, close]) {
             expect(styleOf(text)).toMatchObject({ flexShrink: 0 });
             expect(text.props.numberOfLines).toBeUndefined();
         }
-        expect(mine).toHaveTextContent('(내 감상)');
+        // #148 "(내 감상)" 글자는 제목 줄에 두지 않는다.
+        expect(within(row).queryByText(/내 감상/)).toBeNull();
     });
 
-    test('#148 S-76 위쪽은 『』 없이 제목만 머리글로 읽고, 내 감상이 아니면 닉네임에 (내 감상)을 두지 않아요', async () => {
+    test('#148 S-76 위쪽은 『』 없이 제목만 머리글로 읽고, 내 감상이 아니면 "내 감상" 칩을 두지 않아요', async () => {
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
         expect(await screen.findByRole('header', { name: '데미안' })).toBeOnTheScreen();
         expect(screen.queryByTestId('bracket-open')).toBeNull();

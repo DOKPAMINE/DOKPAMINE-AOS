@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { FeedItem } from '../api/types';
-import { loungeBoxLabel, withMine, writtenDate } from '../domain/loungeRules';
+import { loungeBoxLabel, writtenDate } from '../domain/loungeRules';
 import { BookCover } from '../shelf/BookCover';
+import { Chip, mineChipText } from '../reviews/Chip';
 import { reviewStyles } from '../reviews/styles';
 import { BracketTitle } from './BracketTitle';
 import { styles } from './styles';
@@ -13,8 +14,9 @@ export const BOX_COVER_WIDTH = 44;
 /**
  * #113 S-70·S-71: 사람의 책 하나를 박스 하나로 보여 준다. 내용은 대표 감상이다.
  * S-70(showBook)은 왼쪽에 작은 책 앞표지(없거나 불러오지 못하면 책장의 기본 표지), 오른쪽 칸에
- * "『제목』"(내가 쓴 박스면 "(내 감상)"), 닉네임, 감상 앞부분, 날짜를 세로로 둔다.
- * S-71은 표지와 책 제목을 책 묶음 제목에서 한 번만 보여 주므로, 박스에는 닉네임(내가 쓴 박스면 "(내 감상)"), 감상 앞부분, 날짜만 둔다.
+ * "『제목』", 닉네임, 감상 앞부분, 날짜를 세로로 둔다.
+ * S-71은 표지와 책 제목을 책 묶음 제목에서 한 번만 보여 주므로, 박스에는 닉네임, 감상 앞부분, 날짜만 둔다.
+ * #148 내가 쓴 박스면 닉네임 오른쪽에 좋아요한 감상(S-80)과 같은 "내 감상" 칩을 둔다(큰 글자에서는 다음 줄로 내려간다).
  * 글 칸은 남은 너비만 쓰고(flex 1, minWidth 0) 그 안에서 줄바꿈한다. 글자 크기 설정을 막지 않는다.
  * 스크린리더도 화면과 같은 순서로 읽고, 누르면 무엇이 열리는지는 힌트로 알린다.
  * 누르면 그 사람이 그 책에 쓴 공개 감상 모음(S-76)을 연다. userBookId를 주지 않는 구버전 서버면 대표 감상의 상세(S-72)를 연다.
@@ -34,10 +36,13 @@ export function LoungeBox({ item, showBook = true }: { item: FeedItem; showBook?
             {showBook ? <BookCover key={item.coverUrl ?? 'none'} uri={item.coverUrl ?? null} genre={item.genre} width={BOX_COVER_WIDTH} /> : null}
             <View testID="lounge-box-text" style={styles.rowText}>
                 {showBook ? <>
-                    {/* 제목은 1줄까지 보이고 넘치면 …으로 줄인다. 』와 (내 감상)은 항상 보인다. */}
-                    <BracketTitle title={item.bookTitle} mine={item.mine} style={styles.titleSmall} maxLines={1} />
-                    <Text style={styles.muted}>{item.nickname}</Text>
-                </> : <Text style={styles.titleSmall}>{withMine(item.nickname, item.mine)}</Text>}
+                    {/* 제목은 1줄까지 보이고 넘치면 …으로 줄인다. 』는 항상 보인다. */}
+                    <BracketTitle title={item.bookTitle} style={styles.titleSmall} maxLines={1} />
+                </> : null}
+                <View testID="lounge-box-nickname" style={reviewStyles.reportTitleRow}>
+                    <Text style={showBook ? styles.muted : styles.titleSmall}>{item.nickname}</Text>
+                    {item.mine && <Chip testID="mine-chip" text={mineChipText} />}
+                </View>
                 <Text style={styles.body} numberOfLines={3}>{text}</Text>
                 {date ? <Text style={styles.muted}>{date.text}</Text> : null}
             </View>

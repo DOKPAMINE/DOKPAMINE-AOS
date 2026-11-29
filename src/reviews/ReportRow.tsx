@@ -4,6 +4,7 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { ReviewRecord } from '../db/schema';
 import { reportDate } from '../domain/reviewRules';
+import { Chip } from './Chip';
 import { colors, sizes, spacing } from '../theme';
 import { reviewStyles as styles } from './styles';
 
@@ -80,7 +81,7 @@ export function ReportCard({ testID, title, badge, preview, date, label, hint, o
         <View style={[styles.reportText, side && styles.reportTextSide]}>
             <View style={styles.reportTitleRow}>
                 <Text style={styles.reportNumber}>{title}</Text>
-                {badge ? <Text style={styles.chip}>{badge}</Text> : null}
+                {badge ? <Chip testID={testID && `${testID}-badge`} text={badge} /> : null}
             </View>
             {preview !== undefined && <Text numberOfLines={1} style={styles.body}>{preview}</Text>}
             {date ? <Text style={styles.meta}>{date}</Text> : null}

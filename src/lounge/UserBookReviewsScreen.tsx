@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/errors';
 import type { FeedItem } from '../api/types';
 import { Screen, StateView } from '../components';
-import { reportTitle, splitUserBookReviews, userBookReportNumbers, withMine, writtenDate } from '../domain/loungeRules';
+import { reportTitle, splitUserBookReviews, userBookReportNumbers, writtenDate } from '../domain/loungeRules';
 import { invalidateLikedBooks } from '../my/likedQueries';
 import { BookHeader } from '../reviews/BookHeader';
 import { OneLineCard } from '../reviews/OneLineCard';
@@ -60,7 +60,7 @@ export function UserBookReviewsScreen({ userBookId, backFallback = '/(tabs)/loun
                                 {/* #148 감상 화면(S-50)과 같은 책 정보 줄. 모두 한 사람의 감상이라 작성자 닉네임은 저자 아래에 한 번만 둔다.
                                     공개된 감상만 오므로 공개 칩은 두지 않는다. 다른 사람 감상이라 수정·삭제 버튼이 없다. */}
                                 <BookHeader testID="user-book-header" header title={first.bookTitle} author={first.bookAuthor} coverUrl={first.coverUrl}
-                                    byline={withMine(first.nickname, first.mine)} />
+                                    byline={first.nickname} mine={first.mine} />
                                 {oneLines.length > 0 && <ReviewSection testID="one-line-section" title="한줄평">
                                     {oneLines.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} />)}
                                 </ReviewSection>}
