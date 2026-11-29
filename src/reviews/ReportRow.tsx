@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { ReviewRecord } from '../db/schema';
 import { reportDate } from '../domain/reviewRules';
-import { colors, sizes } from '../theme';
+import { colors, sizes, spacing } from '../theme';
 import { reviewStyles as styles } from './styles';
 
 const hiddenIcon = { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
@@ -40,16 +40,21 @@ export function WriteButton({ testID, label, onPress, disabled = false, hint }: 
     </Pressable>;
 }
 
+/** #146 동그란 배경 아이콘 버튼의 원 지름(36): 제목 줄(minTouch 44)보다 작아 줄 높이를 키우지 않는다. */
+export const roundIconSize = sizes.minTouch - spacing.sm;
+
 /**
  * #146 S-50: 제목 줄 오른쪽 아이콘 버튼(연필 pencil-outline·휴지통 trash-can-outline, 설정 닉네임 수정과 같은 크기, muted).
- * 아이콘만 보이고 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
+ * round면 지름 36 chip 원 안에 아이콘을 둔다(독후감 상세·한줄평 수정 화면). 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다.
+ * 막혀 있으면 비활성 상태와 이유를 함께 알린다.
  */
-export function IconAction({ testID, icon, label, onPress, disabled = false, hint }: {
-    testID: string; icon: 'pencil-outline' | 'trash-can-outline'; label: string; onPress: () => void; disabled?: boolean; hint?: string;
+export function IconAction({ testID, icon, label, onPress, disabled = false, hint, round = false }: {
+    testID: string; icon: 'pencil-outline' | 'trash-can-outline'; label: string; onPress: () => void; disabled?: boolean; hint?: string; round?: boolean;
 }) {
     return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={(sizes.minTouch - iconSize) / 2}
-        style={({ pressed }) => [styles.iconAction, (pressed || disabled) && styles.dimmed]}>
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+        hitSlop={(sizes.minTouch - (round ? roundIconSize : iconSize)) / 2}
+        style={({ pressed }) => [styles.iconAction, round && styles.roundIcon, (pressed || disabled) && styles.dimmed]}>
         <MaterialCommunityIcons testID={`${testID}-icon`} name={icon} size={iconSize} color={colors.text.muted} {...hiddenIcon} />
     </Pressable>;
 }

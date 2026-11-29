@@ -81,7 +81,7 @@ function OneLineForm({ bookId, book, repository, current, visibility }: {
             setDeleted(true);
         } catch { setError('삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.'); }
     });
-    const trash = editing ? <IconAction testID="one-line-delete" icon="trash-can-outline" label="한줄평 삭제" onPress={remove} /> : undefined;
+    const trash = editing ? <IconAction testID="one-line-delete" round icon="trash-can-outline" label="한줄평 삭제" onPress={remove} /> : undefined;
     // #146 저장 버튼은 화면 맨 밑에 고정해 키보드가 올라오면 키보드 위로 올라온다.
     return <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.container}><Screen title={screenTitle} back={close} action={trash}
         footer={<PrimaryButton label="한줄평 저장" onPress={save} disabled={!canSave} />}>

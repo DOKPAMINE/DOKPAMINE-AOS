@@ -46,11 +46,11 @@ export function ReportDetailScreen() {
         catch { setDeleteError(true); return; }
         back();
     });
-    // #146 제목 줄 오른쪽에 연필(수정)·휴지통(삭제) 아이콘. 삭제된 책의 독후감은 읽기만 한다.
+    // #146 제목 줄 오른쪽에 동그란 배경의 연필(수정)·휴지통(삭제) 아이콘. 삭제된 책의 독후감은 읽기만 한다.
     const actions = records.book ? <View style={styles.iconActions}>
-        <IconAction testID="report-edit" icon="pencil-outline" label="독후감 수정"
+        <IconAction testID="report-edit" round icon="pencil-outline" label="독후감 수정"
             onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id, reviewId: report.id } })} />
-        <IconAction testID="report-delete" icon="trash-can-outline" label="독후감 삭제" onPress={remove} />
+        <IconAction testID="report-delete" round icon="trash-can-outline" label="독후감 삭제" onPress={remove} />
     </View> : undefined;
     return <Screen title={`독후감 ${number}`} back={back} action={actions}>
         <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} visibility={visibility} />

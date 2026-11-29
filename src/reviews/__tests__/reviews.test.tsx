@@ -14,6 +14,7 @@ import { bookVisibilityPreferences, reviewPreferences } from '../../my/preferenc
 import { colors, fontFamilies, radii, sizes, spacing, typography } from '../../theme';
 import { KST_OFFSET_MS } from '../../domain/kstDate';
 import { noteMinHeight } from '../styles';
+import { roundIconSize } from '../ReportRow';
 
 // #140: 제목 줄 < 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn() }));
@@ -571,16 +572,23 @@ test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은
     expect(screen.getByTestId('one-line-card')).toHaveStyle({ minHeight: sizes.minTouch });
     screen.getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ minHeight: sizes.minTouch }));
     await act(async () => router.push(`${base}/one-line`));
-    // #146 한줄평 수정 화면의 휴지통도 제목 줄 아이콘이라 아이콘 크기 + 양쪽 hitSlop이 44dp 이상이다.
+    // #146 한줄평 수정 화면의 휴지통도 동그란 배경(지름 36) 아이콘이고 원 크기 + 양쪽 hitSlop이 44dp 이상이다.
     const trash = await screen.findByRole('button', { name: '한줄평 삭제' });
-    expect(sizes.icon * 0.75 + trash.props.hitSlop * 2).toBeGreaterThanOrEqual(sizes.minTouch);
+    expect(trash).toHaveStyle({ width: roundIconSize, height: roundIconSize, backgroundColor: colors.surface.chip });
+    expect(roundIconSize + trash.props.hitSlop * 2).toBeGreaterThanOrEqual(sizes.minTouch);
     expect(within(screen.getByTestId('screen-header')).getByRole('button', { name: '한줄평 삭제' })).toBe(trash);
     await act(async () => router.push(`${base}/reports/00000000-0000-4000-8000-000000000052`));
-    // #146 상세의 연필·휴지통은 아이콘 크기 + 양쪽 hitSlop이 44dp 이상이다.
+    // #146 상세의 연필·휴지통은 지름 36 chip 원 배경 아이콘이고, 원 크기 + 양쪽 hitSlop이 44dp 이상이며 제목 줄(44)보다 크지 않다.
     for (const name of ['독후감 수정', '독후감 삭제']) {
         const button = await screen.findByRole('button', { name });
-        expect(sizes.icon * 0.75 + button.props.hitSlop * 2).toBeGreaterThanOrEqual(sizes.minTouch);
+        expect(button).toHaveStyle({ width: roundIconSize, height: roundIconSize, backgroundColor: colors.surface.chip, borderRadius: radii.pill });
+        expect(roundIconSize + button.props.hitSlop * 2).toBeGreaterThanOrEqual(sizes.minTouch);
+        expect(roundIconSize).toBeLessThanOrEqual(sizes.minTouch);
+        expect(StyleSheet.flatten(within(button).getByTestId(`${button.props.testID}-icon`, { includeHiddenElements: true }).props.style))
+            .toMatchObject({ color: colors.text.muted, fontSize: sizes.icon * 0.75 });
     }
+    expect(screen.getByTestId('screen-header')).toHaveStyle({ height: sizes.minTouch });
+    expect(screen.getByRole('button', { name: '독후감 수정' }).parent).toHaveStyle({ gap: spacing.sm });
 });
 
 describe('#95 #146 S-50 독후감 번호와 날짜', () => {

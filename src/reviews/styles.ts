@@ -68,6 +68,8 @@ export const reviewStyles = StyleSheet.create({
     // 제목 줄 아이콘 버튼(연필·휴지통). 아이콘만 보이고 누르는 영역은 hitSlop으로 44dp 이상이다. 두 개면 사이 spacing.sm.
     iconAction: { alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
     iconActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    // 동그란 배경 아이콘: 지름 36(minTouch - spacing.sm) chip 원. 제목 줄 높이(44)를 키우지 않는다.
+    roundIcon: { width: sizes.minTouch - spacing.sm, height: sizes.minTouch - spacing.sm, backgroundColor: colors.surface.chip },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     // 책 정보 줄 저자 아래 공개/비공개 칩. 글자 크기만큼만 차지하고 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,
