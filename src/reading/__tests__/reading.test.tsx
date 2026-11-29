@@ -297,9 +297,9 @@ test('#66 FR-02 FR-03 S-40~43 시작 쪽과 지금 읽는 쪽을 진행 막대�
     await open();
     await fireEvent.changeText(await screen.findByLabelText('시작 쪽'), '100');
     await fireEvent.press(screen.getByRole('button', { name: '독서 시작' }));
-    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '100 / 240쪽' });
+    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '41%, 100 / 240쪽' });
     await fireEvent.changeText(screen.getByLabelText('지금 읽는 쪽 (선택)'), '120');
-    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '120 / 240쪽' });
+    expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '50%, 120 / 240쪽' });
     await fireEvent.changeText(screen.getByLabelText('지금 읽는 쪽 (선택)'), '');
     jest.setSystemTime(t0 + 60000);
     await fireEvent.press(screen.getByRole('button', { name: '마치기' }));
@@ -307,4 +307,18 @@ test('#66 FR-02 FR-03 S-40~43 시작 쪽과 지금 읽는 쪽을 진행 막대�
     await fireEvent.press(screen.getByRole('button', { name: '기록 저장' }));
     await expectReviewScreen();
     expect(prepared.repository.books.get(id)).toMatchObject({ currentPage: 100, status: 'READING' });
+});
+
+test('#142 FR-02 S-41 S-42 표지·상태 칩과 진행 막대 아래 쪽수·퍼센트·시작한 쪽을 보여 줘요', async () => {
+    prepared.repository.books.save({ ...book, totalPages: 380, currentPage: 4 });
+    await open();
+    expect(await screen.findByTestId('liked-cover-default', { includeHiddenElements: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '독서 시작' }));
+    expect(screen.getByText('4 / 380쪽 · 1%')).toBeOnTheScreen();
+    expect(screen.getByText('시작한 쪽 4쪽')).toBeOnTheScreen();
+    expect(screen.getByLabelText('상태 읽는 중')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '잠깐 쉬기' }));
+    expect(screen.getByLabelText('상태 쉬는 중')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '계속 읽기' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '마치기' })).toBeOnTheScreen();
 });
