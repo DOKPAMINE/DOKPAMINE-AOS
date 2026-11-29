@@ -2,13 +2,13 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { initializeDatabase } from '../db/client';
 import type { RecordRepository } from '../db/repository';
-import type { BookRecord, QuoteRecord, ReviewRecord } from '../db/schema';
+import type { BookRecord, ReviewRecord } from '../db/schema';
 
 type Records = { kind: 'loading' | 'error' } | {
-    kind: 'ready'; repository: RecordRepository; book: BookRecord | null; reviews: ReviewRecord[]; conflicts: ReviewRecord[]; quotes: QuoteRecord[];
+    kind: 'ready'; repository: RecordRepository; book: BookRecord | null; reviews: ReviewRecord[]; conflicts: ReviewRecord[];
 };
 
-/** S-50~S-52 / NFR-04: 서버 없이 로컬 기록을 읽고 구독한다. */
+/** S-50·S-51·S-53 / NFR-04: 서버 없이 로컬 기록을 읽고 구독한다. */
 export function useReviewRecords(bookId: string) {
     const [records, setRecords] = useState<Records>({ kind: 'loading' });
     const [attempt, setAttempt] = useState(0);
@@ -23,7 +23,6 @@ export function useReviewRecords(bookId: string) {
                     setRecords({ kind: 'ready', repository, book: repository.books.get(bookId),
                         reviews: repository.reviews.list({ bookId }).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)),
                         conflicts: repository.reviews.conflicts(bookId),
-                        quotes: repository.quotes.list({ bookId }).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)),
                     });
                 } catch { setRecords({ kind: 'error' }); }
             };

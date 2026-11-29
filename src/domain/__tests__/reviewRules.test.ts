@@ -1,18 +1,5 @@
-import { bookOneLine, bookReports, bookVisibility, numberedBookReports, reportHeading, emptyQuoteFields, hasOneLineConflict, mixedVisibilityBooks, needsPublishConfirm, oneLineSchema, planOneLineSave, planQuoteSave, planReportSave, planReviewPartDelete, quoteFieldsOf, quoteSchema, reportSchema, visibilityToKeepAfterDelete } from '../reviewRules';
+import { REPORT_PAGE_SIZE, bookOneLine, bookReports, bookVisibility, numberedBookReports, reportHeading, reportPage, reportPreview, hasOneLineConflict, mixedVisibilityBooks, needsPublishConfirm, oneLineSchema, planOneLineSave, planReportSave, planReviewPartDelete, reportSchema, visibilityToKeepAfterDelete } from '../reviewRules';
 import { KST_OFFSET_MS } from '../kstDate';
-
-test.each([[1000, true], [1001, false]])('FR-07 S-52 문장 %i자 허용 여부는 %s예요', (count, success) => {
-    expect(quoteSchema.safeParse({ ...emptyQuoteFields, text: '가'.repeat(count) }).success).toBe(success);
-});
-test('FR-07 S-52 문장은 필수이고 빈 쪽수는 null이며 0쪽도 보존해요', () => {
-    expect(quoteSchema.safeParse(emptyQuoteFields).success).toBe(false);
-    expect(quoteSchema.safeParse({ ...emptyQuoteFields, text: '  ' }).success).toBe(false);
-    expect(quoteSchema.parse({ ...emptyQuoteFields, text: ' 문장 ' })).toMatchObject({ text: '문장', page: null });
-    expect(quoteSchema.parse({ ...emptyQuoteFields, text: '문장', page: '0' }).page).toBe(0);
-});
-test.each(['-1', '1.5', 'abc', '1e3', '9007199254740992'])('FR-07 S-52 잘못된 쪽수 %s는 거절해요', page => {
-    expect(quoteSchema.safeParse({ ...emptyQuoteFields, text: '문장', page }).success).toBe(false);
-});
 
 const entry = (id: string, oneLine: string | null, body: string | null, createdAt: number, updatedAt = createdAt) =>
     ({ id, oneLine, body, createdAt, updatedAt });
@@ -99,17 +86,6 @@ describe('#91 감상·문장 수정과 삭제 규칙', () => {
         expect(planReportSave('')).toEqual({ kind: 'invalid', message: '독후감을 입력해 주세요.' });
         expect(planReportSave('새 독후감')).toEqual({ kind: 'save', text: '새 독후감' });
     });
-    test('S-52 문장 수정은 기존 문장·쪽수를 채우고 쪽수가 없으면 빈 칸이에요', () => {
-        expect(quoteFieldsOf({ text: '문장', page: 0 })).toEqual({ text: '문장', page: '0' });
-        expect(quoteFieldsOf({ text: '문장', page: null })).toEqual({ text: '문장', page: '' });
-    });
-    test('S-52 문장 수정은 문장이나 쪽수가 바뀌어야 저장하고, 그대로면 unchanged예요', () => {
-        const current = { text: '새는 알에서 나온다.', page: 10 };
-        expect(planQuoteSave({ text: ' 새는 알에서 나온다. ', page: '10' }, current)).toEqual({ kind: 'unchanged' });
-        expect(planQuoteSave({ text: '새는 알에서 나온다.', page: '' }, current)).toEqual({ kind: 'save', text: '새는 알에서 나온다.', page: null });
-        expect(planQuoteSave({ text: '고친 문장', page: '10' }, current)).toEqual({ kind: 'save', text: '고친 문장', page: 10 });
-        expect(planQuoteSave({ text: '', page: '10' }, current)).toEqual({ kind: 'invalid', message: '문장을 입력해 주세요.' });
-    });
     test('S-50 한 감상에 한줄평과 독후감이 함께 있으면 지우는 쪽만 비우고, 남는 내용이 없으면 감상을 삭제해요', () => {
         const both = { oneLine: '한줄평', body: '독후감' };
         expect(planReviewPartDelete(both, 'oneLine')).toEqual({ kind: 'clear', oneLine: null, body: '독후감' });
@@ -163,5 +139,20 @@ describe('#95 S-50 독후감 번호와 날짜', () => {
     test('날짜는 기기 시간대와 상관없이 KST 자정을 경계로 바뀌어요', () => {
         expect(reportHeading(1, kst(2026, 10, 15, 23, 59, 59, 999)).text).toBe('독후감 1 · 2026. 11. 15.');
         expect(reportHeading(1, kst(2026, 10, 16, 0, 0)).text).toBe('독후감 1 · 2026. 11. 16.');
+    });
+});
+
+describe('#146 S-50 독후감 미리보기와 전체 목록 나누기', () => {
+    const reports = (count: number) => Array.from({ length: count }, (_, index) => index);
+    test.each([[0, 0, false], [3, 3, false], [4, 3, true]])('FR-07 S-50 독후감 %i개면 감상 화면에 %i개를 보여 주고 전체 보기는 %s예요', (count, shown, more) => {
+        expect(reportPreview(reports(count))).toEqual({ items: reports(shown), hasMore: more });
+    });
+    test('FR-07 S-50 전체 목록은 기기에서 20개씩 나눠 보여 주고 마지막 페이지에서 더 불러오기를 멈춰요', () => {
+        expect(REPORT_PAGE_SIZE).toBe(20);
+        expect(reportPage(reports(45), 1)).toEqual({ items: reports(20), hasMore: true });
+        expect(reportPage(reports(45), 2)).toEqual({ items: reports(40), hasMore: true });
+        expect(reportPage(reports(45), 3)).toEqual({ items: reports(45), hasMore: false });
+        expect(reportPage(reports(20), 1)).toEqual({ items: reports(20), hasMore: false });
+        expect(reportPage(reports(5), 0).items).toHaveLength(5);
     });
 });

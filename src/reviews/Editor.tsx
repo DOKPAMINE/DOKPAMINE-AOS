@@ -4,8 +4,11 @@ import { Alert, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme';
 import { reviewStyles as styles } from './styles';
 
-/** D-03: 제목 줄 < 버튼(#140)·Android 뒤로 가기·iOS 밀어서 뒤로 가기를 동일한 확인으로 처리한다. */
-export function useEditorExit(bookId: string, dirty: boolean, saved: boolean) {
+/**
+ * D-03: 제목 줄 < 버튼(#140)·Android 뒤로 가기·iOS 밀어서 뒤로 가기를 동일한 확인으로 처리한다.
+ * 닫거나 저장하면 감상 화면(S-50)으로 돌아간다. #146 returnToOpener면 연 화면(독후감 상세)으로 돌아가고, 바로 열렸으면 감상 화면으로 간다.
+ */
+export function useEditorExit(bookId: string, dirty: boolean, saved: boolean, returnToOpener = false) {
     const [discarded, setDiscarded] = useState(false);
     usePreventRemove(dirty && !saved && !discarded, ({ repeat }) => {
         Alert.alert('작성 중인 감상을 닫을까요?', '저장하지 않은 내용은 사라져요.', [
@@ -13,10 +16,15 @@ export function useEditorExit(bookId: string, dirty: boolean, saved: boolean) {
             { text: '닫기', style: 'destructive', onPress: () => { setDiscarded(true); repeat(); } },
         ]);
     });
-    const close = () => router.dismissTo({ pathname: '/book/[id]/review', params: { id: bookId } });
+    const close = () => {
+        if (returnToOpener && router.canGoBack()) router.back();
+        else router.dismissTo({ pathname: '/book/[id]/review', params: { id: bookId } });
+    };
     useEffect(() => {
-        if (saved) router.dismissTo({ pathname: '/book/[id]/review', params: { id: bookId } });
-    }, [saved, bookId]);
+        if (!saved) return;
+        if (returnToOpener && router.canGoBack()) router.back();
+        else router.dismissTo({ pathname: '/book/[id]/review', params: { id: bookId } });
+    }, [saved, bookId, returnToOpener]);
     return close;
 }
 

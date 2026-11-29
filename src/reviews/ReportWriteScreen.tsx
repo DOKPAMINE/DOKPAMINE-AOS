@@ -48,7 +48,8 @@ function ReportForm({ bookId, title, repository, visibility, current }: {
     const [newId] = useState(() => uuid.v4());
     const [error, setError] = useState<string>();
     const [saved, setSaved] = useState(false);
-    const close = useEditorExit(bookId, text !== initial, saved);
+    // #146 독후감 수정은 독후감 상세에서 열므로 저장·닫기 뒤 상세로 돌아간다.
+    const close = useEditorExit(bookId, text !== initial, saved, editing);
     const screenTitle = editing ? '독후감 수정' : '독후감 쓰기';
     const save = () => {
         let target: ReviewRecord | null | undefined;
