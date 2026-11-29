@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { isOnline } from '../api/connectivity';
 import { patchMe } from '../api/endpoints';
@@ -6,7 +7,7 @@ import { ApiError } from '../api/errors';
 import type { MeResponse } from '../api/types';
 import { Card, PrimaryButton, SecondaryButton, StateView } from '../components';
 import { isValidNickname, nicknameLength, normalizeNickname, NICKNAME_MAX_LENGTH } from '../domain/nicknameRules';
-import { colors } from '../theme';
+import { colors, sizes } from '../theme';
 import { settingsStyles as styles } from './settingsStyles';
 
 const rule = '1~15자로 입력해 주세요';
@@ -65,8 +66,8 @@ export function AccountSetting({ profile, onSaved }: { profile: MeResponse | nul
             <Text style={styles.fieldLabel}>닉네임</Text>
             <Text style={styles.fieldValue}>{profile?.nickname ?? '계정 정보를 확인해 주세요'}</Text>
             {profile && !editing && <Pressable accessibilityRole="button" accessibilityLabel="닉네임 바꾸기" onPress={open}
-                style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}>
-                <Text style={styles.smallButtonLabel}>바꾸기</Text>
+                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+                <MaterialCommunityIcons testID="nickname-edit-icon" name="pencil-outline" size={sizes.icon} color={colors.brand.espresso} accessible={false} />
             </Pressable>}
         </View>
         {profile && editing && <View style={styles.editor}>

@@ -10,9 +10,8 @@ export const settingsStyles = StyleSheet.create({
     field: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: sizes.minTouch },
     fieldLabel: { ...typography.bodySmall, color: colors.text.muted, width: spacing.xxl * 2 },
     fieldValue: { ...typography.body, color: colors.brand.espresso, flex: 1 },
-    smallButton: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, paddingHorizontal: spacing.md, alignItems: 'center',
-        justifyContent: 'center', borderRadius: radii.button, backgroundColor: colors.surface.chip },
-    smallButtonLabel: { ...typography.label, color: colors.brand.espresso },
+    // 닉네임 옆 펜 아이콘 버튼. 아이콘만 보이고 누르는 영역은 44×44dp 이상이다.
+    iconButton: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
     pressed: { opacity: 0.6 },
     // 닉네임 입력. 라운지 검색창과 같은 테두리·반경이다.
     editor: { gap: spacing.sm },
@@ -49,5 +48,4 @@ export const settingsStyles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center', borderRadius: radii.button, backgroundColor: colors.surface.chip },
     signOutLabel: { ...typography.label, color: colors.state.error, textAlign: 'center' },
     dimmed: { opacity: 0.6 },
-    version: { ...typography.footnote, color: colors.text.muted, textAlign: 'center' },
 });

@@ -26,9 +26,8 @@ import { createRecordRepository, type RecordRepository } from '../../db/reposito
 import { memorySQLite } from '../../db/__tests__/sqliteAdapter';
 import { subscribeSyncState } from '../../sync';
 import type { BookRecord } from '../../db/schema';
-import { colors, typography } from '../../theme';
+import { colors, sizes, typography } from '../../theme';
 import { reviewPreferences } from '../preferences';
-import appJson from '../../../app.json';
 
 // 첫 render가 react-native 컴포넌트 로딩을 떠안아 시간 제한을 넘지 않도록 파일 로딩 단계에서 불러온다(#103).
 preloadReactNative();
@@ -43,12 +42,6 @@ jest.mock('expo-notifications', () => ({ getPermissionsAsync: jest.fn(), request
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { fetch: jest.fn(), addEventListener: jest.fn(() => jest.fn()) } }));
 jest.mock('../../api/endpoints', () => ({ me: jest.fn(), patchMe: jest.fn(), likedBooks: jest.fn() }));
 jest.mock('../../db/client', () => ({ ...jest.requireActual('../../db/client'), initializeDatabase: jest.fn(), prepareRecordAccount: jest.fn(async () => {}) }));
-// #134 S-81: Jest에는 빌드가 넣어 주는 앱 설정이 없으므로 app.json의 version을 expoConfig로 넣는다.
-jest.mock('expo-constants', () => {
-    const actual = jest.requireActual('expo-constants');
-    const version: string = jest.requireActual('../../../app.json').expo.version;
-    return { ...actual, __esModule: true, default: { ...actual.default, expoConfig: { ...actual.default.expoConfig, version } } };
-});
 jest.mock('../../sync', () => ({ syncAfterLogin: jest.fn(), stopRecordSync: jest.fn(), getSyncState: jest.fn(() => ({ status: 'idle', failedCount: 0 })), subscribeSyncState: jest.fn(() => jest.fn()) }));
 
 const bookId = '00000000-0000-4000-8000-000000000001';
@@ -793,8 +786,7 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         await renderRouter(routes, { initialUrl: '/settings' });
         expect(await screen.findByLabelText('카메라 허용됨')).toBeOnTheScreen();
         expect(screen.getByLabelText('알림 허용됨')).toBeOnTheScreen();
-        expect(screen.getByText('바코드 스캔에 사용해요.')).toBeOnTheScreen();
-        expect(screen.getByText('타이머 진행 알림에 사용해요.')).toBeOnTheScreen();
+        expect(screen.queryByText(/사용해요\./)).toBeNull();
         expect(screen.queryByRole('button', { name: '시스템 설정 열기' })).toBeNull();
         expect(screen.queryByText(cameraFallback)).toBeNull();
         expect(screen.queryByText(notificationFallback)).toBeNull();
@@ -816,18 +808,21 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(screen.queryByRole('button', { name: '시스템 설정에서 권한 바꾸기' })).toBeNull();
     });
 
-    test('FR-10 S-81 카메라가 거부되면 카메라 줄 아래에만 직접 입력 안내가 보이고 허용된 알림은 용도 한 줄만 보여요', async () => {
+    test('FR-10 S-81 카메라가 거부되면 카메라 줄 아래에만 직접 입력 안내가 보이고 용도 설명 줄은 없어요', async () => {
         grantPermissions('denied', 'granted');
         await renderRouter(routes, { initialUrl: '/settings' });
         expect(await screen.findByText(cameraFallback)).toBeOnTheScreen();
         expect(screen.queryByText(notificationFallback)).toBeNull();
+        expect(screen.queryByText('바코드 스캔에 사용해요.')).toBeNull();
+        expect(screen.queryByText('타이머 진행 알림에 사용해요.')).toBeNull();
     });
 
-    test('FR-10 S-81 알림이 거부되면 알림 줄 아래에만 앱 안 안내가 보이고 허용된 카메라는 용도 한 줄만 보여요', async () => {
+    test('FR-10 S-81 알림이 거부되면 알림 줄 아래에만 앱 안 안내가 보이고 용도 설명 줄은 없어요', async () => {
         grantPermissions('granted', 'denied');
         await renderRouter(routes, { initialUrl: '/settings' });
         expect(await screen.findByText(notificationFallback)).toBeOnTheScreen();
         expect(screen.queryByText(cameraFallback)).toBeNull();
+        expect(screen.queryByText(/사용해요\./)).toBeNull();
     });
 
     test('FR-10 S-81 아직 요청하지 않은 권한은 큰 버튼은 보이지만 거부가 아니라 대체 방법 안내는 보이지 않아요', async () => {
@@ -848,8 +843,23 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(stored.has('dokpamine.accessToken')).toBe(true);
     });
 
-    test('FR-10 S-81 맨 아래에 app.json의 앱 버전을 작게 보여 줘요', async () => {
+    test('FR-10 S-81 맨 아래에 앱 버전 글자가 없어요', async () => {
         await renderRouter(routes, { initialUrl: '/settings' });
-        expect(await screen.findByText(`앱 버전 ${appJson.expo.version}`)).toBeOnTheScreen();
+        await screen.findByRole('button', { name: '로그아웃' });
+        expect(screen.queryByText(/앱 버전/)).toBeNull();
+    });
+
+    test('FR-10 S-81 닉네임 옆은 "바꾸기" 글자 대신 펜 아이콘 버튼(역할·라벨·44×44 이상)이고 누르면 입력 칸이 열려요', async () => {
+        await renderRouter(routes, { initialUrl: '/settings' });
+        const pen = await screen.findByRole('button', { name: '닉네임 바꾸기' });
+        expect(screen.queryByText('바꾸기')).toBeNull();
+        const style = StyleSheet.flatten(typeof pen.props.style === 'function' ? pen.props.style({ pressed: false }) : pen.props.style);
+        expect(style.minHeight).toBeGreaterThanOrEqual(44);
+        expect(style.minWidth).toBeGreaterThanOrEqual(44);
+        const icon = within(pen).getByTestId('nickname-edit-icon', hidden);
+        expect(icon).toHaveProp('accessible', false);
+        expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ color: colors.brand.espresso, fontSize: sizes.icon });
+        await fireEvent.press(pen);
+        expect(screen.getByLabelText('새 닉네임').props.value).toBe('책산책');
     });
 });
