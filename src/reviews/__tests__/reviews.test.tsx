@@ -737,7 +737,7 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(screen.queryByRole('button', { name: '독후감 수정' })).toBeNull();
         expect(screen.queryByRole('button', { name: '독후감 삭제' })).toBeNull();
 
-        expect(screen.getByText('독후감 전체 보기 (4)')).toBeOnTheScreen();
+        expect(screen.getByText('전체 보기 (4)')).toBeOnTheScreen();
         await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 4개' }));
         expect(screen).toHavePathname(`${base}/reports`);
         await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
@@ -853,10 +853,16 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         repository.reviews.save({ id: '00000000-0000-4000-8000-000000000803', bookId, oneLine: null, body: '독후감 둘', visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
         await screen.findByText('독후감 둘');
-        // 한줄평 섹션은 테두리 없이, 독후감 섹션은 바탕색 없이 얇은 border 색 테두리 하나로 감싼다(안쪽 패딩 spacing.md).
-        expect(screen.getByTestId('one-line-section')).not.toHaveStyle({ borderWidth: 1 });
-        expect(screen.getByTestId('report-section')).toHaveStyle({ borderWidth: 1, borderColor: colors.line.border, borderRadius: radii.card, padding: spacing.md });
-        expect(screen.getByTestId('report-section')).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
+        // 두 섹션 모두 섹션 자체에는 테두리가 없어 제목 줄이 같은 자리·간격에 놓인다. 독후감은 카드들만 얇은 border 색 테두리로 감싼다(안쪽 패딩 spacing.md).
+        for (const testID of ['one-line-section', 'report-section']) {
+            expect(screen.getByTestId(testID)).not.toHaveStyle({ borderWidth: 1 });
+            expect(screen.getByTestId(testID)).toHaveStyle({ gap: spacing.sm });
+        }
+        const group = within(screen.getByTestId('report-section')).getByTestId('report-group');
+        expect(group).toHaveStyle({ borderWidth: 1, borderColor: colors.line.border, borderRadius: radii.card, padding: spacing.md });
+        expect(group).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
+        expect(within(group).queryByRole('header')).toBeNull();
+        expect(within(group).queryByRole('button', { name: '독후감 쓰기' })).toBeNull();
         for (const testID of ['one-line-section', 'report-section']) {
             const section = screen.getByTestId(testID);
             expect(section).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
@@ -888,7 +894,7 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         expect(within(card).getByText('한줄평 문장')).toHaveStyle({ fontFamily: fontFamilies.medium, fontSize: typography.body.fontSize });
     });
 
-    test('FR-07 S-50 독후감이 4개 이상이면 카드 아래에 흰 카드 모양의 넓은 "독후감 전체 보기 (N)" 버튼이 있어요', async () => {
+    test('FR-07 S-50 독후감이 4개 이상이면 테두리 안 마지막 카드 아래 가운데에 글자 크기만큼의 "전체 보기 (N)" 알약이 있어요', async () => {
         for (let n = 1; n <= 4; n += 1) {
             repository.reviews.save({ id: `00000000-0000-4000-8000-00000000081${n}`, bookId, oneLine: null, body: `독후감 ${n}`, visibility: 'PRIVATE', publishedAt: null });
         }
@@ -897,11 +903,18 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         await waitFor(() => expect(within(section).getAllByTestId('report-row')).toHaveLength(3));
         const buttons = within(section).getAllByRole('button').map(node => node.props.accessibilityLabel);
         expect(buttons.at(-1)).toBe('독후감 전체 보기, 4개');
-        const seeAll = within(section).getByTestId('report-see-all');
-        expect(seeAll).toHaveStyle({ minHeight: sizes.minTouch, justifyContent: 'center', backgroundColor: colors.surface.card,
-            borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.card });
-        expect(seeAll).not.toHaveStyle({ alignSelf: 'center' });
-        expect(within(seeAll).getByText('독후감 전체 보기 (4)')).toBeOnTheScreen();
+        const group = within(section).getByTestId('report-group');
+        const seeAll = within(group).getByTestId('report-see-all');
+        // 누르는 영역은 44dp 이상, 가운데 정렬이고 폭을 꽉 채우지 않는다.
+        expect(seeAll).toHaveStyle({ alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch });
+        const pill = within(seeAll).getByTestId('report-see-all-pill');
+        expect(pill).toHaveStyle({ borderRadius: radii.pill, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth });
+        expect(within(pill).getByText('전체 보기 (4)')).toBeOnTheScreen();
+        // 전체 목록 화면에는 이 버튼이 없다.
+        await fireEvent.press(seeAll);
+        expect(await screen.findByTestId('report-list')).toBeOnTheScreen();
+        expect(screen.queryByTestId('report-see-all')).toBeNull();
+        expect(screen.queryByText(/^전체 보기/)).toBeNull();
     });
 
     test('NFR-05 S-50 한줄평 충돌만 남은 책은 섹션의 + 쓰기를 막고 이유를 보여 줘요', async () => {

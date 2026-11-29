@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { ReviewRecord } from '../db/schema';
 import { reportDate } from '../domain/reviewRules';
 import { colors, sizes } from '../theme';
@@ -39,11 +39,16 @@ export function ReportRow({ bookId, report, number }: { bookId: string; report: 
     </Pressable>;
 }
 
-/** #146 S-50: 독후감 카드들 아래의 "독후감 전체 보기 (N) ›". 흰 카드와 같은 모양의 넓은 테두리 버튼에 글자를 가운데 둔다. 44dp 이상. */
+/**
+ * #146 S-50: 마지막 독후감 카드 아래 가운데의 "전체 보기 (N) ›". 보이는 알약은 글자 크기만큼(좌우 spacing.md)이고,
+ * 누르는 영역은 그 둘레의 투명한 칸으로 가로·세로 44dp 이상이다. 감상 화면에서만 쓴다.
+ */
 export function SeeAllButton({ count, onPress }: { count: number; onPress: () => void }) {
     return <Pressable testID="report-see-all" accessibilityRole="button" accessibilityLabel={`독후감 전체 보기, ${count}개`} onPress={onPress}
-        style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
-        <Text style={styles.seeAllText}>독후감 전체 보기 ({count})</Text>
-        <MaterialCommunityIcons name="chevron-right" size={sizes.icon * 0.75} color={colors.text.muted} {...hiddenIcon} />
+        style={({ pressed }) => [styles.seeAllTouch, pressed && styles.dimmed]}>
+        <View testID="report-see-all-pill" style={styles.seeAll}>
+            <Text style={styles.seeAllText}>전체 보기 ({count})</Text>
+            <MaterialCommunityIcons name="chevron-right" size={sizes.icon * 0.75} color={colors.text.muted} {...hiddenIcon} />
+        </View>
     </Pressable>;
 }

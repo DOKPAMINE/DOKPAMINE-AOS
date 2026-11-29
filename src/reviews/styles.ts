@@ -49,17 +49,18 @@ export const reviewStyles = StyleSheet.create({
     quoteMark: { ...typography.heading, color: colors.brand.camel },
     oneLine: { ...typography.body, fontFamily: fontFamilies.medium, color: colors.brand.espresso, flex: 1, paddingTop: spacing.xs / 2 },
     placeholder: { ...typography.body, color: colors.text.muted },
-    // #146 독후감 섹션 전체(제목 줄·카드·전체 보기)를 바탕색 없이 얇은 border 색 테두리 하나로 감싼다. 안쪽 패딩 spacing.md.
-    borderedSection: { gap: spacing.sm, padding: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border },
     // 독후감 행은 행마다 테두리 있는 흰 카드다. "독후감 N"(굵게) → 미리보기 1줄 → 날짜(작게 muted). 카드 사이 spacing.sm.
     reportList: { gap: spacing.sm },
+    // #146 감상 화면에서는 제목 줄을 뺀 독후감 카드들(과 전체 보기)만 바탕색 없이 얇은 border 색 테두리 하나로 감싼다. 안쪽 패딩 spacing.md.
+    reportBorder: { padding: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border },
     reportRow: { minHeight: sizes.minTouch, justifyContent: 'center', gap: spacing.xs, padding: spacing.md,
         borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, backgroundColor: colors.surface.card },
     reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
-    // "독후감 전체 보기 (N) ›": 흰 카드와 같은 모양의 넓은 테두리 버튼, 글자는 가운데. 44dp 이상.
-    seeAll: { minHeight: sizes.minTouch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
-        padding: spacing.md, borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border,
-        backgroundColor: colors.surface.card },
+    // "전체 보기 (N) ›": 마지막 카드 아래 가운데, 글자 크기만큼의 알약(좌우 spacing.md). 누르는 영역(seeAllTouch)은 44dp 이상이다.
+    seeAllTouch: { alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },
+    seeAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
+        paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.line.border, backgroundColor: colors.surface.card },
     seeAllText: { ...typography.label, color: colors.brand.espresso, textAlign: 'center' },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     // 책 정보 줄 저자 아래 공개/비공개 칩. 글자 크기만큼만 차지하고 색이 아니라 글자로 구분한다.
