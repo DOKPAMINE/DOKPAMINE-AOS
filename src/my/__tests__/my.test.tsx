@@ -576,10 +576,11 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
     const pressStyle = (node: ReturnType<typeof screen.getByTestId>) => StyleSheet.flatten(
         typeof node.props.style === 'function' ? node.props.style({ pressed: false }) : node.props.style);
 
-    test('FR-09 S-80 어린 왕자에 하늘님(2개)과 별님(1개)에게 좋아요했으면 "어린 왕자 · 하늘님 외 1명"이 보이고 줄을 누르면 전체 목록이 열려요', async () => {
+    test('FR-09 S-80 어린 왕자에 하늘님(2개)과 별님(1개)에게 좋아요했으면 #148 카드에 "어린 왕자"와 그 아래 "하늘님 외 1명"이 보이고 줄을 누르면 전체 목록이 열려요', async () => {
         jest.mocked(likedBooks).mockResolvedValue({ items: [prince], nextCursor: null });
         await renderRouter(routes, { initialUrl: '/my' });
-        expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
+        expect(await screen.findByText('하늘님 외 1명')).toBeOnTheScreen();
+        expect(within(screen.getByTestId('my-liked-row')).getByText('어린 왕자')).toBeOnTheScreen();
         expect(likedBooks).toHaveBeenCalledWith({ size: 3 }, expect.anything());
         // "나의 독서" 카드 안 칸이고 제목은 header 역할이다.
         const reading = screen.getByTestId('my-reading');
@@ -607,7 +608,7 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
     test('FR-09 S-80 한 명에게만 좋아요했으면 "외 N명" 없이 보여 줘요', async () => {
         jest.mocked(likedBooks).mockResolvedValue({ items: [{ ...prince, people: [person('하늘님', 2)] }], nextCursor: null });
         await renderRouter(routes, { initialUrl: '/my' });
-        expect(await screen.findByText('어린 왕자 · 하늘님')).toBeOnTheScreen();
+        expect(await screen.findByText('하늘님')).toBeOnTheScreen();
         expect(screen.queryByText(/외 \d+명/)).toBeNull();
     });
 
@@ -639,7 +640,7 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         await renderRouter(routes, { initialUrl: '/my' });
         expect(await within(await screen.findByTestId('my-section-liked')).findByText('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeOnTheScreen();
         await fireEvent.press(within(section()).getByRole('button', { name: '다시 시도해 주세요' }));
-        expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
+        expect(await screen.findByText('하늘님 외 1명')).toBeOnTheScreen();
     });
 
     test('FR-09 S-80 미리보기가 400이면 서버 문구 대신 고정 안내를 보여 주고 처음부터 다시 불러와요', async () => {
@@ -650,7 +651,7 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         expect(screen.queryByText(/요청 값의 형식/)).toBeNull();
         expect(screen.queryByRole('button', { name: '좋아요한 감상 전체 보기' })).toBeNull();
         await fireEvent.press(within(section()).getByRole('button', { name: '처음부터 다시 불러오기' }));
-        expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
+        expect(await screen.findByText('하늘님 외 1명')).toBeOnTheScreen();
         expect(likedBooks).toHaveBeenLastCalledWith({ size: 3 }, expect.anything());
     });
 
@@ -661,7 +662,7 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         jest.mocked(likedBooks).mockResolvedValue({ items: [prince], nextCursor: null });
         await fireEvent.press(screen.getByRole('button', { name: '설정' }));
         await fireEvent.press(await screen.findByRole('button', { name: '뒤로 가기' }));
-        expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
+        expect(await screen.findByText('하늘님 외 1명')).toBeOnTheScreen();
         expect(likedBooks).toHaveBeenCalledTimes(2);
     });
 });

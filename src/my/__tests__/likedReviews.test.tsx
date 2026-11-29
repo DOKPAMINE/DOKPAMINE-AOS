@@ -3,6 +3,7 @@ import { preloadReactNative } from '../../__tests__/preloadReactNative';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { RefreshControl, StyleSheet, Text, type RefreshControlProps } from 'react-native';
+import { colors } from '../../theme';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import LikedReviews from '../../../app/liked-reviews';
@@ -80,8 +81,10 @@ test('FR-09 S-80 전체 보기에서 어린 왕자 묶음 안에 하늘님 ♥2,
     expect(screen.getByText('어린 왕자 작가')).toBeOnTheScreen();
     expect(rows.map(row => row.props.accessibilityLabel)).toEqual(['어린 왕자, 하늘님, 좋아요 2개, 감상 보기', '어린 왕자, 별님, 좋아요 1개, 감상 보기']);
     expect(within(rows[0]).getByText('하늘님')).toBeOnTheScreen();
-    expect(within(rows[0]).getByText('2')).toBeOnTheScreen();
-    expect(within(rows[1]).getByText('1')).toBeOnTheScreen();
+    // #148 하트 수는 줄 라벨이 읽으므로 보조 기술에서 숨긴다(채운 하트).
+    expect(within(rows[0]).getByText('2', hidden)).toBeOnTheScreen();
+    expect(StyleSheet.flatten(within(rows[0]).getByTestId('liked-heart-icon', hidden).props.style)).toMatchObject({ color: colors.state.error });
+    expect(within(rows[1]).getByText('1', hidden)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: '어린 왕자, 하늘님, 좋아요 2개, 감상 보기' }));
     expect(await screen.findByText('여우의 말이 오래 남아요')).toBeOnTheScreen();
     expect(feedUserBook).toHaveBeenCalledWith('ub-sky', expect.anything());
@@ -111,10 +114,10 @@ test('FR-09 S-80 S-76에서 좋아요를 취소하면 좋아요한 감상 미리
     await renderRouter(routes, { initialUrl: '/liked-reviews' });
     await fireEvent.press(await screen.findByRole('button', { name: '어린 왕자, 하늘님, 좋아요 2개, 감상 보기' }));
     jest.mocked(likedBooks).mockResolvedValue(page([group('isbn:prince', '어린 왕자', [star])]));
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요 취소' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천 취소,/ }));
     await waitFor(() => expect(unlikeReview).toHaveBeenCalledWith('review-sky'));
     // 라운지 감상 모음은 기존처럼 바로 바뀐다.
-    expect(await screen.findByRole('button', { name: '한줄평 좋아요' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: /^한줄평 추천하기,/ })).toBeOnTheScreen();
     await waitFor(() => expect(client.getQueryState(likedBookKeys.preview)?.isInvalidated).toBe(true));
     await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     await waitFor(() => expect(screen.getAllByTestId('liked-person')).toHaveLength(1));
@@ -128,7 +131,7 @@ test('FR-09 S-80 S-76에서 좋아요를 눌러도 좋아요한 감상 조회를
     client.setQueryData(likedBookKeys.preview, page([]));
     client.setQueryData(likedBookKeys.list, { pages: [page([])], pageParams: [undefined] });
     await renderRouter(routes, { initialUrl: '/lounge/user-books/ub-sky' });
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천하기,/ }));
     await waitFor(() => expect(likeReview).toHaveBeenCalledWith('review-sky'));
     await waitFor(() => expect(client.getQueryState(likedBookKeys.preview)?.isInvalidated).toBe(true));
     expect(client.getQueryState(likedBookKeys.list)?.isInvalidated).toBe(true);
@@ -291,23 +294,23 @@ const callsWithSize = (size: number) => jest.mocked(likedBooks).mock.calls.filte
 test('FR-09 S-80 좋아요를 바꿔도 마이 미리보기는 바로 다시 받지 않고 마이에 돌아올 때 받아요', async () => {
     jest.mocked(feedUserBook).mockResolvedValue([{ ...review, likedByMe: false }]);
     await renderRouter(withPreview, { initialUrl: '/my' });
-    expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
+    expect(await screen.findByText('하늘님 외 1명')).toBeOnTheScreen();
     expect(callsWithSize(3)).toBe(1);
     await act(async () => { router.push('/lounge/user-books/ub-sky'); });
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천하기,/ }));
     await waitFor(() => expect(likeReview).toHaveBeenCalledWith('review-sky'));
     await waitFor(() => expect(client.getQueryState(likedBookKeys.preview)?.isInvalidated).toBe(true));
     expect(callsWithSize(3)).toBe(1);
     jest.mocked(likedBooks).mockResolvedValue(page([group('isbn:prince', '어린 왕자', [star])]));
     await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
-    expect(await screen.findByText('어린 왕자 · 별님')).toBeOnTheScreen();
+    expect(await screen.findByText('별님')).toBeOnTheScreen();
     expect(callsWithSize(3)).toBe(2);
 });
 
 test('FR-09 S-80 좋아요를 바꾸면 전체 목록은 S-76에 있는 동안 바로 다시 받아요', async () => {
     await renderRouter(routes, { initialUrl: '/liked-reviews' });
     await fireEvent.press(await screen.findByRole('button', { name: '어린 왕자, 하늘님, 좋아요 2개, 감상 보기' }));
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요 취소' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천 취소,/ }));
     await waitFor(() => expect(callsWithSize(20)).toBe(2));
     expect(screen).toHavePathname('/lounge/user-books/ub-sky');
 });
@@ -317,10 +320,10 @@ test('FR-09 S-80 좋아요 요청이 실패하면 좋아요한 감상 조회를 
     client.setQueryData(likedBookKeys.preview, page([prince]));
     await renderRouter(routes, { initialUrl: '/liked-reviews' });
     await fireEvent.press(await screen.findByRole('button', { name: '어린 왕자, 하늘님, 좋아요 2개, 감상 보기' }));
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요 취소' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천 취소,/ }));
     await waitFor(() => expect(unlikeReview).toHaveBeenCalledWith('review-sky'));
     // 실패하면 라운지 감상 모음은 원래 좋아요 상태로 돌아간다.
-    expect(await screen.findByRole('button', { name: '한줄평 좋아요 취소' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: /^한줄평 추천 취소,/ })).toBeOnTheScreen();
     expect(client.getQueryState(likedBookKeys.preview)?.isInvalidated).toBe(false);
     expect(client.getQueryState(likedBookKeys.list)?.isInvalidated).toBe(false);
     expect(likedBooks).toHaveBeenCalledTimes(1);
@@ -359,7 +362,7 @@ test('FR-09 S-76 #140 좋아요 목록에서 열었는데 이전 화면이 없�
 
 test('FR-09 S-80 표지가 없으면 미리보기와 전체 목록에 책 아이콘 칸을 보여 주고 보조 기술에서 숨겨요', async () => {
     await renderRouter(withPreview, { initialUrl: '/my' });
-    await screen.findByText('어린 왕자 · 하늘님 외 1명');
+    await screen.findByText('하늘님 외 1명');
     await act(async () => { router.push('/liked-reviews'); });
     await screen.findAllByTestId('liked-person');
     const boxes = screen.getAllByTestId('liked-cover-default', hidden);
