@@ -15,9 +15,10 @@ import { colors, radii, sizes, spacing, typography } from '../theme';
  * back을 주면 제목 왼쪽에 < 아이콘 하나로 된 뒤로 가기 버튼(44dp 이상, 버튼 역할·"뒤로 가기" 라벨)을 둔다(#134 S-81, #140).
  * #140 back이 있는 화면은 제목 줄을 스크롤 밖에 고정하고 paper 배경으로 채운다. 내용이 바 밑으로 지나갈 때만 아래 선을 보인다.
  * back이 없는 탭 화면은 지금처럼 제목 줄이 내용과 함께 스크롤된다.
+ * backDisabled면 뒤로 가기 버튼을 누를 수 없고 비활성 상태를 보조 기술에 전한다(#140 책 등록 저장 중).
  */
-export function Screen({ title, action, back, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, children }: PropsWithChildren<{
-    title: string; action?: ReactNode; back?: () => void;
+export function Screen({ title, action, back, backDisabled = false, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, children }: PropsWithChildren<{
+    title: string; action?: ReactNode; back?: () => void; backDisabled?: boolean;
     refreshing?: boolean; onRefresh?: () => void;
     keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
     scroll?: boolean;
@@ -29,7 +30,8 @@ export function Screen({ title, action, back, refreshing = false, onRefresh, key
     );
     const [scrolled, setScrolled] = useState(false);
     const backButton = back && <Pressable accessibilityRole="button" accessibilityLabel="뒤로 가기" onPress={back}
-        hitSlop={spacing.xs} style={({ pressed }) => [styles.back, pressed && styles.backPressed]}>
+        disabled={backDisabled} accessibilityState={{ disabled: backDisabled }}
+        hitSlop={spacing.xs} style={({ pressed }) => [styles.back, (pressed || backDisabled) && styles.backPressed]}>
         <Ionicons name="chevron-back" size={sizes.icon} color={colors.brand.espresso} accessible={false} />
     </Pressable>;
     // #138 제목 줄은 back·action 유무와 관계없이 항상 sizes.minTouch 높이이고 제목은 그 줄의 세로 가운데에 온다.

@@ -8,6 +8,8 @@ import { isOnline } from '../src/api/connectivity';
 import { ApiError } from '../src/api/errors';
 import { preloadReactNative } from '../src/__tests__/preloadReactNative';
 
+// #140: 제목 줄 < 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn() }));
 jest.mock('expo', () => ({ uuid: { v4: () => '00000000-0000-4000-8000-000000000001' } }));
 jest.mock('expo-router', () => ({
     router: { replace: jest.fn(), back: jest.fn(), canGoBack: () => false },

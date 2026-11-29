@@ -106,6 +106,17 @@ test('NFR-07 · S-81 #134 #140 back을 주면 제목 왼쪽에 글자 없이 < �
     expect(screen.queryByRole('button')).toBeNull();
 });
 
+test('NFR-07 #140 backDisabled면 뒤로 가기 버튼을 눌러도 동작하지 않고 비활성 상태를 보조 기술에 전해요', async () => {
+    const onPress = jest.fn();
+    const view = await render(<Screen title="책 정보 확인" back={onPress} backDisabled />);
+    const back = screen.getByRole('button', { name: '뒤로 가기' });
+    expect(back).toBeDisabled();
+    await fireEvent.press(back);
+    expect(onPress).not.toHaveBeenCalled();
+    await view.rerender(<Screen title="책 정보 확인" back={onPress} />);
+    expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeEnabled();
+});
+
 test('#140 back이 있으면 제목 줄을 스크롤 밖 paper 바에 고정하고 내용이 바 밑으로 지나갈 때만 아래 선을 보여요', async () => {
     const barStyle = (): ViewStyle => StyleSheet.flatten(screen.getByTestId('screen-bar').props.style as ViewStyle) ?? {};
     const view = await render(<Screen title="감상 모음" back={jest.fn()}><Text>내용</Text></Screen>);
