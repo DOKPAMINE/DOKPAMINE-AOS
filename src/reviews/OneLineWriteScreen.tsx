@@ -5,12 +5,13 @@ import { KeyboardAvoidingView, Text } from 'react-native';
 import { PrimaryButton, Screen, StateView } from '../components';
 import { bookOneLine, bookVisibility, hasOneLineConflict, planOneLineSave } from '../domain/reviewRules';
 import type { RecordRepository } from '../db/repository';
-import type { ReviewRecord } from '../db/schema';
+import type { BookRecord, ReviewRecord } from '../db/schema';
 import { useBookReviewVisibility, type ReviewVisibility } from '../my/preferences';
 import { confirmDelete, DeleteTextButton } from './CardActions';
 import { removeReviewKeepingVisibility } from './removeReview';
 import { useReviewRecords } from './useReviewRecords';
-import { EditorField, useEditorExit, VisibilityNotice } from './Editor';
+import { BookHeader } from './BookHeader';
+import { EditorField, keyboardBehavior, useEditorExit, VisibilityNotice } from './Editor';
 import { reviewStyles as styles } from './styles';
 
 export function OneLineWriteScreen() {
@@ -25,11 +26,11 @@ export function OneLineWriteScreen() {
     const current = bookOneLine(reviews);
     // FR-08 / S-51: 새 한줄평은 책의 공개 범위(감상이 없으면 책별 저장값, 없으면 S-81 기본값)를 따르고, 수정은 기존 공개 범위를 유지한다.
     const visibility = current?.visibility ?? bookVisibility(reviews, defaultVisibility);
-    return <OneLineForm key={id} bookId={id} title={records.book.title} repository={records.repository} current={current} visibility={visibility} />;
+    return <OneLineForm key={id} bookId={id} book={records.book} repository={records.repository} current={current} visibility={visibility} />;
 }
 
-function OneLineForm({ bookId, title, repository, current, visibility }: {
-    bookId: string; title: string; repository: RecordRepository; current: ReviewRecord | undefined; visibility: ReviewVisibility;
+function OneLineForm({ bookId, book, repository, current, visibility }: {
+    bookId: string; book: BookRecord; repository: RecordRepository; current: ReviewRecord | undefined; visibility: ReviewVisibility;
 }) {
     // S-51: 한줄평은 책당 하나라 있으면 채워서 고치고, 없을 때만 새 ID로 만든다.
     const [initial] = useState(() => current?.oneLine ?? '');
@@ -77,8 +78,9 @@ function OneLineForm({ bookId, title, repository, current, visibility }: {
             setDeleted(true);
         } catch { setError('삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.'); }
     });
-    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
-        <Text style={styles.heading}>{title}</Text>
+    return <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.container}><Screen title={screenTitle} back={close}>
+        {/* #146 감상 화면과 같은 책 정보 줄. 공개 범위는 아래 안내 문구가 알려 주므로 칩은 두지 않는다. 내용과 함께 스크롤된다. */}
+        <BookHeader title={book.title} author={book.author} coverUrl={book.coverUrl} />
         <Text style={styles.meta}>한줄평은 책마다 하나예요. 고치면 기존 한줄평이 바뀌어요.</Text>
         <EditorField label="한줄평" value={text} limit={100} onChangeText={setText} />
         <VisibilityNotice subject="한줄평" visibility={visibility} />

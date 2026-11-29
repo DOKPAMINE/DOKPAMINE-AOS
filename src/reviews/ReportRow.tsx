@@ -24,6 +24,23 @@ export function HeaderAction({ label, text, icon, onPress, disabled = false, hin
 const iconSize = sizes.icon * 0.75;
 
 /**
+ * #146 S-50: 한줄평·독후감 제목 줄 오른쪽의 "+ 쓰기" 작은 주 버튼(espresso 바탕, camel 글자·아이콘, 둥근 알약). 두 섹션이 같은 모양이다.
+ * 보이는 알약은 작고, 누르는 영역은 둘레의 투명한 칸으로 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
+ */
+export function WriteButton({ testID, label, onPress, disabled = false, hint }: {
+    testID: string; label: string; onPress: () => void; disabled?: boolean; hint?: string;
+}) {
+    return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+        style={({ pressed }) => [styles.pillTouch, (pressed || disabled) && styles.dimmed]}>
+        <View style={styles.pill}>
+            <MaterialCommunityIcons name="plus" size={iconSize} color={colors.brand.camel} {...hiddenIcon} />
+            <Text style={styles.pillText}>쓰기</Text>
+        </View>
+    </Pressable>;
+}
+
+/**
  * #146 S-50: 한줄평 제목 줄 오른쪽의 연필 버튼(설정 닉네임 수정과 같은 pencil-outline·크기, muted). 아이콘만 보이고
  * 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
  */

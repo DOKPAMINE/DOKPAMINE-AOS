@@ -35,7 +35,7 @@ export const reviewStyles = StyleSheet.create({
     headerAction: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         paddingHorizontal: spacing.xs, borderRadius: radii.button },
     headerActionText: { ...typography.label, color: colors.text.muted },
-    // 독후감 "+ 쓰기" 작은 주 버튼: 누르는 영역(pillTouch)은 44dp 이상, 보이는 알약(pill)은 espresso 바탕에 camel 글자.
+    // 한줄평·독후감 "+ 쓰기" 작은 주 버튼: 누르는 영역(pillTouch)은 44dp 이상, 보이는 알약(pill)은 espresso 바탕에 camel 글자.
     pillTouch: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },
     pill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
         borderRadius: radii.pill, backgroundColor: colors.brand.espresso },

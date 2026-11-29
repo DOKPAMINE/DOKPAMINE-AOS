@@ -1,5 +1,4 @@
 import { uuid } from 'expo';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
@@ -9,10 +8,9 @@ import type { ReviewRecord } from '../db/schema';
 import { requestMixedVisibilityCheck } from './mixedVisibilityCheck';
 import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
-import { colors, sizes } from '../theme';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
 import { BookHeader, useBookVisibility } from './BookHeader';
-import { EditIconAction, HeaderAction, ReportRow, SeeAllButton } from './ReportRow';
+import { EditIconAction, ReportRow, SeeAllButton, WriteButton } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
@@ -44,7 +42,7 @@ export function ReviewListScreen() {
 
 /**
  * S-50: 한줄평과 최근 독후감 3개(#146). 바깥 카드 없이 섹션 제목 줄 아래에 카드를 둔다. 쓰기·수정은 S-51·S-53을 그대로 쓴다.
- * 한줄평은 제목 오른쪽에 있으면 "수정", 없으면 "+ 쓰기". 독후감은 제목 옆에 개수, 오른쪽에 "+ 쓰기" 주 버튼, 그 아래 행마다 흰 카드.
+ * 한줄평은 제목 오른쪽에 있으면 연필 아이콘, 없으면 "+ 쓰기" 알약. 독후감은 제목 옆에 개수, 오른쪽에 "+ 쓰기" 주 버튼, 그 아래 행마다 흰 카드.
  */
 function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean;
@@ -59,14 +57,15 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
         <Section testID="one-line-section" title="한줄평" action={canWrite
             ? oneLine
                 ? <EditIconAction label="한줄평 수정" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
-                : <HeaderAction label="한줄평 쓰기" text="쓰기" icon="plus" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+                : <WriteButton testID="one-line-write" label="한줄평 쓰기" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
             : undefined}>
             {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
                 : <Text style={styles.placeholder}>아직 한줄평이 없어요.</Text>}
             {canWrite && lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
         </Section>
-        <Section testID="report-section" title="독후감" count={reports.length} action={canWrite
-            ? <PillButton label="독후감 쓰기" text="쓰기" onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />
+        {/* 개수는 독후감이 1개 이상일 때만 제목 옆에 보인다. */}
+        <Section testID="report-section" title="독후감" count={reports.length > 0 ? reports.length : undefined} action={canWrite
+            ? <WriteButton testID="report-write" label="독후감 쓰기" onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />
             : undefined}>
             {reports.length === 0 ? <Text style={styles.placeholder}>아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.</Text>
                 // 제목 줄은 한줄평과 같은 자리에 두고, 테두리는 카드들(과 전체 보기)만 감싼다.
@@ -94,18 +93,6 @@ function Section({ testID, title, count, action, children }: PropsWithChildren<{
         </View>
         {children}
     </View>;
-}
-
-/** #146 S-50: 독후감 "+ 쓰기" 작은 주 버튼(espresso 바탕, camel 글자, 둥근 알약). 보이는 알약은 작고, 누르는 영역은 가로·세로 44dp 이상이다. */
-function PillButton({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
-    return <Pressable testID="report-write" accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-        style={({ pressed }) => [styles.pillTouch, pressed && styles.dimmed]}>
-        <View style={styles.pill}>
-            <MaterialCommunityIcons name="plus" size={sizes.icon * 0.75} color={colors.brand.camel}
-                accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-            <Text style={styles.pillText}>{text}</Text>
-        </View>
-    </Pressable>;
 }
 
 /**

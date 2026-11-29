@@ -5,10 +5,11 @@ import { KeyboardAvoidingView, Text } from 'react-native';
 import { PrimaryButton, Screen, StateView } from '../components';
 import { bookVisibility, planReportSave } from '../domain/reviewRules';
 import type { RecordRepository } from '../db/repository';
-import type { ReviewRecord } from '../db/schema';
+import type { BookRecord, ReviewRecord } from '../db/schema';
 import { useBookReviewVisibility, type ReviewVisibility } from '../my/preferences';
 import { useReviewRecords } from './useReviewRecords';
-import { EditorField, useEditorExit, VisibilityNotice } from './Editor';
+import { BookHeader } from './BookHeader';
+import { EditorField, keyboardBehavior, useEditorExit, VisibilityNotice } from './Editor';
 import { reviewStyles as styles } from './styles';
 
 export function ReportWriteScreen() {
@@ -29,15 +30,15 @@ export function ReportWriteScreen() {
         if (found && !opened) setOpened(found);
         const current = opened ?? found;
         if (!current) return <Screen title={screenTitle}><StateView kind="empty" message="고칠 독후감을 찾을 수 없어요. 삭제됐거나 동기화 충돌 중인지 감상 목록에서 확인해 주세요." /></Screen>;
-        return <ReportForm key={reviewId} bookId={id} title={records.book.title} repository={records.repository} visibility={current.visibility} current={current} />;
+        return <ReportForm key={reviewId} bookId={id} book={records.book} repository={records.repository} visibility={current.visibility} current={current} />;
     }
     // FR-08 / S-53: 새 독후감은 책의 공개 범위(감상이 없으면 책별 저장값, 없으면 S-81 기본값)를 따른다.
     const visibility = bookVisibility(reviews, defaultVisibility);
-    return <ReportForm key={id} bookId={id} title={records.book.title} repository={records.repository} visibility={visibility} />;
+    return <ReportForm key={id} bookId={id} book={records.book} repository={records.repository} visibility={visibility} />;
 }
 
-function ReportForm({ bookId, title, repository, visibility, current }: {
-    bookId: string; title: string; repository: RecordRepository; visibility: ReviewVisibility; current?: ReviewRecord;
+function ReportForm({ bookId, book, repository, visibility, current }: {
+    bookId: string; book: BookRecord; repository: RecordRepository; visibility: ReviewVisibility; current?: ReviewRecord;
 }) {
     const [initial] = useState(() => current?.body ?? '');
     // 고칠 독후감 ID는 화면을 연 순간에 고정한다. 편집 중 동기화로 목록이 바뀌어도 다른 독후감을 고치지 않는다.
@@ -69,8 +70,9 @@ function ReportForm({ bookId, title, repository, visibility, current }: {
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
-    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
-        <Text style={styles.heading}>{title}</Text>
+    return <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.container}><Screen title={screenTitle} back={close}>
+        {/* #146 감상 화면과 같은 책 정보 줄. 공개 범위는 아래 안내 문구가 알려 주므로 칩은 두지 않는다. 내용과 함께 스크롤된다. */}
+        <BookHeader title={book.title} author={book.author} coverUrl={book.coverUrl} />
         <Text style={styles.meta}>{editing ? '고치면 이 독후감이 바뀌어요. 새 독후감은 생기지 않아요.' : '독후감은 쓸 때마다 새로 쌓여요.'}</Text>
         <EditorField label="독후감" value={text} limit={5000} onChangeText={setText} />
         <VisibilityNotice subject="독후감" visibility={visibility} />

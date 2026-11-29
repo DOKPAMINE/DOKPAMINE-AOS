@@ -678,7 +678,9 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(screen.queryByText('+ 이 책을 한마디로 남겨 보세요')).toBeNull();
         expect(screen.queryByRole('button', { name: '한줄평 삭제' })).toBeNull();
         const write = within(section).getByRole('button', { name: '한줄평 쓰기' });
-        expect(within(write).getByText('쓰기')).toBeOnTheScreen();
+        // 한줄평 "+ 쓰기"도 독후감과 같은 진한 알약 버튼이다.
+        expect(within(write).getByText('쓰기')).toHaveStyle({ color: colors.brand.camel });
+        expect(within(write).getByText('쓰기').parent).toHaveStyle({ backgroundColor: colors.brand.espresso, borderRadius: radii.pill });
         await fireEvent.press(write);
         expect(await screen.findByLabelText('한줄평')).toHaveDisplayValue('');
         expect(screen).toHavePathname(`${base}/one-line`);
@@ -935,5 +937,87 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         const section = await screen.findByTestId('one-line-section');
         expect(within(section).getByRole('button', { name: '한줄평 쓰기' })).toBeDisabled();
         expect(within(section).getByText('동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.')).toBeOnTheScreen();
+    });
+});
+
+describe('#146 S-50 쓰기 버튼·개수·제목 줄', () => {
+    const styleOf = (node: ReturnType<typeof screen.getByTestId>) => StyleSheet.flatten(
+        typeof node.props.style === 'function' ? node.props.style({ pressed: false }) : node.props.style);
+    const pillOf = (button: ReturnType<typeof screen.getByTestId>) => {
+        const text = within(button).getByText('쓰기');
+        return { text: StyleSheet.flatten(text.props.style), pill: StyleSheet.flatten(text.parent?.props.style) };
+    };
+
+    test('FR-07 S-50 한줄평과 독후감의 + 쓰기는 같은 크기·글자·색의 알약 버튼이에요', async () => {
+        await renderRouter(routes, { initialUrl: base });
+        const oneLine = await screen.findByTestId('one-line-write');
+        const report = screen.getByTestId('report-write');
+        expect(styleOf(oneLine)).toEqual(styleOf(report));
+        expect(pillOf(oneLine)).toEqual(pillOf(report));
+        expect(styleOf(oneLine)).toMatchObject({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
+    });
+
+    test('FR-07 S-50 독후감이 0개면 개수를 숨기고 1개 이상이면 제목 옆에 개수를 보여 줘요', async () => {
+        await renderRouter(routes, { initialUrl: base });
+        const section = await screen.findByTestId('report-section');
+        expect(within(section).getByRole('header', { name: '독후감' })).toBeOnTheScreen();
+        expect(within(section).queryByText('0')).toBeNull();
+        await act(async () => { repository.reviews.save({ id: '00000000-0000-4000-8000-000000000901', bookId, oneLine: null, body: '첫 독후감', visibility: 'PRIVATE', publishedAt: null }); });
+        expect(await within(section).findByRole('header', { name: '독후감 1개' })).toBeOnTheScreen();
+        expect(within(section).getByText('1')).toHaveStyle({ color: colors.text.muted });
+    });
+
+    test.each([
+        ['한줄평·독후감 모두 없음', false],
+        ['한줄평 있음(연필 아이콘)', true],
+    ] as const)('FR-07 S-50 %s일 때도 두 섹션 제목 줄 높이와 아래 간격이 같아요', async (_name, withOneLine) => {
+        if (withOneLine) repository.reviews.save({ id: '00000000-0000-4000-8000-000000000902', bookId, oneLine: '한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
+        await renderRouter(routes, { initialUrl: base });
+        const sections = await Promise.all(['one-line-section', 'report-section'].map(testID => screen.findByTestId(testID)));
+        const headers = sections.map(section => within(section).getByRole('header').parent?.parent as ReturnType<typeof screen.getByTestId>);
+        expect(styleOf(headers[0])).toEqual(styleOf(headers[1]));
+        expect(styleOf(headers[0])).toMatchObject({ minHeight: sizes.minTouch, alignItems: 'center', alignContent: 'center' });
+        expect(styleOf(sections[0])).toEqual(styleOf(sections[1]));
+        // 버튼은 제목 줄보다 높지 않아 줄 높이를 바꾸지 않는다(알약은 44dp 칸, 연필은 아이콘 크기 + hitSlop).
+        const action = withOneLine ? screen.getByTestId('one-line-edit') : screen.getByTestId('one-line-write');
+        const height = styleOf(action).minHeight ?? sizes.icon * 0.75;
+        expect(height).toBeLessThanOrEqual(sizes.minTouch);
+    });
+});
+
+describe('#146 S-51 S-53 쓰기·수정 화면의 책 정보 줄', () => {
+    const reportId = '00000000-0000-4000-8000-000000000951';
+    test.each([
+        ['한줄평 쓰기', 'one-line', '한줄평'],
+        ['독후감 쓰기', 'report', '독후감'],
+        ['한줄평 수정', 'one-line', '한줄평'],
+        ['독후감 수정', `report?reviewId=${reportId}`, '독후감'],
+    ] as const)('FR-07 %s 화면은 제목 줄 아래·입력칸 위에 표지·제목·저자 줄을 두고 공개 칩은 두지 않아요', async (title, route, label) => {
+        if (title === '한줄평 수정') repository.reviews.save({ id: reportId, bookId, oneLine: '기존 한줄평', body: null, visibility: 'PUBLIC', publishedAt: null });
+        if (title === '독후감 수정') repository.reviews.save({ id: reportId, bookId, oneLine: null, body: '기존 독후감', visibility: 'PUBLIC', publishedAt: null });
+        await renderRouter(routes, { initialUrl: `${base}/${route}` });
+        const input = await screen.findByLabelText(label);
+        expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+        const header = screen.getByTestId('review-book');
+        expect(within(header).getByText('데미안')).toBeOnTheScreen();
+        expect(within(header).getByText('헤르만 헤세')).toBeOnTheScreen();
+        expect(within(header).getByTestId('liked-cover-icon', { includeHiddenElements: true })).toBeTruthy();
+        expect(within(header).queryByTestId('visibility-chip')).toBeNull();
+        // 책 제목은 책 정보 줄에만 한 번 있고, 공개 범위는 기존 안내 문구가 알린다.
+        expect(screen.getAllByText('데미안')).toHaveLength(1);
+        const visibility = title.endsWith('수정') ? '공개' : '비공개';
+        expect(screen.getByText(new RegExp(`^이 ${label}은 ${visibility}로 저장돼요\\.`))).toBeOnTheScreen();
+        // 책 정보 줄이 입력칸보다 앞에 있다(렌더 트리를 앞에서부터 훑은 순서).
+        const order: string[] = [];
+        const walk = (node: ReturnType<typeof screen.toJSON>): void => {
+            if (!node || typeof node === 'string') return;
+            if (Array.isArray(node)) { node.forEach(walk); return; }
+            if (node.props.testID === 'review-book') order.push('book');
+            if (node.type === 'TextInput' && node.props.accessibilityLabel === label) order.push('input');
+            node.children?.forEach(child => walk(child as ReturnType<typeof screen.toJSON>));
+        };
+        walk(screen.toJSON());
+        expect(order).toEqual(['book', 'input']);
+        expect(input).toBeOnTheScreen();
     });
 });

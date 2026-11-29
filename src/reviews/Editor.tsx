@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router, usePreventRemove } from 'expo-router';
-import { Alert, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Text, TextInput, View } from 'react-native';
 import { colors } from '../theme';
 import { reviewStyles as styles } from './styles';
 
@@ -39,6 +39,12 @@ export function EditorField({ label, value, onChangeText, limit, multiline = tru
         {limit !== undefined && <Text style={value.length > limit ? styles.error : styles.meta}>{value.length} / {limit.toLocaleString('ko-KR')}자</Text>}
     </View>;
 }
+
+/**
+ * #146 키보드가 올라오면 화면 높이를 줄여 입력칸이 가려지지 않게 한다. Android는 창 크기를 줄이는 height,
+ * iOS(Expo Go 확인용)는 아래쪽 여백을 늘리는 padding이 맞다. 책 정보 줄은 내용과 함께 스크롤된다.
+ */
+export const keyboardBehavior = Platform.OS === 'ios' ? 'padding' : 'height';
 
 /** FR-08 / S-51·S-53: 공개 범위는 책 상세(S-31)에서 책 단위로 정하고, 쓰기 화면은 저장될 공개 범위만 알린다. */
 export function VisibilityNotice({ visibility, subject }: { visibility: 'PRIVATE' | 'PUBLIC'; subject: string }) {
