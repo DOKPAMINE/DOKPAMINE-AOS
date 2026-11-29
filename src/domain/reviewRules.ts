@@ -26,8 +26,8 @@ export function numberedBookReports<T extends ReviewEntry>(reviews: readonly T[]
         .reverse();
 }
 
-/** #146 S-50: 감상 화면에는 최근 독후감 3개까지 행으로 두고, 4개 이상이면 "전체 보기"로 전체 목록을 연다. */
-export const REPORT_PREVIEW_COUNT = 3;
+/** #146 S-50: 감상 화면에는 최근 독후감 4개까지 행으로 두고, 5개 이상이면 "전체 보기"로 전체 목록을 연다. */
+export const REPORT_PREVIEW_COUNT = 4;
 /** #146 S-50 하위 독후감 전체 목록: 독후감은 기기 DB에만 있어 서버 페이지가 없으므로 기기에서 20개씩 나눠 보여 준다. */
 export const REPORT_PAGE_SIZE = 20;
 

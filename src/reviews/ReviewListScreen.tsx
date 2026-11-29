@@ -13,7 +13,7 @@ import { BookHeader, useBookVisibility } from './BookHeader';
 import { HeaderAction, ReportRow, SeeAllRow } from './ReportRow';
 
 /**
- * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
+ * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 4개.
  * 독후감 행을 누르면 독후감 상세(전체 글 + 수정·삭제), "전체 보기"는 독후감 전체 목록을 연다.
  * 모든 기록은 기기 DB에서 읽고 쓰며(NFR-04) 서버를 직접 부르지 않는다.
  */

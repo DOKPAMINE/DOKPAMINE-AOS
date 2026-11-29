@@ -26,15 +26,17 @@ export const reviewStyles = StyleSheet.create({
     bookText: { flex: 1, gap: spacing.xs },
     bookTitle: { flexShrink: 1 },
     // 섹션 제목 줄: 제목 오른쪽에 "+ 쓰기". "+ 쓰기"가 없어도 같은 높이(minTouch)이고, 큰 글자로 줄이 모자라면 버튼이 다음 줄로 내려간다.
-    sectionHeader: { minHeight: sizes.minTouch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
+    // flexWrap 줄은 alignContent 기본값이 위쪽이라 minTouch 높이에서 제목이 위에 붙는다. center로 줄을 세로 가운데에 둔다.
+    sectionHeader: { minHeight: sizes.minTouch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center',
+        columnGap: spacing.sm },
     // 글자 위계: 섹션 제목은 굵게, 독후감 행의 "독후감 N"은 medium, 미리보기는 본문, 날짜는 작게 muted.
     sectionTitle: { ...typography.title, fontFamily: fontFamilies.bold, color: colors.brand.espresso, flexGrow: 1 },
     headerAction: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         paddingHorizontal: spacing.xs, borderRadius: radii.button },
     headerActionText: { ...typography.label, color: colors.text.muted },
     // #146 섹션 바깥 카드: 마이 "나의 독서" 칸(MySection)처럼 테두리 없이 sandSoft 바탕. 두 섹션의 패딩·간격이 같다.
-    // 제목 줄이 minTouch 높이라 위쪽은 좁게, 아래쪽은 흰 카드 둘레와 같은 spacing.md다.
-    sectionCard: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md,
+    // 위·아래·좌우 패딩은 모두 spacing.md로 같고, 제목 줄과 흰 카드 사이는 spacing.sm이다.
+    sectionCard: { gap: spacing.sm, padding: spacing.md,
         borderRadius: radii.button, backgroundColor: colors.surface.sandSoft },
     // 흰 안쪽 카드 하나. 한줄평은 그 자체로 눌리고, 독후감은 행들을 얇은 구분선으로만 나눈다(iOS 그룹 목록처럼).
     card: { minHeight: sizes.minTouch, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs,
