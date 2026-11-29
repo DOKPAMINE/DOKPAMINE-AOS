@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tabBarFrame } from '../../src/domain/tabBarLayout';
 import { colors, fontFamilies, sizes, spacing, typography } from '../../src/theme';
 
 export const unstable_settings = { initialRouteName: 'index' };
@@ -20,6 +21,8 @@ const tabs: { name: string; title: string; icon: IconName; selectedIcon: IconNam
 
 export default function TabLayout() {
     const insets = useSafeAreaInsets();
+    // #138 아이콘·글자 영역 + 아래쪽 안전 영역만 두고, 안전 영역이 0인 기기는 spacing.xs만 띄운다.
+    const frame = tabBarFrame(sizes.tabBar, insets.bottom, spacing.xs);
 
     return (
         <Tabs
@@ -27,7 +30,7 @@ export default function TabLayout() {
                 headerShown: false,
                 tabBarActiveTintColor: colors.brand.camel,
                 tabBarInactiveTintColor: colors.surface.paper,
-                tabBarStyle: [styles.bar, { height: sizes.tabBar + insets.bottom, paddingBottom: insets.bottom }],
+                tabBarStyle: [styles.bar, frame],
                 tabBarItemStyle: styles.item,
             }}
         >

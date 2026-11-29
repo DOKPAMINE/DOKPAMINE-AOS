@@ -50,7 +50,8 @@ export function Screen({ title, action, back, refreshing = false, onRefresh, key
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: colors.surface.paper },
-    content: { flexGrow: 1, padding: spacing.xl, gap: spacing.lg },
+    // #138 제목은 위쪽 안전 영역 바로 아래 spacing.sm만 띄운다. 좌우·아래 여백은 그대로 둔다.
+    content: { flexGrow: 1, paddingTop: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg },
     fixed: { flex: 1 },
     title: { ...typography.heading, color: colors.brand.espresso, marginBottom: spacing.sm },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
