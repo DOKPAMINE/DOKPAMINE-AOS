@@ -1,5 +1,5 @@
 import { uuid } from 'expo';
-import { useState } from 'react';
+import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { Card, Screen, SecondaryButton, StateView } from '../components';
@@ -40,7 +40,10 @@ export function ReviewListScreen() {
     </Screen>;
 }
 
-/** S-50: 책의 한줄평 카드 하나와 최근 독후감 5개. 쓰기·수정은 S-51·S-53을 그대로 쓴다. */
+/**
+ * S-50: 한줄평과 최근 독후감 5개. #146 섹션마다 마이 "나의 독서" 칸처럼 sandSoft 바깥 카드 하나로 묶고,
+ * 섹션 제목과 오른쪽 "+ 쓰기"를 그 카드 맨 위에 둔다. 쓰기·수정은 S-51·S-53을 그대로 쓴다.
+ */
 function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean;
 }) {
@@ -50,43 +53,56 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     const editOneLine = () => router.push({ pathname: '/book/[id]/review/one-line', params: { id: bookId } });
     const lockedReason = oneLineLocked ? (oneLine ? conflictLockMessage : '동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.') : undefined;
     return <>
-        <View style={styles.section}>
-            {/* #146 한줄평 삭제는 카드를 눌러 연 S-51 수정 화면 안에 있다. */}
-            <Text accessibilityRole="header" style={styles.sectionTitle}>한줄평</Text>
-            <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
+        {/* 한줄평은 책마다 하나라 있으면 "+ 쓰기"를 숨기고 안쪽 카드를 눌러 고친다. 삭제는 S-51 수정 화면 안에 있다. */}
+        <SectionCard testID="one-line-section" title="한줄평" action={canWrite && !oneLine
+            ? <HeaderAction label="한줄평 쓰기" text="쓰기" icon="plus" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+            : undefined}>
+            {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
+                : <Text style={styles.placeholder}>아직 한줄평이 없어요.</Text>}
             {canWrite && lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
-        </View>
-        <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>독후감</Text>
-                {canWrite && <HeaderAction label="독후감 쓰기" text="쓰기" icon="plus"
-                    onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />}
-                {preview.hasMore && <HeaderAction label={`독후감 전체 보기, ${reports.length}개`} text="전체 보기" icon="chevron-right"
-                    onPress={() => router.push({ pathname: '/book/[id]/review/reports', params: { id: bookId } })} />}
-            </View>
-            {reports.length === 0 ? <StateView kind="empty" message="아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요." />
+        </SectionCard>
+        <SectionCard testID="report-section" title="독후감" action={canWrite
+            ? <HeaderAction label="독후감 쓰기" text="쓰기" icon="plus"
+                onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />
+            : undefined}>
+            {reports.length === 0 ? <Text style={styles.placeholder}>아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.</Text>
                 : <View style={styles.reportList}>
                     {preview.items.map(({ report, number }) => <ReportRow key={report.id} bookId={bookId} report={report} number={number} />)}
                 </View>}
-        </View>
+            {preview.hasMore && <View style={styles.sectionFooter}>
+                <HeaderAction label={`독후감 전체 보기, ${reports.length}개`} text="전체 보기" icon="chevron-right"
+                    onPress={() => router.push({ pathname: '/book/[id]/review/reports', params: { id: bookId } })} />
+            </View>}
+        </SectionCard>
     </>;
 }
 
+/** #146 S-50: 섹션 바깥 카드(sandSoft). 맨 위 줄에 섹션 제목과 오른쪽 action, 그 아래 내용. 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다. */
+function SectionCard({ testID, title, action, children }: PropsWithChildren<{ testID: string; title: string; action?: ReactNode }>) {
+    return <View testID={testID} style={styles.sectionCard}>
+        <View style={styles.sectionHeader}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
+            {action}
+        </View>
+        {children}
+    </View>;
+}
+
 /**
- * #146 S-50: 한줄평 카드. 있으면 문장을 크게 보여 주고 누르면 S-51 수정, 없으면 안내를 muted로 보여 주고 누르면 S-51 쓰기.
+ * #146 S-50: 한줄평이 있을 때 바깥 카드 안의 흰 안쪽 카드. 문장을 크게 보여 주고 누르면 S-51 수정을 연다.
  * 한줄평이 든 충돌 감상이 있으면 누를 수 없고 이유를 함께 알린다. 삭제된 책은 누를 수 없다.
  */
 function OneLineCard({ oneLine, canWrite, lockedReason, onPress }: {
-    oneLine?: ReviewRecord; canWrite: boolean; lockedReason?: string; onPress: () => void;
+    oneLine: ReviewRecord; canWrite: boolean; lockedReason?: string; onPress: () => void;
 }) {
-    const content = oneLine ? <>
+    const content = <>
         <Text style={styles.oneLine}>{oneLine.oneLine}</Text>
         {oneLine.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
-    </> : <Text style={styles.placeholder}>{canWrite ? '+ 이 책을 한마디로 남겨 보세요' : '아직 한줄평이 없어요.'}</Text>;
+    </>;
     if (!canWrite) return <View testID="one-line-card" style={styles.card}>{content}</View>;
     const disabled = lockedReason !== undefined;
-    return <Pressable testID="one-line-card" accessibilityRole="button" accessibilityLabel={oneLine ? '한줄평 수정' : '한줄평 쓰기'}
-        accessibilityHint={lockedReason ?? (oneLine ? oneLine.oneLine ?? undefined : '이 책을 한마디로 남겨 보세요')}
+    return <Pressable testID="one-line-card" accessibilityRole="button" accessibilityLabel="한줄평 수정"
+        accessibilityHint={lockedReason ?? oneLine.oneLine ?? undefined}
         accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [styles.card, pressed && styles.pressed, disabled && styles.dimmed]}>
         {content}

@@ -31,7 +31,11 @@ export const reviewStyles = StyleSheet.create({
     headerAction: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
         paddingHorizontal: spacing.xs, borderRadius: radii.button },
     headerActionText: { ...typography.label, color: colors.text.muted },
-    // 한줄평 카드: 있으면 문장을 크게, 없으면 안내를 muted로. 카드 전체가 눌린다.
+    // #146 섹션 바깥 카드: 마이 "나의 독서" 칸(MySection)처럼 테두리 없이 sandSoft 바탕. 안쪽 카드는 흰 card다.
+    sectionCard: { gap: spacing.md, padding: spacing.md, borderRadius: radii.button, backgroundColor: colors.surface.sandSoft },
+    // 바깥 카드 맨 아래 "전체 보기 ›".
+    sectionFooter: { alignItems: 'center' },
+    // 한줄평 안쪽 카드: 문장을 크게. 카드 전체가 눌린다. 독후감 행도 같은 흰 바탕·테두리다.
     card: { minHeight: sizes.minTouch, padding: spacing.lg, gap: spacing.sm, borderRadius: radii.card, borderWidth: 1,
         borderColor: colors.line.border, backgroundColor: colors.surface.card },
     oneLine: { ...typography.titleLarge, color: colors.brand.espresso },

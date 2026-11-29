@@ -47,9 +47,9 @@ beforeEach(async () => {
 });
 afterEach(() => { memory.connection.close(); jest.restoreAllMocks(); });
 
-test('#75 #146 FR-07 S-50 빈 감상에서 한줄평 안내 카드와 독후감 쓰기로 각각 진입할 수 있어요', async () => {
+test('#75 #146 FR-07 S-50 빈 감상에서 한줄평·독후감 섹션의 쓰기로 각각 진입할 수 있어요', async () => {
     await renderRouter(routes, { initialUrl: base });
-    expect(await screen.findByText('+ 이 책을 한마디로 남겨 보세요')).toBeOnTheScreen();
+    expect(await screen.findByText('아직 한줄평이 없어요.')).toBeOnTheScreen();
     expect(screen.getByText('아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: '문장 추가' })).toBeNull();
     expect(screen.queryByRole('button', { name: '한줄평 수정' })).toBeNull();
@@ -381,7 +381,7 @@ describe('#91 감상 수정과 삭제', () => {
 
         await fireEvent.press(screen.getByRole('button', { name: '한줄평 삭제' }));
         await pressAlert(alert, '삭제');
-        expect(await screen.findByText('+ 이 책을 한마디로 남겨 보세요')).toBeOnTheScreen();
+        expect(await screen.findByText('아직 한줄평이 없어요.')).toBeOnTheScreen();
         expect(screen).toHavePathname(base);
         expect(screen.queryByText('지울 한줄평')).toBeNull();
         expect(repository.reviews.get(oneLineId, true)).toMatchObject({ deleted: true, syncPending: true });
@@ -668,12 +668,16 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(within(header).getByTestId('liked-cover-image', { includeHiddenElements: true })).toHaveProp('source', { uri: 'https://example.com/cover.jpg' });
     });
 
-    test('FR-07 S-50 한줄평이 없으면 안내 카드를 보여 주고 누르면 한줄평 쓰기를 열어요', async () => {
+    test('FR-07 S-50 한줄평이 없으면 바깥 카드에 안내 문구만 있고 섹션의 + 쓰기로 한줄평 쓰기를 열어요', async () => {
         await renderRouter(routes, { initialUrl: base });
-        const card = await screen.findByRole('button', { name: '한줄평 쓰기' });
-        expect(within(card).getByText('+ 이 책을 한마디로 남겨 보세요')).toBeOnTheScreen();
+        const section = await screen.findByTestId('one-line-section');
+        expect(within(section).getByText('아직 한줄평이 없어요.')).toHaveStyle({ color: colors.text.muted });
+        expect(within(section).queryByTestId('one-line-card')).toBeNull();
+        expect(screen.queryByText('+ 이 책을 한마디로 남겨 보세요')).toBeNull();
         expect(screen.queryByRole('button', { name: '한줄평 삭제' })).toBeNull();
-        await fireEvent.press(card);
+        const write = within(section).getByRole('button', { name: '한줄평 쓰기' });
+        expect(within(write).getByText('쓰기')).toBeOnTheScreen();
+        await fireEvent.press(write);
         expect(await screen.findByLabelText('한줄평')).toHaveDisplayValue('');
         expect(screen).toHavePathname(`${base}/one-line`);
     });
@@ -685,14 +689,17 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(within(card).getByText('알을 깨고 나오는 이야기')).toBeOnTheScreen();
         // 공개 범위는 책 단위라 한줄평 카드에는 칩이 없고 책 정보 줄에만 있다.
         expect(within(card).queryByTestId('visibility-chip')).toBeNull();
-        expect(screen.queryByText('+ 이 책을 한마디로 남겨 보세요')).toBeNull();
+        // 한줄평은 책마다 하나라 있으면 "+ 쓰기"를 숨긴다.
+        expect(screen.queryByRole('button', { name: '한줄평 쓰기' })).toBeNull();
+        expect(within(screen.getByTestId('one-line-section')).getByTestId('one-line-card')).toBe(card);
         await fireEvent.press(card);
         expect(await screen.findByLabelText('한줄평')).toHaveDisplayValue('알을 깨고 나오는 이야기');
     });
 
     test('FR-07 S-50 독후감이 0개면 안내만 보이고 행과 전체 보기가 없어요', async () => {
         await renderRouter(routes, { initialUrl: base });
-        expect(await screen.findByText('아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.')).toBeOnTheScreen();
+        const section = await screen.findByTestId('report-section');
+        expect(within(section).getByText('아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.')).toHaveStyle({ color: colors.text.muted });
         expect(screen.queryAllByTestId('report-row')).toHaveLength(0);
         expect(screen.queryByRole('button', { name: /^독후감 전체 보기/ })).toBeNull();
         expect(screen.getByRole('button', { name: '독후감 쓰기' })).toBeOnTheScreen();
@@ -766,7 +773,7 @@ describe('#146 S-50 감상 화면 개편', () => {
     test('FR-07 S-50 저장된 좋아하는 문장은 지우지 않고 감상 화면에 문장 섹션을 보여 주지 않아요', async () => {
         repository.quotes.save({ id: reportId(98), bookId, text: '남아 있는 문장', page: 10, memo: null });
         await renderRouter(routes, { initialUrl: base });
-        await screen.findByText('+ 이 책을 한마디로 남겨 보세요');
+        await screen.findByText('아직 한줄평이 없어요.');
         expect(screen.queryByText('좋아하는 문장')).toBeNull();
         expect(screen.queryByText('남아 있는 문장')).toBeNull();
         expect(repository.quotes.list({ bookId })).toEqual([expect.objectContaining({ text: '남아 있는 문장', deleted: false })]);
@@ -819,5 +826,41 @@ describe('#146 FR-08 S-50 공개 칩은 책 정보 줄에 한 번만', () => {
         await screen.findByText('공개 독후감');
         await waitFor(() => expect(chip()).toHaveTextContent('공개'));
         expect(screen.getAllByTestId('visibility-chip')).toHaveLength(1);
+    });
+});
+
+describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
+    test('FR-07 S-50 두 섹션은 sandSoft 바깥 카드 안 맨 위에 제목과 + 쓰기를 두고 독후감 행은 흰 안쪽 카드예요', async () => {
+        repository.reviews.save({ id: '00000000-0000-4000-8000-000000000801', bookId, oneLine: null, body: '독후감 하나', visibility: 'PRIVATE', publishedAt: null });
+        await renderRouter(routes, { initialUrl: base });
+        await screen.findByText('독후감 하나');
+        for (const [testID, title] of [['one-line-section', '한줄평'], ['report-section', '독후감']]) {
+            const section = screen.getByTestId(testID);
+            expect(section).toHaveStyle({ backgroundColor: colors.surface.sandSoft });
+            expect(within(section).getByRole('header', { name: title })).toBeOnTheScreen();
+            expect(within(section).getByRole('button', { name: `${title} 쓰기` })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
+        }
+        expect(within(screen.getByTestId('report-section')).getByTestId('report-row')).toHaveStyle({ backgroundColor: colors.surface.card });
+    });
+
+    test('FR-07 S-50 독후감이 6개 이상이면 전체 보기는 바깥 카드 맨 아래 행들 뒤에 있어요', async () => {
+        for (let n = 1; n <= 6; n += 1) {
+            repository.reviews.save({ id: `00000000-0000-4000-8000-00000000081${n}`, bookId, oneLine: null, body: `독후감 ${n}`, visibility: 'PRIVATE', publishedAt: null });
+        }
+        await renderRouter(routes, { initialUrl: base });
+        const section = await screen.findByTestId('report-section');
+        await waitFor(() => expect(within(section).getAllByTestId('report-row')).toHaveLength(5));
+        const buttons = within(section).getAllByRole('button').map(node => node.props.accessibilityLabel);
+        expect(buttons.at(0)).toBe('독후감 쓰기');
+        expect(buttons.at(-1)).toBe('독후감 전체 보기, 6개');
+    });
+
+    test('NFR-05 S-50 한줄평 충돌만 남은 책은 섹션의 + 쓰기를 막고 이유를 보여 줘요', async () => {
+        repository.reviews.save({ id: '00000000-0000-4000-8000-000000000821', bookId, oneLine: '충돌한 한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
+        repository.reviews.markConflict('00000000-0000-4000-8000-000000000821');
+        await renderRouter(routes, { initialUrl: base });
+        const section = await screen.findByTestId('one-line-section');
+        expect(within(section).getByRole('button', { name: '한줄평 쓰기' })).toBeDisabled();
+        expect(within(section).getByText('동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.')).toBeOnTheScreen();
     });
 });
