@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii, sizes, spacing, typography } from '../theme';
+import { colors, fontFamilies, radii, sizes, spacing, typography } from '../theme';
 
 export const reviewStyles = StyleSheet.create({
     container: { flex: 1 },
@@ -36,12 +36,13 @@ export const reviewStyles = StyleSheet.create({
         borderColor: colors.line.border, backgroundColor: colors.surface.card },
     oneLine: { ...typography.titleLarge, color: colors.brand.espresso },
     placeholder: { ...typography.body, color: colors.text.muted },
-    // 독후감 행: 날짜와 공개 칩, 본문 2줄 미리보기, 오른쪽 끝 "›".
+    // 독후감 행: "독후감 N"(굵게), 본문 2줄 미리보기, 날짜(작게), 오른쪽 끝 "›".
     reportList: { gap: spacing.sm },
     reportRow: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
         paddingLeft: spacing.lg, paddingRight: spacing.sm, paddingVertical: spacing.md,
         borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border, backgroundColor: colors.surface.card },
     reportRowText: { flex: 1, gap: spacing.xs },
+    reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     // 책 정보 줄 제목 옆 공개/비공개 칩. 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,

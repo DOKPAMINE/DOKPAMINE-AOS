@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { ReviewRecord } from '../db/schema';
-import { reportHeading } from '../domain/reviewRules';
+import { reportDate } from '../domain/reviewRules';
 import { colors, sizes } from '../theme';
 import { reviewStyles as styles } from './styles';
 
@@ -22,19 +22,21 @@ export function HeaderAction({ label, text, icon, onPress, disabled = false, hin
 }
 
 /**
- * #146 S-50: 독후감 한 행. 번호와 처음 쓴 날짜(#95), 본문 2줄 미리보기를 보여 주고 오른쪽 끝 "›"로 눌린다는 것을 알린다.
- * 번호는 쓴 순서(가장 오래된 것이 1)다. 누르면 독후감 상세를 연다. 스크린리더는 "독후감 2, 2026년 11월 15일, 본문"으로 읽는다. 공개 범위는 책 정보 줄에 한 번만 보인다.
+ * #146 S-50: 독후감 한 행. 맨 위 "독후감 N"(굵게), 본문 2줄 미리보기, 맨 아래 처음 쓴 날짜(작게, muted) 순서이고 오른쪽 끝 "›"로 눌린다는 것을 알린다.
+ * 번호는 쓴 순서(가장 오래된 것이 1)다(#95). 누르면 독후감 상세를 연다. 스크린리더는 "독후감 2, 본문, 2026년 11월 15일"로 읽는다.
+ * 공개 범위는 책 정보 줄에 한 번만 보인다.
  */
 export function ReportRow({ bookId, report, number }: { bookId: string; report: ReviewRecord; number: number }) {
-    const date = reportHeading(number, report.createdAt);
+    const date = reportDate(report.createdAt);
     const body = report.body?.trim() ?? '';
     return <Pressable testID="report-row" accessibilityRole="button" accessibilityHint="전체 글을 보고 고치거나 지울 수 있어요."
-        accessibilityLabel={`${date.label}, ${body}`}
+        accessibilityLabel={`독후감 ${number}, ${body}, ${date.label}`}
         onPress={() => router.push({ pathname: '/book/[id]/review/reports/[reviewId]', params: { id: bookId, reviewId: report.id } })}
         style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
         <View style={styles.reportRowText}>
-            <Text style={styles.label}>{date.text}</Text>
+            <Text style={styles.reportNumber}>독후감 {number}</Text>
             <Text numberOfLines={2} style={styles.body}>{body}</Text>
+            <Text style={styles.meta}>{date.text}</Text>
         </View>
         <MaterialCommunityIcons testID="report-row-chevron" name="chevron-right" size={sizes.icon} color={colors.text.muted} {...hiddenIcon} />
     </Pressable>;

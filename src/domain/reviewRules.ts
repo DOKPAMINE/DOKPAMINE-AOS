@@ -50,7 +50,7 @@ export function reportDate(createdAt: number): { text: string; label: string } {
     return { text: `${year}. ${month}. ${day}.`, label: `${year}년 ${month}월 ${day}일` };
 }
 
-/** #95: 번호를 붙인 독후감 문구("독후감 1 · 2026. 11. 15."). 감상 화면의 독후감 행·상세와 라운지(S-76)가 쓴다. */
+/** #95: 번호를 붙인 독후감 문구("독후감 1 · 2026. 11. 15."). 라운지(S-76)가 쓴다. 감상 화면은 #146부터 번호와 날짜를 따로 보여 준다. */
 export function reportHeading(number: number, createdAt: number): { text: string; label: string } {
     const date = reportDate(createdAt);
     return { text: `독후감 ${number} · ${date.text}`, label: `독후감 ${number}, ${date.label}` };
