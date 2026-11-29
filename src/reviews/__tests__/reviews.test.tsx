@@ -724,9 +724,9 @@ describe('#146 S-50 감상 화면 개편', () => {
         await screen.findByText('독후감 본문 4');
         expect(rowTexts()).toEqual(['독후감 본문 4', '독후감 본문 3', '독후감 본문 2']);
         const rows = screen.getAllByTestId('report-row');
-        // 첫 줄 "독후감 N"(굵게)·날짜(작게, muted), 둘째 줄 미리보기 1줄. "›" 아이콘은 없고 카드 전체가 눌린다.
+        // "독후감 N"(굵게) → 미리보기 1줄 → 맨 아래 날짜(작게, muted). "›" 아이콘은 없고 카드 전체가 눌린다.
         const parts = within(rows[0]).getAllByText(/./).map(node => [node.props.children].flat().join(''));
-        expect(parts).toEqual(['독후감 4', '1970. 1. 1.', '독후감 본문 4']);
+        expect(parts).toEqual(['독후감 4', '독후감 본문 4', '1970. 1. 1.']);
         expect(within(rows[0]).getByText('독후감 4')).toHaveStyle({ fontFamily: fontFamilies.bold });
         expect(within(rows[0]).getByText('독후감 본문 4')).toHaveStyle({ fontFamily: fontFamilies.regular });
         expect(within(rows[0]).getByText('1970. 1. 1.')).toHaveStyle({ color: colors.text.muted });
@@ -741,6 +741,9 @@ describe('#146 S-50 감상 화면 개편', () => {
         await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 4개' }));
         expect(screen).toHavePathname(`${base}/reports`);
         await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
+        // 전체 목록 행도 같은 순서다.
+        expect(within(screen.getAllByTestId('report-row')[0]).getAllByText(/./).map(node => [node.props.children].flat().join('')))
+            .toEqual(['독후감 4', '독후감 본문 4', '1970. 1. 1.']);
         // 전체 목록도 감상 화면처럼 행마다 테두리 있는 흰 카드이고 카드 사이를 띄운다.
         screen.getAllByTestId('report-row').forEach(row =>
             expect(row).toHaveStyle({ backgroundColor: colors.surface.card, borderColor: colors.line.border, padding: spacing.md }));
@@ -850,6 +853,10 @@ describe('#146 S-50 한줄평·독후감 섹션 카드', () => {
         repository.reviews.save({ id: '00000000-0000-4000-8000-000000000803', bookId, oneLine: null, body: '독후감 둘', visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
         await screen.findByText('독후감 둘');
+        // 한줄평 섹션은 테두리 없이, 독후감 섹션은 바탕색 없이 얇은 border 색 테두리 하나로 감싼다(안쪽 패딩 spacing.md).
+        expect(screen.getByTestId('one-line-section')).not.toHaveStyle({ borderWidth: 1 });
+        expect(screen.getByTestId('report-section')).toHaveStyle({ borderWidth: 1, borderColor: colors.line.border, borderRadius: radii.card, padding: spacing.md });
+        expect(screen.getByTestId('report-section')).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });
         for (const testID of ['one-line-section', 'report-section']) {
             const section = screen.getByTestId(testID);
             expect(section).not.toHaveStyle({ backgroundColor: colors.surface.sandSoft });

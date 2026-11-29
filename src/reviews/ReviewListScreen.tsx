@@ -64,7 +64,7 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
                 : <Text style={styles.placeholder}>아직 한줄평이 없어요.</Text>}
             {canWrite && lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
         </Section>
-        <Section testID="report-section" title="독후감" count={reports.length} action={canWrite
+        <Section testID="report-section" bordered title="독후감" count={reports.length} action={canWrite
             ? <PillButton label="독후감 쓰기" text="쓰기" onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />
             : undefined}>
             {reports.length === 0 ? <Text style={styles.placeholder}>아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.</Text>
@@ -78,11 +78,14 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
 }
 
 /**
- * #146 S-50: 섹션. 제목 줄(굵은 제목, 있으면 옆에 muted 개수, 오른쪽 action) 아래에 내용. 바깥 카드는 없다.
+ * #146 S-50: 섹션. 제목 줄(굵은 제목, 있으면 옆에 muted 개수, 오른쪽 action) 아래에 내용. 바탕색 있는 바깥 카드는 없고,
+ * bordered면 섹션 전체를 얇은 border 색 테두리 하나로 감싼다(독후감).
  * 제목 줄은 action 유무와 상관없이 minTouch 높이이고, 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다.
  */
-function Section({ testID, title, count, action, children }: PropsWithChildren<{ testID: string; title: string; count?: number; action?: ReactNode }>) {
-    return <View testID={testID} style={styles.section}>
+function Section({ testID, title, count, action, bordered = false, children }: PropsWithChildren<{
+    testID: string; title: string; count?: number; action?: ReactNode; bordered?: boolean;
+}>) {
+    return <View testID={testID} style={bordered ? styles.borderedSection : styles.section}>
         <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
                 <Text accessibilityRole="header" accessibilityLabel={count === undefined ? title : `${title} ${count}개`} style={styles.sectionTitle}>{title}</Text>

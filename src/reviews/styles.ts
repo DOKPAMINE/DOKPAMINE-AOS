@@ -49,11 +49,12 @@ export const reviewStyles = StyleSheet.create({
     quoteMark: { ...typography.heading, color: colors.brand.camel },
     oneLine: { ...typography.body, fontFamily: fontFamilies.medium, color: colors.brand.espresso, flex: 1, paddingTop: spacing.xs / 2 },
     placeholder: { ...typography.body, color: colors.text.muted },
-    // 독후감 행은 행마다 테두리 있는 흰 카드다. 첫 줄 "독후감 N"(굵게)·날짜(작게 muted), 둘째 줄 미리보기 1줄. 카드 사이 spacing.sm.
+    // #146 독후감 섹션 전체(제목 줄·카드·전체 보기)를 바탕색 없이 얇은 border 색 테두리 하나로 감싼다. 안쪽 패딩 spacing.md.
+    borderedSection: { gap: spacing.sm, padding: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border },
+    // 독후감 행은 행마다 테두리 있는 흰 카드다. "독후감 N"(굵게) → 미리보기 1줄 → 날짜(작게 muted). 카드 사이 spacing.sm.
     reportList: { gap: spacing.sm },
     reportRow: { minHeight: sizes.minTouch, justifyContent: 'center', gap: spacing.xs, padding: spacing.md,
         borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, backgroundColor: colors.surface.card },
-    reportRowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.sm },
     reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
     // "독후감 전체 보기 (N) ›": 흰 카드와 같은 모양의 넓은 테두리 버튼, 글자는 가운데. 44dp 이상.
     seeAll: { minHeight: sizes.minTouch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
