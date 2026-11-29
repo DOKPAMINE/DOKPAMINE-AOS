@@ -3,6 +3,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { isOnline } from '../api/connectivity';
 import { patchMe, weeklyRanking } from '../api/endpoints';
 import { ApiError, offlineError } from '../api/errors';
+import type { MeResponse } from '../api/types';
 
 export const rankingKeys = { all: ['ranking'] as const, weekly: ['ranking', 'weekly'] as const };
 const mutationKey = ['ranking', 'participation'];
@@ -17,7 +18,8 @@ export function useWeeklyRanking() {
         queryFn: ({ signal }) => connected(() => weeklyRanking(undefined, signal)) });
 }
 
-export function useParticipation(onSuccess: () => void) {
+/** onSuccess는 서버가 돌려준 새 계정 정보를 받는다(#134 S-81 설정 스위치가 바로 반영). 받지 않아도 된다. */
+export function useParticipation(onSuccess: (user: MeResponse) => void) {
     const client = useQueryClient();
     const lock = useRef(false);
     const pending = useIsMutating({ mutationKey }) > 0;
@@ -27,11 +29,11 @@ export function useParticipation(onSuccess: () => void) {
             if (!isCurrent()) throw new ApiError('cancelled', 'CANCELLED', '요청을 취소했어요.');
             return patchMe({ rankingOptIn: optIn });
         }),
-        onSuccess: async (_user, { isCurrent }) => {
+        onSuccess: async (user, { isCurrent }) => {
             if (!isCurrent()) return;
             // 서버에서 순위를 다시 계산한다. 중단 사용자를 제외한 순위를 클라이언트에서 추측하지 않는다.
             await client.resetQueries({ queryKey: rankingKeys.all });
-            if (isCurrent()) onSuccess();
+            if (isCurrent()) onSuccess(user);
         },
         onSettled: () => { lock.current = false; },
     });

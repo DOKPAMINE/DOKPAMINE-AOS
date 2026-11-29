@@ -1,8 +1,9 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, spacing, typography } from '../theme';
+import { colors, radii, sizes, spacing, typography } from '../theme';
 
 /**
  * action을 주면 제목과 같은 줄 오른쪽에 표시한다. onRefresh를 주면 아래로 당겨 새로고침할 수 있다.
@@ -11,18 +12,25 @@ import { colors, spacing, typography } from '../theme';
  * 첫 터치에 눌리도록 S-70·S-71은 'handled'를 준다.
  * scroll={false}이면 화면 전체를 스크롤하지 않고 남은 높이를 children에 나눠 준다. 화면 안의 한 영역만
  * 스크롤할 때 쓴다(AOS#126 S-73 랭킹판). 이때 onRefresh·keyboardShouldPersistTaps는 쓰지 않는다.
+ * back을 주면 제목 왼쪽에 ‹ 뒤로 버튼(44dp 이상, 버튼 역할·back.label 라벨)을 둔다(#134 S-81). 아이콘은 꾸밈이라 숨긴다.
  */
-export function Screen({ title, action, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, children }: PropsWithChildren<{
-    title: string; action?: ReactNode; refreshing?: boolean; onRefresh?: () => void;
+export function Screen({ title, action, back, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, children }: PropsWithChildren<{
+    title: string; action?: ReactNode; back?: { label: string; onPress: () => void };
+    refreshing?: boolean; onRefresh?: () => void;
     keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
     scroll?: boolean;
 }>) {
+    const inRow = Boolean(action || back);
     const heading = (
-        <Text accessibilityRole="header" accessibilityLabel={title} style={[styles.title, action ? styles.titleWithAction : null]}>
+        <Text accessibilityRole="header" accessibilityLabel={title} style={[styles.title, inRow ? styles.titleWithAction : null]}>
             {title}
         </Text>
     );
-    const top = action ? <View style={styles.header}>{heading}{action}</View> : heading;
+    const backButton = back && <Pressable accessibilityRole="button" accessibilityLabel={back.label} onPress={back.onPress}
+        hitSlop={spacing.xs} style={({ pressed }) => [styles.back, pressed && styles.backPressed]}>
+        <Ionicons name="chevron-back" size={sizes.icon} color={colors.brand.espresso} accessible={false} />
+    </Pressable>;
+    const top = inRow ? <View style={[styles.header, back ? styles.headerWithBack : null]}>{backButton}{heading}{action}</View> : heading;
     return (
         // 스크롤 없는 화면은 아래 내용이 Android 하단 버튼 바에 가리지 않도록 아래쪽 안전 영역도 비운다.
         <SafeAreaView style={styles.safeArea} edges={scroll ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
@@ -47,4 +55,8 @@ const styles = StyleSheet.create({
     title: { ...typography.heading, color: colors.brand.espresso, marginBottom: spacing.sm },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
     titleWithAction: { flex: 1, marginBottom: 0 },
+    // 뒤로 버튼은 화면 여백 안쪽 왼쪽 끝에 붙이고 제목과의 간격은 spacing.xs로 좁힌다.
+    headerWithBack: { gap: spacing.xs, marginLeft: -spacing.md },
+    back: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
+    backPressed: { opacity: 0.6 },
 });
