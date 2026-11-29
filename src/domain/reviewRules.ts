@@ -26,13 +26,34 @@ export function numberedBookReports<T extends ReviewEntry>(reviews: readonly T[]
         .reverse();
 }
 
+/** #146 S-50: 감상 화면에는 최근 독후감 3개까지 행으로 두고, 4개 이상이면 "전체 보기"로 전체 목록을 연다. */
+export const REPORT_PREVIEW_COUNT = 3;
+/** #146 S-50 하위 독후감 전체 목록: 독후감은 기기 DB에만 있어 서버 페이지가 없으므로 기기에서 20개씩 나눠 보여 준다. */
+export const REPORT_PAGE_SIZE = 20;
+
+export function reportPreview<T>(reports: readonly T[]): { items: T[]; hasMore: boolean } {
+    return { items: reports.slice(0, REPORT_PREVIEW_COUNT), hasMore: reports.length > REPORT_PREVIEW_COUNT };
+}
+
+/** #146: 불러온 페이지 수(1부터)만큼 앞에서 자르고, 남은 독후감이 있는지 알려 준다. */
+export function reportPage<T>(reports: readonly T[], pages: number): { items: T[]; hasMore: boolean } {
+    const count = Math.max(1, Math.floor(pages)) * REPORT_PAGE_SIZE;
+    return { items: reports.slice(0, count), hasMore: reports.length > count };
+}
+
 /**
- * #95 S-50: 독후감 카드 위쪽 문구. 날짜는 처음 쓴 날(createdAt)을 앱의 다른 날짜처럼 KST(kstDate) 기준으로 보여 주고
- * 기기 시간대에 영향을 받지 않는다. 스크린리더는 "독후감 1, 2026년 11월 15일"처럼 읽는다.
+ * #146 S-50: 독후감 행·상세의 날짜. 처음 쓴 날(createdAt)을 앱의 다른 날짜처럼 KST(kstDate) 기준으로 보여 주고
+ * 기기 시간대에 영향을 받지 않는다. 스크린리더는 "2026년 11월 15일"처럼 읽는다.
  */
-export function reportHeading(number: number, createdAt: number): { text: string; label: string } {
+export function reportDate(createdAt: number): { text: string; label: string } {
     const [year, month, day] = kstDate(createdAt).split('-').map(Number);
-    return { text: `독후감 ${number} · ${year}. ${month}. ${day}.`, label: `독후감 ${number}, ${year}년 ${month}월 ${day}일` };
+    return { text: `${year}. ${month}. ${day}.`, label: `${year}년 ${month}월 ${day}일` };
+}
+
+/** #95: 번호를 붙인 독후감 문구("독후감 1 · 2026. 11. 15."). 라운지(S-76)가 쓴다. 감상 화면은 #146부터 번호와 날짜를 따로 보여 준다. */
+export function reportHeading(number: number, createdAt: number): { text: string; label: string } {
+    const date = reportDate(createdAt);
+    return { text: `독후감 ${number} · ${date.text}`, label: `독후감 ${number}, ${date.label}` };
 }
 
 const visibilitySchema = z.enum(['PRIVATE', 'PUBLIC']).default('PRIVATE');
@@ -106,15 +127,6 @@ export const reportSchema = z.object({
 });
 export type ReportFields = z.input<typeof reportSchema>;
 
-/** FR-07 / S-52: 빈 쪽수는 null, 0쪽을 포함한 정수만 저장한다. */
-export const quoteSchema = z.object({
-    text: z.string().max(1000, '문장은 1,000자 이내로 입력해 주세요.').trim().min(1, '문장을 입력해 주세요.'),
-    page: z.string().trim().refine(value => value === '' || (/^\d+$/.test(value) && Number.isSafeInteger(Number(value))),
-        '쪽수는 0 이상의 정수로 입력해 주세요.').transform(value => value === '' ? null : Number(value)),
-});
-export type QuoteFields = z.input<typeof quoteSchema>;
-export const emptyQuoteFields: QuoteFields = { text: '', page: '' };
-
 export type ReportSavePlan = { kind: 'invalid'; message: string } | { kind: 'unchanged' } | { kind: 'save'; text: string };
 
 /** #91 S-53: 새 독후감은 입력만 확인한다. 독후감 수정은 비울 수 없고, 바뀐 것이 없으면 unchanged를 돌려준다. */
@@ -124,24 +136,6 @@ export function planReportSave(text: string, current?: { body: string | null }):
     if (!result.success) return { kind: 'invalid', message: result.error.issues[0].message };
     if (current && result.data === current.body?.trim()) return { kind: 'unchanged' };
     return { kind: 'save', text: result.data };
-}
-
-/** #91 S-52: 문장 수정 화면은 기존 문장과 쪽수를 채워 연다. 쪽수가 없으면 빈 칸이다. */
-export function quoteFieldsOf(quote: { text: string; page: number | null }): QuoteFields {
-    return { text: quote.text, page: quote.page === null ? '' : String(quote.page) };
-}
-
-export type QuoteSavePlan = { kind: 'invalid'; message: string } | { kind: 'unchanged' } | { kind: 'save'; text: string; page: number | null };
-
-/** #91 S-52: 검증은 새 문장과 같다. 문장 수정에서 바뀐 것이 없으면 unchanged를 돌려준다. */
-export function planQuoteSave(fields: QuoteFields, current?: { text: string; page: number | null }): QuoteSavePlan {
-    const result = quoteSchema.safeParse(fields);
-    if (!result.success) return { kind: 'invalid', message: result.error.issues[0].message };
-    const { text, page } = result.data;
-    if (current && text === current.text.trim() && page === current.page) {
-        return { kind: 'unchanged' };
-    }
-    return { kind: 'save', text, page };
 }
 
 export type ReviewPart = 'oneLine' | 'body';

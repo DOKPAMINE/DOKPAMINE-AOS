@@ -1,120 +1,123 @@
 import { uuid } from 'expo';
-import { useState } from 'react';
+import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Card, Screen, SecondaryButton, StateView } from '../components';
 import type { RecordRepository } from '../db/repository';
-import type { QuoteRecord, ReviewRecord } from '../db/schema';
+import type { ReviewRecord } from '../db/schema';
 import { requestMixedVisibilityCheck } from './mixedVisibilityCheck';
 import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
-import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportHeading, visibilityToKeepAfterDelete } from '../domain/reviewRules';
-import { saveBookVisibilityForCurrentUser } from '../my/preferences';
-import { CardActions, confirmDelete } from './CardActions';
+import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
+import { BookHeader, useBookVisibility } from './BookHeader';
+import { HeaderAction, ReportRow, SeeAllButton, WriteButton } from './ReportRow';
 
-const preview = (text: string) => text.length > 20 ? `${text.slice(0, 20)}…` : text;
-
+/**
+ * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
+ * 독후감 행을 누르면 독후감 상세(전체 글 + 수정·삭제), "전체 보기"는 독후감 전체 목록을 연다.
+ * 모든 기록은 기기 DB에서 읽고 쓰며(NFR-04) 서버를 직접 부르지 않는다.
+ */
 export function ReviewListScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const { records, retry } = useReviewRecords(id);
-    const [deleteError, setDeleteError] = useState(false);
-    // #91: 삭제는 저장소의 tombstone(softDelete)으로 남겨 동기화한다. 실패하면 목록을 그대로 두고 알린다.
-    const remove = (work: () => void) => confirmDelete(() => {
-        try { work(); setDeleteError(false); } catch { setDeleteError(true); }
-    });
+    // #146 FR-08: 공개 범위는 책 단위라 책 정보 줄에 한 번만 보인다. 책 상세의 "감상 공개" 스위치와 같은 값이다.
+    const visibility = useBookVisibility(id, records.kind === 'ready' ? records.reviews : undefined);
     // #140 책이 지워졌으면 마이로, 아니면 책 상세로 제목 줄 < 버튼이 돌아간다.
     const back = records.kind === 'ready' && !records.book
         ? () => router.dismissTo('/(tabs)/my')
         : () => router.dismissTo({ pathname: '/book/[id]', params: { id } });
-    return <Screen title="감상과 문장" back={back}>
+    return <Screen title="감상" back={back}>
         {records.kind !== 'ready' ? <StateView kind={records.kind} onRetry={records.kind === 'error' ? retry : undefined} /> : !records.book && records.conflicts.length === 0 ? (
             <StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책인지 확인해 주세요." />
         ) : <>
-            <Text style={styles.heading}>{records.book?.title ?? '삭제된 책'}</Text>
-            {deleteError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
-                삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.
-            </Text>}
+            <BookHeader title={records.book?.title ?? '삭제된 책'} author={records.book?.author} coverUrl={records.book?.coverUrl} visibility={visibility} />
             {records.conflicts.length > 0 && <View style={styles.section}>
                 {records.conflicts.map(review => <ReviewConflictCard key={review.id} review={review} repository={records.repository} />)}
             </View>}
             <ReviewSections bookId={id} canWrite={Boolean(records.book)} reviews={records.reviews.filter(review => !review.conflict)}
-                oneLineLocked={hasOneLineConflict(records.conflicts)} repository={records.repository} remove={remove} />
-            {records.book && <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.heading}>좋아하는 문장</Text>
-                <SecondaryButton label="문장 추가" onPress={() => router.push({ pathname: '/book/[id]/review/quote', params: { id } })} />
-                {records.quotes.length === 0 ? <StateView kind="empty" message="아직 남긴 문장이 없어요. 간직하고 싶은 문장을 적어 주세요." /> : records.quotes.map(quote =>
-                    <QuoteCard key={quote.id} bookId={id} quote={quote} onDelete={() => remove(() => records.repository.quotes.softDelete(quote.id))} />)}
-            </View>}
+                oneLineLocked={hasOneLineConflict(records.conflicts)} />
         </>}
     </Screen>;
 }
 
-/** S-50: 맨 위에 책의 한줄평 하나, 그 아래에 독서마다 쌓인 독후감을 보여 주고 각각 쓰기 화면으로 보낸다. */
-function ReviewSections({ bookId, canWrite, reviews, oneLineLocked, repository, remove }: {
-    bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean; repository: RecordRepository; remove: (work: () => void) => void;
+/**
+ * S-50: 한줄평과 최근 독후감 3개(#146). 바깥 카드 없이 섹션 제목 줄 아래에 카드를 둔다. 쓰기·수정은 S-51·S-53을 그대로 쓴다.
+ * 한줄평은 제목 오른쪽에 있으면 연필 아이콘, 없으면 "+ 쓰기" 알약. 독후감은 제목 옆에 개수, 오른쪽에 "+ 쓰기" 주 버튼, 그 아래 행마다 흰 카드.
+ */
+function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
+    bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean;
 }) {
     const oneLine = bookOneLine(reviews);
     const reports = numberedBookReports(reviews);
+    const preview = reportPreview(reports);
     const editOneLine = () => router.push({ pathname: '/book/[id]/review/one-line', params: { id: bookId } });
-    // #91 FR-08: 마지막 감상을 지우면 지우기 직전의 책 공개 범위를 기기의 책별 값으로 남긴다.
-    // 감상이 없는 책은 이 값(없으면 S-81 기본값)을 따르므로, 남기지 않으면 기본값이 바뀔 때 그 책의 공개 범위도 바뀐다.
-    const removeReview = (work: () => void) => remove(() => {
-        const active = () => repository.reviews.list({ bookId }).filter(review => !review.conflict);
-        const before = active();
-        work();
-        const keep = visibilityToKeepAfterDelete(before, active());
-        // 감상 삭제는 이미 저장됐고, 이 값은 다음 감상의 공개 범위를 위한 기기 저장값일 뿐이라 실패해도 무시한다(#89의 책별 저장과 같다).
-        // 실패하면 그 책의 다음 감상은 S-81 기본값을 따른다.
-        if (keep) void saveBookVisibilityForCurrentUser(bookId, keep).catch(() => { /* 감상 삭제는 이미 저장됐다. */ });
-    });
+    const lockedReason = oneLineLocked ? (oneLine ? conflictLockMessage : '동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.') : undefined;
     return <>
-        <View style={styles.section}>
-            <Text accessibilityRole="header" style={styles.heading}>한줄평</Text>
-            {canWrite && !oneLine && <SecondaryButton label="한줄평 쓰기" disabled={oneLineLocked} onPress={editOneLine} />}
-            {canWrite && !oneLine && oneLineLocked && <Text style={styles.meta}>동기화 충돌을 먼저 해결하면 한줄평을 쓸 수 있어요.</Text>}
-            {oneLine ? <Card>
-                <Text style={styles.meta}>{visibilityText(oneLine.visibility)}</Text>
-                <Text style={styles.heading}>{oneLine.oneLine}</Text>
-                {oneLine.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
-                {canWrite && <CardActions subject="한줄평" lockedReason={oneLineLocked ? conflictLockMessage : undefined}
-                    onEdit={editOneLine} onDelete={() => removeReview(() => repository.reviews.deleteOneLine(bookId))} />}
-            </Card> : <StateView kind="empty" message="아직 한줄평이 없어요. 이 책을 한마디로 남겨 주세요." />}
-        </View>
-        <View style={styles.section}>
-            <Text accessibilityRole="header" style={styles.heading}>독후감</Text>
-            {canWrite && <SecondaryButton label="독후감 쓰기" onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />}
-            {reports.length === 0 ? <StateView kind="empty" message="아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요." /> : reports.map(({ report, number }) => <Card key={report.id}>
-                <ReportHeading number={number} createdAt={report.createdAt} />
-                <Text style={styles.meta}>{visibilityText(report.visibility)}</Text>
-                <Text style={styles.body}>{report.body}</Text>
-                {report.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
-                {/* 충돌한 독후감은 목록에서 빠지고 충돌 카드에만 보이므로 여기서는 막을 일이 없다. */}
-                {canWrite && <CardActions subject={`독후감 ${preview(report.body ?? '')}`}
-                    onEdit={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId, reviewId: report.id } })}
-                    onDelete={() => removeReview(() => repository.reviews.deleteReport(report.id))} />}
-            </Card>)}
-        </View>
+        {/* 한줄평은 책마다 하나라 있으면 연필 + "수정"("한줄평 수정"), 없으면 "+ 쓰기"다. 카드를 눌러도 수정이고, 삭제는 S-51 수정 화면 안에 있다. */}
+        <Section testID="one-line-section" title="한줄평" action={canWrite
+            ? oneLine
+                ? <HeaderAction testID="one-line-edit" icon="pencil-outline" text="수정" label="한줄평 수정" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+                : <WriteButton testID="one-line-write" label="한줄평 쓰기" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+            : undefined}>
+            {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
+                : <Text style={styles.placeholder}>아직 한줄평이 없어요.</Text>}
+            {canWrite && lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
+        </Section>
+        {/* 개수는 독후감이 1개 이상일 때만 제목 옆에 보인다. */}
+        <Section testID="report-section" title="독후감" count={reports.length > 0 ? reports.length : undefined} action={canWrite
+            ? <WriteButton testID="report-write" label="독후감 쓰기" onPress={() => router.push({ pathname: '/book/[id]/review/report', params: { id: bookId } })} />
+            : undefined}>
+            {reports.length === 0 ? <Text style={styles.placeholder}>아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.</Text>
+                // 제목 줄은 한줄평과 같은 자리에 두고, 테두리는 카드들(과 전체 보기)만 감싼다.
+                : <View testID="report-group" style={[styles.reportList, styles.reportBorder]}>
+                    {preview.items.map(({ report, number }) => <ReportRow key={report.id} bookId={bookId} report={report} number={number} />)}
+                    {preview.hasMore && <SeeAllButton count={reports.length}
+                        onPress={() => router.push({ pathname: '/book/[id]/review/reports', params: { id: bookId } })} />}
+                </View>}
+        </Section>
     </>;
 }
 
-/** #91 S-50·S-52: 문장 카드. 문장은 서버가 버전을 비교하지 않아 충돌 상태가 없으므로 늘 고치고 지울 수 있다. */
-function QuoteCard({ bookId, quote, onDelete }: { bookId: string; quote: QuoteRecord; onDelete: () => void }) {
-    return <Card>
-        <Text style={styles.body}>{quote.text}</Text>
-        {quote.page !== null && <Text style={styles.meta}>{quote.page}쪽</Text>}
-        {quote.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
-        <CardActions subject={`문장 ${preview(quote.text)}`} onDelete={onDelete}
-            onEdit={() => router.push({ pathname: '/book/[id]/review/quote', params: { id: bookId, quoteId: quote.id } })} />
-    </Card>;
+/**
+ * #146 S-50: 섹션. 제목 줄(굵은 제목, 있으면 옆에 muted 개수, 오른쪽 action) 아래에 내용. 섹션을 감싸는 카드·테두리는 없다.
+ * 제목 줄은 action 유무와 상관없이 minTouch 높이이고, 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다.
+ */
+function Section({ testID, title, count, action, children }: PropsWithChildren<{ testID: string; title: string; count?: number; action?: ReactNode }>) {
+    return <View testID={testID} style={styles.section}>
+        <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+                <Text accessibilityRole="header" accessibilityLabel={count === undefined ? title : `${title} ${count}개`} style={styles.sectionTitle}>{title}</Text>
+                {count !== undefined && <Text accessible={false} style={styles.sectionCount}>{count}</Text>}
+            </View>
+            {action}
+        </View>
+        {children}
+    </View>;
 }
 
-/** #95 S-50: 독후감 카드 위쪽의 번호와 처음 쓴 날짜. 스크린리더에는 "독후감 1, 2026년 11월 15일"로 읽힌다. */
-function ReportHeading({ number, createdAt }: { number: number; createdAt: number }) {
-    const { text, label } = reportHeading(number, createdAt);
-    return <Text accessibilityLabel={label} style={styles.label}>{text}</Text>;
+/**
+ * #146 S-50: 한줄평 카드. sandSoft 바탕에 왼쪽 camel 세로 줄, camel 큰 따옴표 뒤에 문장(medium). 누르면 S-51 수정을 연다.
+ * 한줄평이 든 충돌 감상이 있으면 누를 수 없고 이유를 함께 알린다. 삭제된 책은 누를 수 없다.
+ */
+function OneLineCard({ oneLine, canWrite, lockedReason, onPress }: {
+    oneLine: ReviewRecord; canWrite: boolean; lockedReason?: string; onPress: () => void;
+}) {
+    const content = <>
+        <View style={styles.quoteRow}>
+            <Text accessible={false} style={styles.quoteMark}>{'\u201C'}</Text>
+            <Text style={styles.oneLine}>{oneLine.oneLine}</Text>
+        </View>
+        {oneLine.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
+    </>;
+    if (!canWrite) return <View testID="one-line-card" style={styles.oneLineCard}>{content}</View>;
+    const disabled = lockedReason !== undefined;
+    return <Pressable testID="one-line-card" accessibilityRole="button" accessibilityLabel={`한줄평, ${oneLine.oneLine ?? ''}`}
+        accessibilityHint={lockedReason ?? '누르면 한줄평을 고칠 수 있어요.'}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+        style={({ pressed }) => [styles.oneLineCard, pressed && styles.oneLinePressed, disabled && styles.dimmed]}>
+        {content}
+    </Pressable>;
 }
-
-const visibilityText = (visibility: ReviewRecord['visibility']) => visibility === 'PUBLIC' ? '공개' : '비공개 · 나만 보기';
 
 function ReviewConflictCard({ review, repository }: { review: ReviewRecord; repository: RecordRepository }) {
     const [error, setError] = useState(false);

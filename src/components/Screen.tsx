@@ -16,9 +16,11 @@ import { colors, radii, sizes, spacing, typography } from '../theme';
  * #140 back이 있는 화면은 제목 줄을 스크롤 밖에 고정하고 paper 배경으로 채운다. 내용이 바 밑으로 지나갈 때만 아래 선을 보인다.
  * back이 없는 탭 화면은 지금처럼 제목 줄이 내용과 함께 스크롤된다.
  * backDisabled면 뒤로 가기 버튼을 누를 수 없고 비활성 상태를 보조 기술에 전한다(#140 책 등록 저장 중).
+ * footer를 주면 스크롤 영역 아래 화면 맨 밑에 고정한다(#146 감상 쓰기 화면 저장 버튼). KeyboardAvoidingView 안에 두면 키보드 위로 올라온다.
+ * 이때 아래쪽 안전 영역도 비운다. 주지 않으면 기존 화면과 같다.
  */
-export function Screen({ title, action, back, backDisabled = false, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, children }: PropsWithChildren<{
-    title: string; action?: ReactNode; back?: () => void; backDisabled?: boolean;
+export function Screen({ title, action, back, backDisabled = false, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, footer, children }: PropsWithChildren<{
+    title: string; action?: ReactNode; back?: () => void; backDisabled?: boolean; footer?: ReactNode;
     refreshing?: boolean; onRefresh?: () => void;
     keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
     scroll?: boolean;
@@ -41,7 +43,7 @@ export function Screen({ title, action, back, backDisabled = false, refreshing =
     const bar = pinned && <View testID="screen-bar" style={[styles.bar, scrolled && scroll ? styles.barScrolled : null]}>{top}</View>;
     return (
         // 스크롤 없는 화면은 아래 내용이 Android 하단 버튼 바에 가리지 않도록 아래쪽 안전 영역도 비운다.
-        <SafeAreaView style={styles.safeArea} edges={scroll ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
+        <SafeAreaView style={styles.safeArea} edges={scroll && !footer ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
             {bar}
             {scroll ? <ScrollView contentContainerStyle={[styles.content, pinned && styles.contentBelowBar]} keyboardShouldPersistTaps={keyboardShouldPersistTaps}
                 onScroll={pinned ? event => setScrolled(event.nativeEvent.contentOffset.y > 0) : undefined} scrollEventThrottle={pinned ? 16 : undefined}
@@ -55,6 +57,7 @@ export function Screen({ title, action, back, backDisabled = false, refreshing =
                 {!pinned && top}
                 {children}
             </View>}
+            {footer && <View testID="screen-footer" style={styles.footer}>{footer}</View>}
         </SafeAreaView>
     );
 }
@@ -77,4 +80,7 @@ const styles = StyleSheet.create({
     headerWithBack: { gap: spacing.xs, marginLeft: -spacing.md },
     back: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
     backPressed: { opacity: 0.6 },
+    // #146 화면 맨 밑에 고정한 버튼 줄. 내용과 같은 좌우 여백이다.
+    footer: { paddingHorizontal: spacing.xl, paddingVertical: spacing.md, backgroundColor: colors.surface.paper,
+        borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line.border },
 });

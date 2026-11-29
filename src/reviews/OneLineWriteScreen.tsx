@@ -5,10 +5,14 @@ import { KeyboardAvoidingView, Text } from 'react-native';
 import { PrimaryButton, Screen, StateView } from '../components';
 import { bookOneLine, bookVisibility, hasOneLineConflict, planOneLineSave } from '../domain/reviewRules';
 import type { RecordRepository } from '../db/repository';
-import type { ReviewRecord } from '../db/schema';
+import type { BookRecord, ReviewRecord } from '../db/schema';
 import { useBookReviewVisibility, type ReviewVisibility } from '../my/preferences';
+import { confirmDelete } from './CardActions';
+import { IconAction } from './ReportRow';
+import { removeReviewKeepingVisibility } from './removeReview';
 import { useReviewRecords } from './useReviewRecords';
-import { EditorField, useEditorExit, VisibilityNotice } from './Editor';
+import { BookHeader } from './BookHeader';
+import { keyboardBehavior, OneLineField, useEditorExit, VisibilityNotice } from './Editor';
 import { reviewStyles as styles } from './styles';
 
 export function OneLineWriteScreen() {
@@ -23,11 +27,11 @@ export function OneLineWriteScreen() {
     const current = bookOneLine(reviews);
     // FR-08 / S-51: 새 한줄평은 책의 공개 범위(감상이 없으면 책별 저장값, 없으면 S-81 기본값)를 따르고, 수정은 기존 공개 범위를 유지한다.
     const visibility = current?.visibility ?? bookVisibility(reviews, defaultVisibility);
-    return <OneLineForm key={id} bookId={id} title={records.book.title} repository={records.repository} current={current} visibility={visibility} />;
+    return <OneLineForm key={id} bookId={id} book={records.book} repository={records.repository} current={current} visibility={visibility} />;
 }
 
-function OneLineForm({ bookId, title, repository, current, visibility }: {
-    bookId: string; title: string; repository: RecordRepository; current: ReviewRecord | undefined; visibility: ReviewVisibility;
+function OneLineForm({ bookId, book, repository, current, visibility }: {
+    bookId: string; book: BookRecord; repository: RecordRepository; current: ReviewRecord | undefined; visibility: ReviewVisibility;
 }) {
     // S-51: 한줄평은 책당 하나라 있으면 채워서 고치고, 없을 때만 새 ID로 만든다.
     const [initial] = useState(() => current?.oneLine ?? '');
@@ -38,8 +42,12 @@ function OneLineForm({ bookId, title, repository, current, visibility }: {
     const [newId] = useState(() => uuid.v4());
     const [error, setError] = useState<string>();
     const [saved, setSaved] = useState(false);
-    const close = useEditorExit(bookId, text !== initial, saved);
+    // #146: 지운 뒤에는 저장한 것처럼 확인 없이 감상 화면으로 돌아간다.
+    const [deleted, setDeleted] = useState(false);
+    const close = useEditorExit(bookId, text !== initial, saved || deleted);
     const screenTitle = editing ? '한줄평 수정' : '한줄평 쓰기';
+    // #146: 빈칸이거나, 수정에서 바뀐 것이 없으면(앞뒤 공백 무시) 저장 버튼을 누를 수 없다.
+    const canSave = !saved && !deleted && text.trim() !== '' && !(editing && text.trim() === initial.trim());
     const save = () => {
         let target: ReviewRecord | null | undefined;
         try { target = targetId === undefined ? undefined : repository.reviews.get(targetId); } catch {
@@ -64,12 +72,23 @@ function OneLineForm({ bookId, title, repository, current, visibility }: {
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
-    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
-        <Text style={styles.heading}>{title}</Text>
-        <Text style={styles.meta}>한줄평은 책마다 하나예요. 고치면 기존 한줄평이 바뀌어요.</Text>
-        <EditorField label="한줄평" value={text} limit={100} onChangeText={setText} />
-        <VisibilityNotice subject="한줄평" visibility={visibility} />
+    // #146 #91 S-51: 한줄평 삭제는 수정 화면 제목 줄 오른쪽 휴지통에서 확인 뒤 tombstone으로 남긴다. 그 책의 한줄평을 모두 지워 예전 한줄평이 대신 나타나지 않는다.
+    // 한줄평이 든 충돌 감상이 있으면 해결 전까지 지우지 않는다. 마지막 감상이면 책 공개 범위를 기기에 남긴다(removeReview).
+    const remove = () => confirmDelete(() => {
+        try {
+            if (hasOneLineConflict(repository.reviews.conflicts(bookId))) { setError('동기화 충돌을 먼저 해결하면 한줄평을 지울 수 있어요. 닫고 감상 목록에서 확인해 주세요.'); return; }
+            removeReviewKeepingVisibility(repository, bookId, () => repository.reviews.deleteOneLine(bookId));
+            setDeleted(true);
+        } catch { setError('삭제하지 못했어요. 동기화 충돌이 있는지 확인하고 다시 시도해 주세요.'); }
+    });
+    const trash = editing ? <IconAction testID="one-line-delete" round icon="trash-can-outline" label="한줄평 삭제" onPress={remove} /> : undefined;
+    // #146 저장 버튼은 화면 맨 밑에 고정해 키보드가 올라오면 키보드 위로 올라온다.
+    return <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.container}><Screen title={screenTitle} back={close} action={trash}
+        footer={<PrimaryButton label="한줄평 저장" onPress={save} disabled={!canSave} />}>
+        {/* #146 감상 화면과 같은 책 정보 줄. 공개 범위는 아래 안내 문구가 알려 주므로 칩은 두지 않는다. 내용과 함께 스크롤된다. */}
+        <BookHeader title={book.title} author={book.author} coverUrl={book.coverUrl} />
+        <OneLineField value={text} limit={100} onChangeText={setText} />
+        <VisibilityNotice visibility={visibility} />
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-        <PrimaryButton label="한줄평 저장" onPress={save} disabled={saved} />
     </Screen></KeyboardAvoidingView>;
 }
