@@ -9,7 +9,7 @@ import type { BookRecord, ReviewRecord } from '../db/schema';
 import { useBookReviewVisibility, type ReviewVisibility } from '../my/preferences';
 import { useReviewRecords } from './useReviewRecords';
 import { BookHeader } from './BookHeader';
-import { EditorField, keyboardBehavior, useEditorExit, VisibilityNotice } from './Editor';
+import { keyboardBehavior, NoteField, useEditorExit, VisibilityNotice } from './Editor';
 import { reviewStyles as styles } from './styles';
 
 export function ReportWriteScreen() {
@@ -52,6 +52,8 @@ function ReportForm({ bookId, book, repository, visibility, current }: {
     // #146 독후감 수정은 독후감 상세에서 열므로 저장·닫기 뒤 상세로 돌아간다.
     const close = useEditorExit(bookId, text !== initial, saved, editing);
     const screenTitle = editing ? '독후감 수정' : '독후감 쓰기';
+    // #146: 빈칸이거나, 수정에서 바뀐 것이 없으면(앞뒤 공백 무시) 저장 버튼을 누를 수 없다.
+    const canSave = !saved && text.trim() !== '' && !(editing && text.trim() === initial.trim());
     const save = () => {
         let target: ReviewRecord | null | undefined;
         try { target = targetId === undefined ? undefined : repository.reviews.get(targetId); } catch {
@@ -70,13 +72,13 @@ function ReportForm({ bookId, book, repository, visibility, current }: {
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
-    return <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.container}><Screen title={screenTitle} back={close}>
+    // #146 저장 버튼은 화면 맨 밑에 고정해 키보드가 올라오면 키보드 위로 올라온다.
+    return <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.container}><Screen title={screenTitle} back={close}
+        footer={<PrimaryButton label="독후감 저장" onPress={save} disabled={!canSave} />}>
         {/* #146 감상 화면과 같은 책 정보 줄. 공개 범위는 아래 안내 문구가 알려 주므로 칩은 두지 않는다. 내용과 함께 스크롤된다. */}
         <BookHeader title={book.title} author={book.author} coverUrl={book.coverUrl} />
-        <Text style={styles.meta}>{editing ? '고치면 이 독후감이 바뀌어요. 새 독후감은 생기지 않아요.' : '독후감은 쓸 때마다 새로 쌓여요.'}</Text>
-        <EditorField label="독후감" value={text} limit={5000} onChangeText={setText} />
-        <VisibilityNotice subject="독후감" visibility={visibility} />
+        <NoteField value={text} limit={5000} onChangeText={setText} />
+        <VisibilityNotice visibility={visibility} />
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-        <PrimaryButton label="독후감 저장" onPress={save} disabled={saved} />
     </Screen></KeyboardAvoidingView>;
 }

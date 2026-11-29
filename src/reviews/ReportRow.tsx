@@ -41,14 +41,16 @@ export function WriteButton({ testID, label, onPress, disabled = false, hint }: 
 }
 
 /**
- * #146 S-50: 한줄평 제목 줄 오른쪽의 연필 버튼(설정 닉네임 수정과 같은 pencil-outline·크기, muted). 아이콘만 보이고
- * 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
+ * #146 S-50: 제목 줄 오른쪽 아이콘 버튼(연필 pencil-outline·휴지통 trash-can-outline, 설정 닉네임 수정과 같은 크기, muted).
+ * 아이콘만 보이고 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
  */
-export function EditIconAction({ label, onPress, disabled = false, hint }: { label: string; onPress: () => void; disabled?: boolean; hint?: string }) {
-    return <Pressable testID="one-line-edit" accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
+export function IconAction({ testID, icon, label, onPress, disabled = false, hint }: {
+    testID: string; icon: 'pencil-outline' | 'trash-can-outline'; label: string; onPress: () => void; disabled?: boolean; hint?: string;
+}) {
+    return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
         accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={(sizes.minTouch - iconSize) / 2}
         style={({ pressed }) => [styles.iconAction, (pressed || disabled) && styles.dimmed]}>
-        <MaterialCommunityIcons testID="one-line-edit-icon" name="pencil-outline" size={iconSize} color={colors.text.muted} {...hiddenIcon} />
+        <MaterialCommunityIcons testID={`${testID}-icon`} name={icon} size={iconSize} color={colors.text.muted} {...hiddenIcon} />
     </Pressable>;
 }
 

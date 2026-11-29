@@ -1,6 +1,14 @@
 import { StyleSheet } from 'react-native';
 import { colors, fontFamilies, radii, sizes, spacing, typography } from '../theme';
 
+// #146 독후감 노트(NotePaper) 글자: 본문(16)과 제목(18) 사이 크기, 줄 간격은 넉넉하게(글자 + spacing.md). 가로줄도 이 간격으로 긋는다.
+export const noteFontSize = ((typography.body.fontSize ?? 0) + (typography.title.fontSize ?? 0)) / 2;
+export const noteLineHeight = noteFontSize + spacing.md;
+// 노트 종이 안쪽 여백. 왼쪽은 여백선(spacing.xl 위치) 오른쪽으로 spacing.md만큼 띄워 글자를 시작한다.
+export const notePadding = { top: spacing.lg, bottom: spacing.lg, left: spacing.xl + spacing.md, right: spacing.lg } as const;
+// 한줄평 입력칸은 1줄 높이에서 시작해 3줄까지 늘어난다.
+const oneLineLineHeight = typography.body.lineHeight ?? 0;
+
 export const reviewStyles = StyleSheet.create({
     container: { flex: 1 },
     section: { gap: spacing.sm },
@@ -9,15 +17,7 @@ export const reviewStyles = StyleSheet.create({
     label: { ...typography.label, color: colors.brand.espresso },
     meta: { ...typography.bodySmall, color: colors.text.muted },
     error: { ...typography.bodySmall, color: colors.state.error },
-    input: { ...typography.body, color: colors.brand.espresso, backgroundColor: colors.surface.card,
-        borderColor: colors.line.border, borderWidth: 1, borderRadius: radii.small,
-        minHeight: sizes.minTouch, padding: spacing.md, textAlignVertical: 'top' },
-    multiline: { minHeight: sizes.minTouch * 3 },
     pressed: { backgroundColor: colors.surface.sandSoft },
-    // AGENTS.md 7: 맨 아래 삭제 글자 버튼은 글자 길이와 상관없이 가로·세로 모두 44dp 이상 눌린다.
-    deleteButton: { alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch, paddingHorizontal: spacing.md,
-        justifyContent: 'center', alignItems: 'center', borderRadius: radii.button },
-    deleteText: { ...typography.label, color: colors.state.error, textAlign: 'center' },
     dimmed: { opacity: 0.6 },
     // #146 S-50 맨 위 책 정보 한 줄: 작은 표지 + 제목·저자. 큰 글자에서는 제목이 여러 줄로 늘어난다.
     bookRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -64,15 +64,40 @@ export const reviewStyles = StyleSheet.create({
         paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.brand.sand, backgroundColor: colors.surface.sandSoft },
     seeAllText: { ...typography.label, fontFamily: fontFamilies.medium, color: colors.brand.espresso, textAlign: 'center' },
-    // 한줄평 제목 줄 연필 버튼. 아이콘만 보이고 누르는 영역은 hitSlop으로 44dp 이상이다.
+    // 제목 줄 아이콘 버튼(연필·휴지통). 아이콘만 보이고 누르는 영역은 hitSlop으로 44dp 이상이다. 두 개면 사이 spacing.sm.
     iconAction: { alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
+    iconActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     // 책 정보 줄 저자 아래 공개/비공개 칩. 글자 크기만큼만 차지하고 색이 아니라 글자로 구분한다.
     chip: { alignSelf: 'flex-start', ...typography.caption, color: colors.text.muted, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2,
         borderRadius: radii.pill, backgroundColor: colors.surface.chip, overflow: 'hidden' },
-    // 독후감 상세 본문: Card 안에서 본문보다 조금 크게, 줄 간격은 넉넉하게.
-    reportBody: { ...typography.body, fontSize: typography.title.fontSize, lineHeight: (typography.title.fontSize ?? 0) + spacing.md,
-        color: colors.brand.espresso },
+    // #146 노트 종이(NotePaper). 앞 종이는 paper 바탕·sand 테두리, 뒤 두 장은 같은 크기로 살짝 돌리고 어긋나게 깐다.
+    noteStack: { marginHorizontal: spacing.xs, marginVertical: spacing.xs },
+    noteSheet: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radii.button,
+        borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand },
+    noteSheetBack: { backgroundColor: colors.surface.sandSoft, transform: [{ rotate: '-1.5deg' }, { translateX: -spacing.xs / 2 }, { translateY: spacing.xs / 2 }] },
+    noteSheetMiddle: { backgroundColor: colors.surface.card, transform: [{ rotate: '1deg' }, { translateX: spacing.xs / 2 }, { translateY: spacing.xs / 4 }] },
+    notePaper: { overflow: 'hidden', borderRadius: radii.button, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand,
+        backgroundColor: colors.surface.paper },
+    noteLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.brand.sand },
+    noteMargin: { position: 'absolute', top: 0, bottom: 0, left: spacing.xl, width: 1, backgroundColor: colors.brand.camel },
+    noteContent: { flexGrow: 1, gap: spacing.sm, paddingTop: notePadding.top, paddingBottom: notePadding.bottom,
+        paddingLeft: notePadding.left, paddingRight: notePadding.right },
+    noteText: { ...typography.body, fontSize: noteFontSize, lineHeight: noteLineHeight, color: colors.brand.espresso },
+    // 독후감 입력칸: 노트 글자와 같고, 줄과 맞도록 안쪽 여백 없이 위에서부터 쓴다.
+    noteInput: { ...typography.body, fontSize: noteFontSize, lineHeight: noteLineHeight, color: colors.brand.espresso,
+        flexGrow: 1, padding: 0, textAlignVertical: 'top', includeFontPadding: false },
+    // 한줄평 입력칸: 흰 바탕, sand 테두리, 안쪽 spacing.md. 1~3줄 높이.
+    oneLineBox: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.brand.sand, backgroundColor: colors.surface.card },
+    oneLineInput: { ...typography.body, color: colors.brand.espresso, padding: 0, textAlignVertical: 'top', includeFontPadding: false,
+        minHeight: oneLineLineHeight, maxHeight: oneLineLineHeight * 3 },
+    // 글자 수: 입력칸 안 오른쪽 아래, 작게 muted. 넘치면 error 색.
+    count: { ...typography.bodySmall, color: colors.text.muted, alignSelf: 'flex-end' },
+    countOver: { color: colors.state.error },
+    // 공개 안내: 아이콘 + 한 줄, 작게 muted. 큰 글자에서는 줄바꿈된다.
+    visibilityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    visibilityText: { ...typography.bodySmall, color: colors.text.muted, flexShrink: 1 },
     // 독후감 전체 목록은 화면 남은 높이를 목록이 쓰고, 행은 감상 화면과 같은 따로 떨어진 흰 카드다.
     list: { flex: 1 },
     listContent: { gap: spacing.sm, paddingBottom: spacing.xl },

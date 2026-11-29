@@ -380,7 +380,7 @@ test('FR-08 S-81 S-51 S-53 기본 공개 범위가 재진입 후 유지되고 �
     expect(await screen.findByRole('button', { name: '공개' })).toBeSelected();
     for (const [route, label] of [['one-line', '한줄평'], ['report', '독후감']] as const) {
         await act(async () => router.push(`/book/${bookId}/review/${route}`));
-        expect(await screen.findByText(new RegExp(`^이 ${label}은 공개로 저장돼요\\.`))).toBeOnTheScreen();
+        expect(await screen.findByText(/^공개로 저장돼요 · 책 상세에서 바꿀 수 있어요$/)).toBeOnTheScreen();
         await fireEvent.changeText(screen.getByLabelText(label), '설정한 공개 범위로 저장해요.');
         await fireEvent.press(screen.getByRole('button', { name: `${label} 저장` }));
         await screen.findByText('감상 목록');

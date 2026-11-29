@@ -10,7 +10,7 @@ import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
 import { BookHeader, useBookVisibility } from './BookHeader';
-import { EditIconAction, ReportRow, SeeAllButton, WriteButton } from './ReportRow';
+import { IconAction, ReportRow, SeeAllButton, WriteButton } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
@@ -56,7 +56,7 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
         {/* 한줄평은 책마다 하나라 있으면 연필 아이콘("한줄평 수정"), 없으면 "+ 쓰기"다. 카드를 눌러도 수정이고, 삭제는 S-51 수정 화면 안에 있다. */}
         <Section testID="one-line-section" title="한줄평" action={canWrite
             ? oneLine
-                ? <EditIconAction label="한줄평 수정" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
+                ? <IconAction testID="one-line-edit" icon="pencil-outline" label="한줄평 수정" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
                 : <WriteButton testID="one-line-write" label="한줄평 쓰기" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
             : undefined}>
             {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
