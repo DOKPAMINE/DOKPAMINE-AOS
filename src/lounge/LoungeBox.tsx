@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { FeedItem } from '../api/types';
 import { loungeBoxLabel, withMine, writtenDate } from '../domain/loungeRules';
 import { BookCover } from '../shelf/BookCover';
+import { reviewStyles } from '../reviews/styles';
 import { BracketTitle } from './BracketTitle';
 import { styles } from './styles';
 
@@ -19,14 +20,15 @@ export const BOX_COVER_WIDTH = 44;
  * 누르면 그 사람이 그 책에 쓴 공개 감상 모음(S-76)을 연다. userBookId를 주지 않는 구버전 서버면 대표 감상의 상세(S-72)를 연다.
  */
 export function LoungeBox({ item, showBook = true }: { item: FeedItem; showBook?: boolean }) {
-    // S-71 박스(showBook=false)는 책 정보와 구분되도록 카드 모양으로 둔다.
+    // #148 S-70·S-71 박스는 감상 화면(S-50)의 독후감 카드와 같은 흰 카드(sand 테두리)다.
     const text = item.body || item.oneLine || '';
     const date = writtenDate(item.bodyWrittenAt);
     const open = () => item.userBookId
         ? router.push({ pathname: '/lounge/user-books/[userBookId]', params: { userBookId: item.userBookId } })
         : router.push({ pathname: '/lounge/[id]', params: { id: item.id } });
     return (
-        <Pressable accessibilityRole="button" onPress={open} style={[showBook ? styles.review : styles.reviewCard, styles.row]}
+        <Pressable accessibilityRole="button" onPress={open}
+            style={({ pressed }) => [reviewStyles.reportRow, styles.row, pressed && reviewStyles.pressed]}
             accessibilityLabel={loungeBoxLabel({ nickname: item.nickname, bookTitle: showBook ? item.bookTitle : undefined, mine: item.mine, text, date })}
             accessibilityHint={item.userBookId ? '감상 모음을 열어요' : '감상 상세를 열어요'}>
             {showBook ? <BookCover key={item.coverUrl ?? 'none'} uri={item.coverUrl ?? null} genre={item.genre} width={BOX_COVER_WIDTH} /> : null}

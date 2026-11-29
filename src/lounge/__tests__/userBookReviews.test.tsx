@@ -33,7 +33,11 @@ const otherBox: FeedItem = { ...base, id: 'review-other', userBookId: 'user-book
 
 // S-70 박스는 『제목』 → 닉네임 → 감상 → 날짜 순서로 읽는다.
 const boxName = '『데미안』, 독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감';
+const hidden = { includeHiddenElements: true };
 const openBox = '감상 모음을 열어요';
+const openReport = '전체 글을 열어요';
+const reportNewLabel = '독후감 2, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일';
+const legacyLabel = '독후감 1, 처음 읽었을 때의 독후감이에요., 2026년 10월 1일';
 const removedMessage = '삭제됐거나 비공개로 바뀐 감상이에요.';
 const offlineMessage = '인터넷에 연결되어 있지 않아요. 연결되면 다시 시도해 주세요.';
 const notFound = () => new ApiError('http', 'NOT_FOUND', '감상이 없어요.', 404);
@@ -99,37 +103,39 @@ test('#113 FR-08 S-70 S-76 S-72 박스를 누르면 그 책의 공개 감상을 
     await fireEvent.press(await screen.findByRole('button', { name: boxName }));
     expect(await screen.findByText(oneLine.oneLine!)).toBeOnTheScreen();
     expect(feedUserBook).toHaveBeenCalledWith('user-book-1', expect.anything());
-    expect(screen.getAllByRole('header').map(labelOf)).toEqual(['감상 모음', '『데미안』', '한줄평', '독후감']);
-    // 독후감 섹션은 서버 순서를 지키고, 한줄평이 함께 든 예전 감상은 독후감에 한 번만 나오며 한줄평도 함께 보인다.
-    expect(screen.getAllByRole('button', { name: /^독후감 \d.* 보기$/ }).map(labelOf))
-        .toEqual(['독후감 2, 2026년 11월 25일 보기', '독후감 1, 2026년 10월 1일 보기']);
-    expect(screen.getByText('한줄평 · 예전 한줄평')).toBeOnTheScreen();
+    // #148 감상 화면과 같은 책 정보 줄(제목) → 한줄평 → 독후감(개수) 순서다.
+    expect(screen.getAllByRole('header').map(labelOf)).toEqual(['감상 모음', '데미안', '한줄평', '독후감 2개']);
+    // 독후감 섹션은 서버 순서를 지키고, 한줄평이 함께 든 예전 감상은 독후감에 한 번만 나온다(한줄평은 상세에서 보인다).
+    expect(screen.getAllByHintText(openReport).map(labelOf)).toEqual([reportNewLabel, legacyLabel]);
     expect(screen.queryByText('예전 한줄평')).toBeNull();
-    expect(screen.getAllByRole('button', { name: /좋아요$/ })).toHaveLength(3);
-    // 한줄평은 상세로 가는 버튼이 아니다.
-    expect(screen.queryByRole('button', { name: /한줄평 보기/ })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: '독후감 1, 2026년 10월 1일 보기' }));
-    expect(await screen.findByText('감상 상세')).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: /추천하기, 추천 \d+개$/ })).toHaveLength(3);
+    // 한줄평은 상세로 가는 버튼이 아니다. 다른 사람 감상이라 수정·삭제 버튼도 없다.
+    expect(within(screen.getByTestId('lounge-one-line')).queryByRole('button', { name: /^한줄평,/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /수정|삭제/ })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: legacyLabel }));
+    // 번호는 S-76에서 받아 둔 감상 모음으로 매긴다.
+    expect(await screen.findByRole('header', { name: '독후감 1' })).toBeOnTheScreen();
     expect(feedItem).toHaveBeenCalledWith('review-legacy', expect.anything());
     expect(await screen.findByText(legacy.body!)).toBeOnTheScreen();
+    expect(screen.getByText('예전 한줄평')).toBeOnTheScreen();
 });
 
 test('#113 FR-09 S-76 좋아요는 감상마다 누르고 취소하며 그 감상에만 반영돼요', async () => {
     await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '한줄평 좋아요 취소' })).not.toBeDisabled());
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천하기,/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^한줄평 추천 취소,/ })).not.toBeDisabled());
     expect(likeReview).toHaveBeenCalledWith('review-one-line');
-    expect(screen.getByRole('button', { name: '한줄평 좋아요 취소' })).toBeSelected();
-    expect(screen.getAllByText('좋아요 누름 · 3개')).toHaveLength(1);
-    expect(screen.getAllByText('좋아요 · 2개')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^한줄평 추천 취소,/ })).toBeSelected();
+    expect(screen.getAllByRole('button', { name: /추천 취소, 추천 3개$/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /추천하기, 추천 2개$/ })).toHaveLength(2);
     expect(client.getQueryData<FeedItem[]>(loungeKeys.userBook('user-book-1'))?.map(item => item.likeCount)).toEqual([2, 3, 2]);
-    await fireEvent.press(screen.getByRole('button', { name: '독후감 2, 2026년 11월 25일 좋아요' }));
-    await waitFor(() => expect(screen.getAllByText('좋아요 누름 · 3개')).toHaveLength(2));
+    await fireEvent.press(screen.getByRole('button', { name: /^독후감 2 추천하기,/ }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /추천 취소, 추천 3개$/ })).toHaveLength(2));
     expect(likeReview).toHaveBeenLastCalledWith('review-new');
-    await fireEvent.press(screen.getByRole('button', { name: '한줄평 좋아요 취소' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '한줄평 좋아요' })).not.toBeDisabled());
+    await fireEvent.press(screen.getByRole('button', { name: /^한줄평 추천 취소,/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^한줄평 추천하기,/ })).not.toBeDisabled());
     expect(unlikeReview).toHaveBeenCalledWith('review-one-line');
-    expect(screen.getAllByText('좋아요 누름 · 3개')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /추천 취소, 추천 3개$/ })).toHaveLength(1);
 });
 
 test('#113 FR-08 S-70 userBookId를 주지 않는 구버전 서버의 박스는 대표 감상 상세를 열어요', async () => {
@@ -138,7 +144,8 @@ test('#113 FR-08 S-70 userBookId를 주지 않는 구버전 서버의 박스는 
     const box = await screen.findByHintText('감상 상세를 열어요');
     expect(labelOf(box)).toBe('『데미안』, 독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요.');
     await fireEvent.press(box);
-    expect(await screen.findByText('감상 상세')).toBeOnTheScreen();
+    // #148 감상 모음이 없어 번호 없이 "독후감"이다.
+    expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
     expect(feedItem).toHaveBeenCalledWith('review-new', expect.anything());
     expect(feedUserBook).not.toHaveBeenCalled();
 });
@@ -150,7 +157,7 @@ test('#113 #92 S-76 404면 삭제됐거나 비공개로 바뀐 감상이라고 �
     expect(await screen.findByText(removedMessage)).toBeOnTheScreen();
     await waitFor(() => expect(client.getQueryState(loungeKeys.feed)?.isInvalidated).toBe(true));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /추천/ })).toBeNull();
     // 404를 받은 감상 모음은 같은 요청을 되풀이하지 않는다.
     expect(feedUserBook).toHaveBeenCalledTimes(1);
 });
@@ -170,7 +177,7 @@ test('#113 FR-09 S-76 좋아요가 404면 그 감상을 알리고 감상 모음�
     jest.mocked(likeReview).mockRejectedValue(notFound());
     jest.mocked(feedUserBook).mockResolvedValueOnce([reportNew, oneLine, legacy]).mockResolvedValue([reportNew, legacy]);
     await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-    await fireEvent.press(await screen.findByRole('button', { name: '한줄평 좋아요' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^한줄평 추천하기,/ }));
     await waitFor(() => expect(feedUserBook).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(oneLine.oneLine!)).toBeNull());
     expect(screen.queryByText('한줄평')).toBeNull();
@@ -183,8 +190,8 @@ describe('#113 #92 S-76 새로고침', () => {
         await renderRouter(stackRoutes, { initialUrl: '/lounge/user-books/user-book-1' });
         expect(await screen.findByText(oneLine.oneLine!)).toBeOnTheScreen();
         expect(feedUserBook).toHaveBeenCalledTimes(1);
-        await fireEvent.press(screen.getByRole('button', { name: '독후감 2, 2026년 11월 25일 보기' }));
-        expect(await screen.findByText('감상 상세')).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('button', { name: reportNewLabel }));
+        expect(await screen.findByRole('header', { name: '독후감 2' })).toBeOnTheScreen();
         await act(async () => router.back());
         await waitFor(() => expect(feedUserBook).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(screen.queryByText(oneLine.oneLine!)).toBeNull());
@@ -238,13 +245,25 @@ test('#113 NFR-06 S-76 오프라인이면 요청하지 않고 1초 안에 안내
     expect(feedUserBook).not.toHaveBeenCalled();
 });
 
-test('#113 S-76 독후감 카드에 쓴 순서 번호와 날짜를 붙이고 카드 순서는 서버 순서 그대로예요', async () => {
+test('#113 #148 S-76 독후감 카드는 "독후감 N"(쓴 순서) → 미리보기 → 날짜이고 카드 순서는 서버 순서 그대로예요', async () => {
     await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-    expect(await screen.findByText('독후감 2 · 2026. 11. 25.')).toBeOnTheScreen();
-    expect(screen.getByText('독후감 1 · 2026. 10. 1.')).toBeOnTheScreen();
-    expect(screen.getAllByRole('button', { name: /^독후감 \d.* 보기$/ }).map(labelOf))
-        .toEqual(['독후감 2, 2026년 11월 25일 보기', '독후감 1, 2026년 10월 1일 보기']);
-    expect(screen.getByRole('button', { name: '독후감 1, 2026년 10월 1일 좋아요' })).toBeOnTheScreen();
+    const cards = await screen.findAllByTestId('lounge-report');
+    expect(cards.map(card => texts(card).map(text => text.props.children)))
+        .toEqual([['독후감 2', reportNew.body, '2026. 11. 25.'], ['독후감 1', legacy.body, '2026. 10. 1.']]);
+    expect(screen.getAllByHintText(openReport).map(labelOf)).toEqual([reportNewLabel, legacyLabel]);
+    expect(screen.getByRole('button', { name: '독후감 1 추천하기, 추천 2개' })).toBeOnTheScreen();
+    // 감상 화면과 같이 독후감 카드들만 얇은 테두리로 묶는다.
+    expect(within(screen.getByTestId('report-group')).getAllByTestId('lounge-report')).toHaveLength(2);
+});
+
+test('#148 S-76 쓴 시각을 주지 않는 구버전 서버면 번호 없이 "독후감"과 날짜만 보여 줘요', async () => {
+    jest.mocked(feedUserBook).mockResolvedValue([{ ...reportNew, bodyWrittenAt: undefined }, legacy]);
+    await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
+    const cards = await screen.findAllByTestId('lounge-report');
+    expect(cards.map(card => texts(card).map(text => text.props.children)))
+        .toEqual([['독후감', reportNew.body], ['독후감', legacy.body, '2026. 10. 1.']]);
+    expect(screen.queryByText(/^독후감 \d/)).toBeNull();
+    expect(screen.getByRole('button', { name: '2026년 10월 1일 독후감 추천하기, 추천 2개' })).toBeOnTheScreen();
 });
 
 // #124 S-71은 자동완성에서 고른 책 하나(query: 목록을 만든 검색어, bookKey, title)를 연다.
@@ -270,10 +289,10 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
     const readerBox = '독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감';
     const walkBox = '산책, 산책하며 읽은 책';
     const otherBookBox = '다른 독자, 산책하며 읽은 책';
-    const oldRow = '데미안 · 옛 독자님의 감상 보기';
+    const oldRow = '데미안 · 옛 독자님의 감상 보기, 추천 0개';
     // 박스(감상 모음을 여는 힌트)와 예전 응답의 감상 한 줄("…님의 감상 보기")을 화면 순서대로 모은다.
     const searchRows = () => screen.getAllByRole('button').filter(button =>
-        button.props.accessibilityHint === openBox || /님의 감상 보기$/.test(button.props.accessibilityLabel ?? ''));
+        button.props.accessibilityHint === openBox || /님의 감상 보기/.test(button.props.accessibilityLabel ?? ''));
     const selectedOrders = () => ({
         latest: screen.getAllByRole('radio', { name: '최신순' }).map(radio => radio.props.accessibilityState?.selected),
         likes: screen.getAllByRole('radio', { name: '좋아요 많은 순' }).map(radio => radio.props.accessibilityState?.selected),
@@ -284,13 +303,14 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const group = await screen.findByTestId('book-group');
         expect(screen.getAllByTestId('book-group')).toHaveLength(1);
+        // #148 감상 화면과 같은 책 정보 줄(BookHeader)이다.
         const header = within(group).getByTestId('book-group-header');
         expect(styleOf(header)).toMatchObject({ flexDirection: 'row' });
         // 묶음 표지는 coverUrl이 있는 첫 감상(산책)의 것이다.
-        expect(within(header).getByTestId('book-cover-image')).toHaveProp('source', { uri: coverUrl });
-        expect(styleOf(within(header).getByTestId('book-cover-image'))).toMatchObject({ width: 66, height: 99 });
+        expect(within(header).getByTestId('liked-cover-image')).toHaveProp('source', { uri: coverUrl });
+        expect(styleOf(within(header).getByTestId('liked-cover-image'))).toMatchObject({ width: 44, height: 66 });
         expect(texts(within(group).getByTestId('book-group-header-text')).map(text => text.props.children))
-            .toEqual(['데미안', ['헤르만 헤세', ' · ISBN 9788937460449']]);
+            .toEqual(['데미안', '헤르만 헤세 · ISBN 9788937460449']);
         expect(styleOf(within(group).getByTestId('book-group-divider'))).toMatchObject({ height: 1, backgroundColor: colors.line.border });
         // N은 박스 수(사람 수)다. 독자의 감상 3개는 한 박스, 산책 1개, 예전 응답 1개 → 3명.
         expect(within(group).getByRole('header', { name: '3명의 감상' })).toBeOnTheScreen();
@@ -299,8 +319,8 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(screen.queryByText('다른 저자')).toBeNull();
         // 검색 결과 문구는 두지 않는다.
         expect(screen.queryByText(/검색 결과/)).toBeNull();
-        // 박스에는 표지와 책 제목이 없고, 박스와 예전 응답의 감상은 공통 Card와 같은 카드 모양이다.
-        const cardStyle = { borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border, backgroundColor: colors.surface.card };
+        // 박스에는 표지와 책 제목이 없고, 박스와 예전 응답의 감상은 #148 감상 화면의 독후감 카드와 같은 흰 카드다.
+        const cardStyle = { borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand, backgroundColor: colors.surface.card };
         for (const row of searchRows()) {
             expect(styleOf(row)).toMatchObject(cardStyle);
             expect(within(row).queryByTestId('book-cover-image')).toBeNull();
@@ -313,10 +333,10 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(screen.queryByText(r5.oneLine!)).toBeNull();
     });
 
-    test('표지가 없는 책을 고르면 책장의 기본 표지와 그 책의 박스만 보여 줘요', async () => {
+    test('표지가 없는 책을 고르면 #148 책 아이콘 칸과 그 책의 박스만 보여 줘요', async () => {
         await renderRouter(routes, { initialUrl: s71('text:other') });
         const group = await screen.findByTestId('book-group');
-        expect(within(group).getByTestId('book-cover-default')).toHaveTextContent('소설');
+        expect(within(group).getByTestId('liked-cover-default', hidden)).toBeOnTheScreen();
         expect(within(group).getByRole('header', { name: '1명의 감상' })).toBeOnTheScreen();
         expect(searchRows().map(labelOf)).toEqual([otherBookBox]);
     });
@@ -349,7 +369,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         await renderRouter(stackRoutes, { initialUrl: s71(demianKey) });
         await fireEvent.press(await screen.findByRole('button', { name: walkBox }));
         await waitFor(() => expect(feedUserBook).toHaveBeenCalledWith('user-book-3', expect.anything()));
-        expect(await screen.findByRole('button', { name: '한줄평 좋아요' })).toBeOnTheScreen();
+        expect(await screen.findByRole('button', { name: /^한줄평 추천하기,/ })).toBeOnTheScreen();
         await act(async () => router.back());
         await fireEvent.press(await screen.findByRole('button', { name: oldRow }));
         expect(await screen.findByText('감상 상세')).toBeOnTheScreen();
@@ -469,18 +489,18 @@ describe('#113 S-70 S-76 책 표지', () => {
         expect(within(box).getByTestId('book-cover-default')).toBeOnTheScreen();
     });
 
-    test('S-76 위쪽에 책 표지를 한 번 보여 줘요', async () => {
+    test('S-76 위쪽 책 정보 줄에 책 표지를 한 번 보여 줘요', async () => {
         jest.mocked(feedUserBook).mockResolvedValue([{ ...reportNew, coverUrl }, { ...oneLine, coverUrl }]);
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-        expect(await screen.findByTestId('book-cover-image')).toHaveProp('source', { uri: coverUrl });
-        expect(screen.getAllByTestId('book-cover-image')).toHaveLength(1);
+        expect(await screen.findByTestId('liked-cover-image')).toHaveProp('source', { uri: coverUrl });
+        expect(screen.getAllByTestId('liked-cover-image')).toHaveLength(1);
     });
 
-    test('S-76 표지를 주지 않는 구버전 서버면 책장의 기본 표지를 보여 줘요', async () => {
+    test('S-76 표지를 주지 않는 구버전 서버면 #148 감상 화면과 같은 책 아이콘 칸을 보여 줘요', async () => {
         jest.mocked(feedUserBook).mockResolvedValue([reportNew, oneLine]);
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-        expect(await screen.findByTestId('book-cover-default')).toHaveTextContent(reportNew.genre);
-        expect(screen.queryByTestId('book-cover-image')).toBeNull();
+        expect(await screen.findByTestId('liked-cover-default', hidden)).toBeOnTheScreen();
+        expect(screen.queryByTestId('liked-cover-image')).toBeNull();
     });
 });
 
@@ -524,7 +544,7 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         expect(within(mineBox).getByTestId('bracket-mine')).toHaveTextContent('(내 감상)');
     });
 
-    test('S-71 검색 박스는 표지 없이 글 칸만 두고 칸 안에서 줄바꿈하며, 묶음 제목은 2줄까지 보여요', async () => {
+    test('S-71 검색 박스는 표지 없이 글 칸만 두고 칸 안에서 줄바꿈하며, 묶음 제목은 잘리지 않고 줄바꿈해요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ bookKey: 'text:long', bookTitle: longTitle, bookAuthor: '헤르만 헤세', reviews: [longItem] }]);
         await renderRouter(routes, { initialUrl: s71('text:long', longTitle) });
         const box = await screen.findByHintText(openBox);
@@ -534,21 +554,25 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         expect(texts(column)[0]).toHaveTextContent('아주긴닉네임을가진독자님');
         const header = screen.getByTestId('book-group-header-text');
         expectScalableWrapping(header);
+        // #148 묶음 제목은 감상 화면 책 정보 줄과 같이 줄이지 않고 여러 줄로 늘어난다.
         const [groupTitle] = texts(header);
         expect(groupTitle).toHaveTextContent(longTitle);
-        expect(groupTitle.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail', accessibilityLabel: longTitle });
+        expect(groupTitle.props.numberOfLines).toBeUndefined();
+        expect(groupTitle.props.accessibilityRole).toBe('header');
     });
 
-    test('S-76 위쪽은 왼쪽 표지, 오른쪽 칸에 『제목』 (내 감상), 닉네임, 저자를 두고 줄바꿈해요', async () => {
+    test('S-76 위쪽은 #148 감상 화면과 같은 책 정보 줄: 왼쪽 표지, 오른쪽 칸에 제목, 저자, 작성자 닉네임(내 감상)을 두고 줄바꿈해요', async () => {
         jest.mocked(feedUserBook).mockResolvedValue([{ ...longItem, mine: true }, oneLine]);
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
         const column = await screen.findByTestId('user-book-header-text');
         expectScalableWrapping(column);
-        const [open, title, close, mine, nickname, author] = texts(column);
-        expect([open, title, close, mine].map(text => text.props.children)).toEqual(['『', longTitle, '』', ' (내 감상)']);
-        expect(nickname).toHaveTextContent('아주긴닉네임을가진독자님');
+        const [title, author, nickname] = texts(column);
+        expect(title).toHaveTextContent(longTitle);
+        expect(title.props.numberOfLines).toBeUndefined();
         expect(author).toHaveTextContent('헤르만 헤세');
-        expect(styleOf(screen.getByTestId('book-cover-default'))).toMatchObject({ width: 66, height: 99 });
+        expect(nickname).toHaveTextContent('아주긴닉네임을가진독자님 (내 감상)');
+        expect(nickname).toHaveProp('accessibilityLabel', '작성자 아주긴닉네임을가진독자님 (내 감상)');
+        expect(styleOf(screen.getByTestId('liked-cover-default', hidden))).toMatchObject({ width: 44, height: 66 });
         expect(styleOf(screen.getByTestId('user-book-header'))).toMatchObject({ flexDirection: 'row' });
     });
 });
@@ -583,20 +607,12 @@ describe('#113 S-70 S-76 『제목』 줄(BracketTitle)', () => {
         expect(mine).toHaveTextContent('(내 감상)');
     });
 
-    test('S-76 위쪽 제목은 2줄까지 보이고, 스크린리더는 "『제목』 내 감상"을 제목으로 한 번에 읽어요', async () => {
-        jest.mocked(feedUserBook).mockResolvedValue([{ ...reportNew, bookTitle: longTitle, mine: true }]);
+    test('#148 S-76 위쪽은 『』 없이 제목만 머리글로 읽고, 내 감상이 아니면 닉네임에 (내 감상)을 두지 않아요', async () => {
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-        const header = await screen.findByRole('header', { name: `『${longTitle}』 내 감상` });
-        expect(header.props.accessible).toBe(true);
-        const { open, title } = pieces(header);
-        expect(title.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail' });
-        expect(styleOf(open).marginLeft).toBe(-indentFor(18));
-    });
-
-    test('내가 쓴 박스가 아니면 (내 감상)을 두지 않고 스크린리더도 『제목』만 읽어요', async () => {
-        await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
-        const header = await screen.findByRole('header', { name: '『데미안』' });
-        expect(pieces(header).mine).toBeNull();
+        expect(await screen.findByRole('header', { name: '데미안' })).toBeOnTheScreen();
+        expect(screen.queryByTestId('bracket-open')).toBeNull();
+        expect(screen.getByTestId('review-book-byline')).toHaveTextContent('독자');
+        expect(screen.queryByText(/내 감상/)).toBeNull();
     });
 
     test('Noto Sans KR을 불러오지 못했으면 『를 당기지 않아요', async () => {

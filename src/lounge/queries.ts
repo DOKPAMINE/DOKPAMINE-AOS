@@ -89,6 +89,14 @@ export function useUserBookFeed(userBookId: string) {
 export function refetchUserBookFeed(client: QueryClient, userBookId: string) {
     return client.refetchQueries({ queryKey: loungeKeys.userBook(userBookId), exact: true }, { cancelRefetch: false });
 }
+/**
+ * #148 S-72: S-76에서 이미 받아 둔 감상 모음(캐시)만 읽는다. 새로 요청하지 않으므로 S-72를 바로 열었거나
+ * userBookId가 없는 구버전 응답이면 undefined다(그러면 상세는 독후감 번호 없이 보인다).
+ */
+export function useCachedUserBookFeed(userBookId: string): FeedListResponse | undefined {
+    return useQuery({ ...options, queryKey: loungeKeys.userBook(userBookId), enabled: false,
+        queryFn: ({ signal }) => connected(() => feedUserBook(userBookId, signal)) }).data;
+}
 export function useFeedItem(id: string) {
     return useQuery({ ...options, queryKey: loungeKeys.item(id), enabled: id.length > 0,
         queryFn: ({ signal }) => connected(() => feedItem(id, signal)) });

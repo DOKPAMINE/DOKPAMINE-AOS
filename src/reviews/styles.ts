@@ -24,8 +24,10 @@ export const reviewStyles = StyleSheet.create({
     bookRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     // 표지 둥근 모서리와 얇은 테두리. 사진이 모서리 밖으로 나오지 않게 자른다.
     cover: { borderRadius: radii.small, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line.border, overflow: 'hidden' },
-    bookText: { flex: 1, gap: spacing.xs },
+    bookText: { flex: 1, minWidth: 0, gap: spacing.xs },
     bookTitle: { ...typography.title, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
+    // #148 라운지 다른 사람 감상의 작성자 닉네임: 저자(muted)와 구분되게 espresso label.
+    byline: { ...typography.label, color: colors.brand.espresso },
     // 섹션 제목 줄: 왼쪽 굵은 제목(독후감은 옆에 muted 개수), 오른쪽 action. action이 없어도 같은 높이(minTouch)이고,
     // 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다. flexWrap 줄도 세로 가운데에 둔다(alignContent).
     sectionHeader: { minHeight: sizes.minTouch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center',
@@ -47,6 +49,7 @@ export const reviewStyles = StyleSheet.create({
         paddingLeft: spacing.md, borderLeftWidth: spacing.xs, borderLeftColor: colors.brand.camel, borderRadius: radii.small,
         backgroundColor: colors.surface.sandSoft },
     oneLinePressed: { opacity: 0.6 },
+    oneLineContent: { gap: spacing.xs },
     quoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     quoteMark: { ...typography.heading, color: colors.brand.camel },
     oneLine: { ...typography.body, fontFamily: fontFamilies.medium, color: colors.brand.espresso, flex: 1, paddingTop: spacing.xs / 2 },
@@ -58,7 +61,18 @@ export const reviewStyles = StyleSheet.create({
     // 카드 테두리는 바깥 테두리(line.border)보다 한 단계 진한 brand.sand다.
     reportRow: { minHeight: sizes.minTouch, justifyContent: 'center', gap: spacing.xs, padding: spacing.md,
         borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand, backgroundColor: colors.surface.card },
-    reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
+    reportNumber: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso, flexShrink: 1 },
+    reportText: { gap: spacing.xs },
+    // #148 제목 옆 칩(예: "내 감상"). 큰 글자로 줄이 모자라면 칩이 다음 줄로 내려간다.
+    reportTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+    // #148 카드 왼쪽(표지)·오른쪽 아래(하트·좋아요) 칸이 있으면 가로로 놓고, 글 칸이 남은 너비를 쓰며 그 안에서 줄바꿈한다.
+    reportRowSide: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
+    reportTextSide: { flex: 1, minWidth: 0, alignSelf: 'center' },
+    // #148 좋아요처럼 따로 누르는 버튼이 있으면 카드 글 칸만 누르는 영역이다(안쪽 여백은 글 칸과 버튼 칸이 나눠 갖는다).
+    reportRowSplit: { padding: 0, gap: 0 },
+    reportPress: { flex: 1, minWidth: 0, minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+        padding: spacing.md, borderRadius: radii.card },
+    reportSide: { paddingRight: spacing.md, paddingBottom: spacing.md, paddingLeft: spacing.xs },
     // "전체 보기 (N) ›": 마지막 카드 아래 가운데, 글자 크기만큼의 알약(좌우 spacing.md). 누르는 영역(seeAllTouch)은 44dp 이상이다.
     seeAllTouch: { alignSelf: 'center', minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },
     // 알약은 sandSoft 바탕에 sand 테두리, 글자·아이콘은 espresso(medium)로 잘 보이게 한다.

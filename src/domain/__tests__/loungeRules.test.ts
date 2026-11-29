@@ -1,4 +1,4 @@
-import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, sortReviewBoxes, splitUserBookReviews, userBookReportHeadings, withMine, writtenDate } from '../loungeRules';
+import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, withMine, writtenDate } from '../loungeRules';
 
 test('#113 S-70 S-76 스크린리더는 『제목』 줄을 "『제목』 내 감상"으로 한 번에 읽어요', () => {
     expect(bookTitleLabel('데미안', false)).toBe('『데미안』');
@@ -81,19 +81,25 @@ test('#113 S-71 좋아요 많은 순은 박스 안 좋아요 합계이고 같으
     expect(sortReviewBoxes(boxes, 'likes').map(box => box.userBookId)).toEqual(['u3', 'u2', 'u1']);
 });
 
-test('#113 S-76 독후감 번호는 쓴 시각이 이른 순, 같으면 ID 순, 시각이 없으면 마지막이고 날짜는 KST예요', () => {
-    const headings = userBookReportHeadings([
+test('#113 #148 S-76 독후감 번호는 쓴 시각이 이른 순, 같으면 ID 순으로 매기고 카드 순서는 바꾸지 않아요', () => {
+    const numbers = userBookReportNumbers([
         { id: 'new', bodyWrittenAt: '2026-11-15T03:00:00Z' },
-        { id: 'none', bodyWrittenAt: null },
         { id: 'b-same', bodyWrittenAt: '2026-11-14T15:00:00Z' },
         { id: 'a-same', bodyWrittenAt: '2026-11-14T15:00:00Z' },
     ]);
-    expect(Object.fromEntries(headings)).toEqual({
-        'a-same': { text: '독후감 1 · 2026. 11. 15.', label: '독후감 1, 2026년 11월 15일' },
-        'b-same': { text: '독후감 2 · 2026. 11. 15.', label: '독후감 2, 2026년 11월 15일' },
-        new: { text: '독후감 3 · 2026. 11. 15.', label: '독후감 3, 2026년 11월 15일' },
-        none: { text: '독후감 4', label: '독후감 4' },
-    });
+    expect(Object.fromEntries(numbers)).toEqual({ 'a-same': 1, 'b-same': 2, new: 3 });
+    expect(userBookReportNumbers([])).toEqual(new Map());
+});
+
+test('#148 S-76 쓴 시각이 없거나 읽을 수 없는 독후감이 하나라도 있으면 쓴 순서를 알 수 없어 번호를 매기지 않아요', () => {
+    expect(userBookReportNumbers([{ id: 'a', bodyWrittenAt: '2026-11-15T03:00:00Z' }, { id: 'none', bodyWrittenAt: null }])).toEqual(new Map());
+    expect(userBookReportNumbers([{ id: 'a', bodyWrittenAt: '2026-11-15T03:00:00Z' }, { id: 'old' }])).toEqual(new Map());
+    expect(userBookReportNumbers([{ id: 'bad', bodyWrittenAt: '어제' }])).toEqual(new Map());
+});
+
+test('#148 S-72 S-76 독후감 카드 제목은 번호가 있으면 "독후감 N", 없으면 "독후감"이에요', () => {
+    expect(reportTitle(2)).toBe('독후감 2');
+    expect(reportTitle(undefined)).toBe('독후감');
 });
 
 test('#113 S-70 S-71 스크린리더용 감상 앞부분은 공백을 한 칸으로 줄이고 80자를 넘으면 줄임표를 붙여요', () => {

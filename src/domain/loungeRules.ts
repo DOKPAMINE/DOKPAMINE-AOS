@@ -1,5 +1,4 @@
 import { kstDate } from './kstDate';
-import { reportHeading } from './reviewRules';
 
 /** #113 S-70·S-71·S-76: 내가 쓴 박스면 첫 줄 뒤에 "(내 감상)"을 붙인다. */
 export function withMine(text: string, mine: boolean): string {
@@ -113,25 +112,21 @@ export function sortReviewBoxes<B extends ReviewBox<BoxReview>>(boxes: readonly 
 }
 
 /**
- * #113 S-76: 독후감 카드 위쪽 문구 "독후감 1 · 2026. 11. 15."(S-50과 같은 형식). 번호는 그 박스의 공개 독후감을
- * bodyWrittenAt이 이른 순(같으면 감상 ID 순, 시각이 없으면 마지막)으로 1번부터 매기고, 날짜는 bodyWrittenAt의 KST 날짜다.
- * 시각이 없으면 날짜 없이 "독후감 3"이다. 카드 순서는 바꾸지 않으므로 감상 ID별 문구를 돌려준다.
+ * #113 S-76 · #148 S-72: 독후감 카드·상세 제목의 "독후감 N" 번호. 그 사람이 그 책에 쓴 공개 독후감을 bodyWrittenAt이 이른 순
+ * (같으면 감상 ID 순)으로 1번부터 매긴다. 카드 순서는 바꾸지 않으므로 감상 ID별 번호를 돌려준다.
+ * 서버가 주는 공개 독후감만으로 매기므로 비공개 독후감은 세지 않는다.
+ * 쓴 시각이 없거나 읽을 수 없는 독후감이 하나라도 있으면(구버전 서버 등) 쓴 순서를 알 수 없어 빈 Map이고, 화면은 번호 없이 날짜만 보여 준다.
  */
-export function userBookReportHeadings(reports: readonly Pick<BoxReview, 'id' | 'bodyWrittenAt'>[]): Map<string, { text: string; label: string }> {
-    const ordered = [...reports].sort((a, b) => {
-        const [timeA, timeB] = [timeOf(a.bodyWrittenAt), timeOf(b.bodyWrittenAt)];
-        if (timeA !== timeB) {
-            if (timeA === null) return 1;
-            if (timeB === null) return -1;
-            return timeA - timeB;
-        }
-        return byCode(a.id, b.id);
-    });
-    return new Map(ordered.map((report, index) => {
-        const time = timeOf(report.bodyWrittenAt);
-        const number = index + 1;
-        return [report.id, time === null ? { text: `독후감 ${number}`, label: `독후감 ${number}` } : reportHeading(number, time)];
-    }));
+export function userBookReportNumbers(reports: readonly Pick<BoxReview, 'id' | 'bodyWrittenAt'>[]): Map<string, number> {
+    const timed = reports.map(report => ({ id: report.id, time: timeOf(report.bodyWrittenAt) }));
+    if (timed.some(report => report.time === null)) return new Map();
+    const ordered = timed.sort((a, b) => (a.time! - b.time!) || byCode(a.id, b.id));
+    return new Map(ordered.map((report, index) => [report.id, index + 1]));
+}
+
+/** #148 S-72·S-76: 독후감 카드 제목. 번호가 있으면 "독후감 N", 없으면 "독후감"이다. */
+export function reportTitle(number: number | undefined): string {
+    return number === undefined ? '독후감' : `독후감 ${number}`;
 }
 
 /** #113 S-70·S-71: 스크린리더가 읽는 감상 앞부분. 공백을 한 칸으로 줄이고 max자를 넘으면 줄임표를 붙인다. */

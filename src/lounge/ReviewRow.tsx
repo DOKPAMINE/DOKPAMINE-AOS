@@ -1,17 +1,17 @@
 import { router } from 'expo-router';
-import { Pressable, Text } from 'react-native';
 import type { FeedItem } from '../api/types';
-import { styles } from './styles';
+import { withMine } from '../domain/loungeRules';
+import { ReportCard } from '../reviews/ReportRow';
+import { LikeCount } from './LikeButton';
 
-/** S-71: userBookId가 없는 예전 응답의 감상 하나. #113 박스와 같은 카드 모양으로 책 정보와 구분한다. */
+/**
+ * S-71: userBookId가 없는 예전 응답의 감상 하나. #148 감상 화면과 같은 카드(닉네임 → 감상 앞부분 1줄)이고
+ * 오른쪽 아래에 추천 수를 하트로 보여 준다(여기서는 누를 수 없고, 누르면 상세에서 추천한다).
+ */
 export function ReviewRow({ item }: { item: FeedItem }) {
-    return (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${item.bookTitle} · ${item.nickname}님의 감상 보기`}
-            onPress={() => router.push({ pathname: '/lounge/[id]', params: { id: item.id } })} style={styles.reviewCard}>
-            <Text style={styles.heading}>{item.bookTitle}</Text>
-            <Text style={styles.muted}>{item.bookAuthor} · {item.nickname}{item.mine ? ' · 내 감상' : ''}</Text>
-            <Text style={styles.body} numberOfLines={3}>{item.oneLine || item.body}</Text>
-            <Text style={styles.muted}>{item.likedByMe ? '좋아요 누름' : '좋아요'} · {item.likeCount}개</Text>
-        </Pressable>
-    );
+    const text = (item.oneLine || item.body || '').trim();
+    return <ReportCard testID="lounge-review-row" title={withMine(item.nickname, item.mine)} preview={text}
+        label={`${item.bookTitle} · ${item.nickname}님의 감상 보기, 추천 ${item.likeCount}개`}
+        onPress={() => router.push({ pathname: '/lounge/[id]', params: { id: item.id } })}
+        trailing={<LikeCount count={item.likeCount} liked={item.likedByMe} />} />;
 }
