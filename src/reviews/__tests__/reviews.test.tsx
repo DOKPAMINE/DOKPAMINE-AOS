@@ -566,9 +566,8 @@ test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은
     expect(sizes.minTouch).toBeGreaterThanOrEqual(44);
     expect(await screen.findByRole('button', { name: '독후감 쓰기' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     expect(screen.getByRole('button', { name: '독후감 전체 보기, 6개' })).toHaveStyle({ minHeight: sizes.minTouch });
-    // 연필 아이콘은 hitSlop으로 아이콘 크기 + 양쪽 hitSlop이 44dp 이상이다.
-    const edit = screen.getByRole('button', { name: '한줄평 수정' });
-    expect(sizes.icon * 0.75 + edit.props.hitSlop * 2).toBeGreaterThanOrEqual(sizes.minTouch);
+    // 연필 + "수정"은 한 버튼이고 누르는 영역이 가로·세로 44dp 이상이다.
+    expect(screen.getByRole('button', { name: '한줄평 수정' })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     expect(screen.getByTestId('one-line-card')).toHaveStyle({ minHeight: sizes.minTouch });
     screen.getAllByTestId('report-row').forEach(row => expect(row).toHaveStyle({ minHeight: sizes.minTouch }));
     await act(async () => router.push(`${base}/one-line`));
@@ -714,9 +713,10 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(card).toHaveProp('accessibilityRole', 'button');
         expect(card).toHaveProp('accessibilityLabel', '한줄평, 알을 깨고 나오는 이야기');
         expect(within(card).getByText('알을 깨고 나오는 이야기')).toBeOnTheScreen();
-        // 제목 줄 오른쪽 "수정"은 글자 대신 muted 연필 아이콘이다.
+        // 제목 줄 오른쪽은 muted 연필 아이콘 + "수정"을 한 버튼으로 묶었고 사이는 spacing.xs다.
         const edit = within(screen.getByTestId('one-line-section')).getByRole('button', { name: '한줄평 수정' });
-        expect(within(edit).queryByText('수정')).toBeNull();
+        expect(within(edit).getByText('수정')).toHaveStyle({ color: colors.text.muted });
+        expect(edit).toHaveStyle({ gap: spacing.xs, minHeight: sizes.minTouch, minWidth: sizes.minTouch });
         const icon = within(edit).getByTestId('one-line-edit-icon', { includeHiddenElements: true });
         // 아이콘 글꼴 글자로 그려져 크기·색은 글자 스타일로 확인한다(설정 닉네임 연필과 같은 크기·색).
         expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ color: colors.text.muted, fontSize: sizes.icon * 0.75 });
@@ -1003,10 +1003,9 @@ describe('#146 S-50 쓰기 버튼·개수·제목 줄', () => {
         expect(styleOf(headers[0])).toEqual(styleOf(headers[1]));
         expect(styleOf(headers[0])).toMatchObject({ minHeight: sizes.minTouch, alignItems: 'center', alignContent: 'center' });
         expect(styleOf(sections[0])).toEqual(styleOf(sections[1]));
-        // 버튼은 제목 줄보다 높지 않아 줄 높이를 바꾸지 않는다(알약은 44dp 칸, 연필은 아이콘 크기 + hitSlop).
+        // 버튼은 제목 줄보다 높지 않아 줄 높이를 바꾸지 않는다(알약·연필 + "수정" 모두 44dp 칸).
         const action = withOneLine ? screen.getByTestId('one-line-edit') : screen.getByTestId('one-line-write');
-        const height = styleOf(action).minHeight ?? sizes.icon * 0.75;
-        expect(height).toBeLessThanOrEqual(sizes.minTouch);
+        expect(styleOf(action).minHeight).toBe(sizes.minTouch);
     });
 });
 

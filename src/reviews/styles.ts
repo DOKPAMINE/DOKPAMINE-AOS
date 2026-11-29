@@ -33,8 +33,9 @@ export const reviewStyles = StyleSheet.create({
     sectionTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, flexShrink: 1 },
     sectionTitle: { ...typography.title, fontFamily: fontFamilies.bold, color: colors.brand.espresso, flexShrink: 1 },
     sectionCount: { ...typography.label, color: colors.text.muted },
+    // 아이콘 + 글자 한 버튼(예: 연필 + "수정"). 사이 spacing.xs, 누르는 영역 44dp 이상.
     headerAction: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        paddingHorizontal: spacing.xs, borderRadius: radii.button },
+        gap: spacing.xs, paddingHorizontal: spacing.xs, borderRadius: radii.button },
     headerActionText: { ...typography.label, color: colors.text.muted },
     // 한줄평·독후감 "+ 쓰기" 작은 주 버튼: 누르는 영역(pillTouch)은 44dp 이상, 보이는 알약(pill)은 espresso 바탕에 camel 글자.
     pillTouch: { minHeight: sizes.minTouch, minWidth: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },

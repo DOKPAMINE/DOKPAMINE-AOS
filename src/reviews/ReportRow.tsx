@@ -8,14 +8,17 @@ import { reviewStyles as styles } from './styles';
 
 const hiddenIcon = { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
-/** #146 S-50: 섹션 제목 오른쪽·제목 줄 오른쪽의 작은 글자 버튼("+ 쓰기"·"전체 보기 ›"·"수정"). 누르는 영역은 44dp 이상이다. */
-export function HeaderAction({ label, text, icon, onPress, disabled = false, hint }: {
-    label: string; text: string; icon?: 'plus' | 'chevron-right'; onPress: () => void; disabled?: boolean; hint?: string;
+/**
+ * #146 S-50: 섹션 제목 오른쪽의 작은 글자 버튼. 아이콘(앞: 연필·plus / 뒤: chevron)과 글자를 한 버튼으로 묶고 사이는 spacing.xs, muted다.
+ * 감상 화면 한줄평의 연필 + "수정"이 쓴다. 누르는 영역은 가로·세로 44dp 이상이다. 막혀 있으면 비활성 상태와 이유를 함께 알린다.
+ */
+export function HeaderAction({ testID, label, text, icon, onPress, disabled = false, hint }: {
+    testID?: string; label: string; text: string; icon?: 'plus' | 'chevron-right' | 'pencil-outline'; onPress: () => void; disabled?: boolean; hint?: string;
 }) {
-    const iconView = icon && <MaterialCommunityIcons name={icon} size={sizes.icon * 0.75} color={colors.text.muted} {...hiddenIcon} />;
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled }}
+    const iconView = icon && <MaterialCommunityIcons testID={testID && `${testID}-icon`} name={icon} size={sizes.icon * 0.75} color={colors.text.muted} {...hiddenIcon} />;
+    return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled }}
         disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.headerAction, (pressed || disabled) && styles.dimmed]}>
-        {icon === 'plus' && iconView}
+        {icon !== 'chevron-right' && iconView}
         <Text style={styles.headerActionText}>{text}</Text>
         {icon === 'chevron-right' && iconView}
     </Pressable>;
