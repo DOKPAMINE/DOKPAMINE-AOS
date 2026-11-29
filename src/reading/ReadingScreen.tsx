@@ -15,9 +15,9 @@ export default function ReadingScreen() {
     const [pageError, setPageError] = useState<string | null>(null);
     const { book, draft, saved, now } = reading;
     const home = () => router.dismissTo('/(tabs)');
-    if (reading.loadError) return <Screen title="독서 시작"><StateView kind="error" message="타이머를 불러오지 못했어요. 저장된 기록을 보존하고 있어요." onRetry={reading.retry} /></Screen>;
-    if (!reading.ready) return <Screen title="독서 시작"><StateView kind="loading" /></Screen>;
-    if (!book) return <Screen title="독서 시작">{reading.notice && <Text style={styles.secondary}>{reading.notice}</Text>}<StateView kind="empty" message="책을 찾을 수 없어요. 책장에서 읽을 책을 선택해 주세요." /><SecondaryButton label="홈으로" onPress={home} /></Screen>;
+    if (reading.loadError) return <Screen title="독서 시작" back={home}><StateView kind="error" message="타이머를 불러오지 못했어요. 저장된 기록을 보존하고 있어요." onRetry={reading.retry} /></Screen>;
+    if (!reading.ready) return <Screen title="독서 시작" back={home}><StateView kind="loading" /></Screen>;
+    if (!book) return <Screen title="독서 시작" back={home}>{reading.notice && <Text style={styles.secondary}>{reading.notice}</Text>}<StateView kind="empty" message="책을 찾을 수 없어요. 책장에서 읽을 책을 선택해 주세요." /></Screen>;
 
     const timer = draft?.timer;
     const finished = timer?.finishedAtMs !== null && timer !== undefined;
@@ -37,7 +37,8 @@ export default function ReadingScreen() {
     // #63 / S-50: 저장하면 저장 완료 화면(S-45) 대신 이 책의 감상과 문장 화면으로 이동한다.
     if (saved && timer) return <Redirect href={{ pathname: '/book/[id]/review', params: { id: timer.bookId } }} />;
 
-    return <Screen title={title}>
+    // #140 홈으로 가는 버튼은 제목 줄 < 버튼 하나로 둔다. 타이머는 시각 기반이라 나가도 그대로 이어진다.
+    return <Screen title={title} back={home}>
         <Text style={styles.book}>{book.title}</Text>
         <Text style={styles.secondary}>{book.author}</Text>
         {draft && bookId && draft.timer.bookId !== bookId && <Text style={styles.secondary}>진행 중이던 책의 독서를 이어서 보여 드려요.</Text>}
@@ -49,10 +50,10 @@ export default function ReadingScreen() {
         {pageError && <View accessibilityRole="alert"><Text style={styles.error}>페이지를 확인해 주세요</Text><Text style={styles.error}>{pageError}</Text></View>}
 
         {/* S-40: 지난 쪽 자동 입력, 수정 가능 */}
-        {!timer && <><PageField label="시작 쪽" value={reading.startPage} onChange={reading.setStartPage} /><Text style={styles.secondary}>지난번 읽은 쪽을 넣어 두었어요. 다른 쪽부터 읽으셔도 괜찮아요.</Text><PrimaryButton label="독서 시작" onPress={reading.start} /><SecondaryButton label="홈으로" onPress={home} /></>}
+        {!timer && <><PageField label="시작 쪽" value={reading.startPage} onChange={reading.setStartPage} /><Text style={styles.secondary}>지난번 읽은 쪽을 넣어 두었어요. 다른 쪽부터 읽으셔도 괜찮아요.</Text><PrimaryButton label="독서 시작" onPress={reading.start} /></>}
 
         {/* S-41·42: 일시정지에서도 마치기와 재개만 제공하며 기록은 버리지 않는다. */}
-        {timer && !finished && !saved && <><PageField label="지금 읽는 쪽 (선택)" value={timer.endPageDraft} onChange={reading.setEndPage} /><PrimaryButton label={paused ? '계속 읽기' : '잠깐 쉬기'} onPress={paused ? reading.resume : reading.pause} /><SecondaryButton label="마치기" onPress={reading.finish} /><SecondaryButton label="홈으로" onPress={home} /></>}
+        {timer && !finished && !saved && <><PageField label="지금 읽는 쪽 (선택)" value={timer.endPageDraft} onChange={reading.setEndPage} /><PrimaryButton label={paused ? '계속 읽기' : '잠깐 쉬기'} onPress={paused ? reading.resume : reading.pause} /><SecondaryButton label="마치기" onPress={reading.finish} /></>}
 
         {/* S-43·44·E-02 */}
         {timer && finished && !saved && confirmation === null && <><PageField label="마지막으로 읽은 쪽 (선택)" value={timer.endPageDraft} onChange={text => { setPageError(null); reading.setEndPage(text); }} /><Text style={styles.secondary}>빈칸으로 두시면 독서 시간만 저장해요.</Text><PrimaryButton label="저장" onPress={save} /></>}

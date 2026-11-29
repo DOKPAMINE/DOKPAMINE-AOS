@@ -2,7 +2,7 @@ import { uuid } from 'expo';
 import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { KeyboardAvoidingView, Text } from 'react-native';
-import { PrimaryButton, Screen, SecondaryButton, StateView } from '../components';
+import { PrimaryButton, Screen, StateView } from '../components';
 import { bookOneLine, bookVisibility, hasOneLineConflict, planOneLineSave } from '../domain/reviewRules';
 import type { RecordRepository } from '../db/repository';
 import type { ReviewRecord } from '../db/schema';
@@ -64,13 +64,12 @@ function OneLineForm({ bookId, title, repository, current, visibility }: {
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
-    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle}>
+    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
         <Text style={styles.heading}>{title}</Text>
         <Text style={styles.meta}>한줄평은 책마다 하나예요. 고치면 기존 한줄평이 바뀌어요.</Text>
         <EditorField label="한줄평" value={text} limit={100} onChangeText={setText} />
         <VisibilityNotice subject="한줄평" visibility={visibility} />
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         <PrimaryButton label="한줄평 저장" onPress={save} disabled={saved} />
-        <SecondaryButton label="닫기" onPress={close} />
     </Screen></KeyboardAvoidingView>;
 }

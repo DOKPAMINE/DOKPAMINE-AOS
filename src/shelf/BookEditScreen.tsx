@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { PrimaryButton, Screen, SecondaryButton, StateView } from '../components';
+import { PrimaryButton, Screen, StateView } from '../components';
 import { GENRES } from '../domain/pageRules';
 import { BookEditError, parseBookEdit, type BookEditFields } from '../domain/shelfRules';
 import { validateSessionPageRange } from '../domain/syncValidation';
@@ -17,7 +17,7 @@ export function BookEditScreen() {
     const { repository, error, retry } = useShelfRepository();
     if (error || !repository) return <Screen title="책 정보 편집"><StateView kind={error ? 'error' : 'loading'} onRetry={error ? retry : undefined} /></Screen>;
     const book = repository.books.get(id);
-    if (!book) return <Screen title="책 정보 편집"><StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책은 편집할 수 없어요." /><SecondaryButton label="책장으로" onPress={() => router.dismissTo('/shelf')} /></Screen>;
+    if (!book) return <Screen title="책 정보 편집" back={() => router.dismissTo('/shelf')}><StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책은 편집할 수 없어요." /></Screen>;
     return <BookEditForm key={book.id} book={book} repository={repository} />;
 }
 
@@ -63,7 +63,7 @@ function BookEditForm({ book, repository }: { book: BookRecord; repository: Reco
         <MaterialCommunityIcons name="trash-can-outline" color={colors.state.error} size={sizes.icon * 0.75} accessible={false} />
         <Text style={local.deleteText}>삭제</Text>
     </Pressable>;
-    return <KeyboardAvoidingView style={{ flex: 1 }} behavior="height"><Screen title="책 정보 편집" action={deleteButton}>
+    return <KeyboardAvoidingView style={{ flex: 1 }} behavior="height"><Screen title="책 정보 편집" action={deleteButton} back={detail}>
         {(['title', 'author', 'publisher', 'totalPages'] as const).map(key => {
             const label = { title: '제목', author: '저자', publisher: '출판사 (선택)', totalPages: '전체 쪽수' }[key];
             return <View key={key} style={styles.section}>
@@ -83,7 +83,6 @@ function BookEditForm({ book, repository }: { book: BookRecord; repository: Reco
         </View>
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         <PrimaryButton label="저장" onPress={save} />
-        <SecondaryButton label="취소" onPress={detail} />
     </Screen></KeyboardAvoidingView>;
 }
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import type { RankingEntry, WeeklyRankingResponse } from '../api/types';
-import { Screen, SecondaryButton, StateView } from '../components';
+import { Screen, StateView } from '../components';
 import { rankingTimeLabel } from '../domain/rankingTime';
 import { aroundEntries, myRankingEntry, myRankingLabel, podiumTone, rankingRowLabel } from '../domain/rankingView';
 import { useWeeklyRanking } from './queries';
@@ -13,14 +13,13 @@ type Tab = 'top' | 'around';
 const tabs: { value: Tab; label: string }[] = [{ value: 'top', label: 'Top 30' }, { value: 'around', label: '내 주변' }];
 
 // AOS#126: 참여·중단은 설정(S-81)에서 한다. 랭킹 화면은 순위 보기에 집중한다.
-// 순서: 제목 → [라운지로] → 책갈피 탭 → 랭킹판(제목 줄·내 순위 고정, 안쪽 칸만 스크롤).
+// 순서: 제목(#140 왼쪽 < 버튼으로 라운지로) → 책갈피 탭 → 랭킹판(제목 줄·내 순위 고정, 안쪽 칸만 스크롤).
 // 안내 글은 안쪽 칸 스크롤 맨 아래에 둬서, 작은 폰·큰 글씨에서도 목록 칸이 자리를 잃지 않는다(AOS#126 리뷰).
 export function RankingScreen() {
     const ranking = useWeeklyRanking();
     const data = ranking.data;
     const [tab, setTab] = useState<Tab>('top');
-    return <Screen title="독서왕 랭킹" scroll={false}>
-        <SecondaryButton label="라운지로" onPress={() => router.dismissTo('/(tabs)/lounge')} />
+    return <Screen title="독서왕 랭킹" scroll={false} back={() => router.dismissTo('/(tabs)/lounge')}>
         <View style={styles.boardArea}>
             {/* 책갈피는 아래가 판 윗변에 붙어 위로 솟는다. */}
             <RankingTabs value={tab} onChange={setTab} />

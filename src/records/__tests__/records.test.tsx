@@ -179,9 +179,9 @@ test('FR-04 S-36 다른 책 기록의 직접 경로는 편집하지 못해요', 
     expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
 });
 
-test('FR-02 S-36 취소하면 기록을 저장하지 않고 목록으로 돌아가요', async () => {
+test('FR-02 S-36 #140 뒤로 가기를 누르면 기록을 저장하지 않고 목록으로 돌아가요', async () => {
     await open('/new'); await fill();
-    await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     await screen.findByRole('header', { name: '독서 기록' });
     expect(repository.sessions.list()).toHaveLength(0);
 });

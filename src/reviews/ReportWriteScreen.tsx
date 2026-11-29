@@ -2,7 +2,7 @@ import { uuid } from 'expo';
 import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { KeyboardAvoidingView, Text } from 'react-native';
-import { PrimaryButton, Screen, SecondaryButton, StateView } from '../components';
+import { PrimaryButton, Screen, StateView } from '../components';
 import { bookVisibility, planReportSave } from '../domain/reviewRules';
 import type { RecordRepository } from '../db/repository';
 import type { ReviewRecord } from '../db/schema';
@@ -68,13 +68,12 @@ function ReportForm({ bookId, title, repository, visibility, current }: {
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
-    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle}>
+    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
         <Text style={styles.heading}>{title}</Text>
         <Text style={styles.meta}>{editing ? '고치면 이 독후감이 바뀌어요. 새 독후감은 생기지 않아요.' : '독후감은 쓸 때마다 새로 쌓여요.'}</Text>
         <EditorField label="독후감" value={text} limit={5000} onChangeText={setText} />
         <VisibilityNotice subject="독후감" visibility={visibility} />
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         <PrimaryButton label="독후감 저장" onPress={save} disabled={saved} />
-        <SecondaryButton label="닫기" onPress={close} />
     </Screen></KeyboardAvoidingView>;
 }

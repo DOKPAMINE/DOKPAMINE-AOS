@@ -394,7 +394,7 @@ describe('#124 검색창 밖을 누르거나 화면을 옮기면 검색창 닫�
         expect(screen.queryByTestId('book-suggestions')).toBeNull();
     });
 
-    test('S-71 정렬 버튼·라운지로 돌아가기를 누르기 시작하면 자동완성을 닫아요', async () => {
+    test('S-71 정렬 버튼을 누르기 시작하면 자동완성을 닫고 #140 뒤로 가기는 제목 줄에서 첫 터치에 눌려요', async () => {
         await renderRouter(routes, { initialUrl: s71('text:book-1', '데미안 1') });
         await screen.findByRole('header', { name: '데미안 1' });
         await typeInto('데미');
@@ -403,8 +403,8 @@ describe('#124 검색창 밖을 누르거나 화면을 옮기면 검색창 닫�
         expect(screen.queryByTestId('book-suggestions')).toBeNull();
         await typeInto('데미안');
         await screen.findByTestId('book-suggestions');
-        await fireEvent(screen.getByRole('button', { name: '라운지로 돌아가기' }), 'touchStart');
-        expect(screen.queryByTestId('book-suggestions')).toBeNull();
+        await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
+        expect(screen).toHavePathname('/lounge');
     });
 
     test('검색창은 닫기 영역 밖에 있고, 닫기 영역은 Screen 내용 간격을 그대로 써서 배치가 바뀌지 않아요', async () => {

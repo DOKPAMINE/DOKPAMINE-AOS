@@ -133,7 +133,9 @@ export function BookAddScreen() {
     };
     const complete = bookAddSchema.safeParse(values).success;
     return (
-        <Screen title={titles[step]}>
+        // #140 책 등록 닫기는 제목 줄 < 버튼이다. 저장 중에는 누를 수 없고, 진행 중인 조회 결과는 버린다.
+        <Screen title={titles[step]} backDisabled={saving}
+            back={() => { requestVersion.current++; if (router.canGoBack()) router.back(); else router.replace('/(tabs)'); }}>
             {step === 'scan' && <>
                 {cameraFailed ? <><StateView kind="error" message="카메라를 시작하지 못했어요. 다른 앱에서 카메라를 사용 중인지 확인하거나 직접 입력해 주세요." />
                     <SecondaryButton label="카메라 다시 시도" onPress={() => { setCameraFailed(false); setCameraReady(false); setTimedOut(false); scanLocked.current = false; setAttempt(value => value + 1); }} /></>
@@ -181,7 +183,6 @@ export function BookAddScreen() {
                 <PrimaryButton label="직접 입력하기" onPress={manual} />
                 <SecondaryButton label="다시 조회하기" onPress={() => { void lookup(values.isbn); }} />
             </>}
-            <SecondaryButton label="책 등록 닫기" disabled={saving} onPress={() => { requestVersion.current++; if (router.canGoBack()) router.back(); else router.replace('/(tabs)'); }} />
         </Screen>
     );
 }

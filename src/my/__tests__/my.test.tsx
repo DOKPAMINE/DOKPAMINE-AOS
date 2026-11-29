@@ -626,7 +626,7 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         jest.mocked(likedBooks).mockClear();
         // 연결 상태 조회가 멈춰도 500ms 뒤 오프라인으로 본다.
         jest.mocked(NetInfo.fetch).mockImplementation(() => new Promise(() => {}));
-        await fireEvent.press(screen.getByRole('button', { name: '마이로 돌아가기' }));
+        await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
         await screen.findByTestId('my-section-liked');
         expect(await within(section()).findByText(offlineMessage, {}, { timeout: 900 })).toBeOnTheScreen();
         expect(likedBooks).not.toHaveBeenCalled();
@@ -660,7 +660,7 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         expect(likedBooks).toHaveBeenCalledTimes(1);
         jest.mocked(likedBooks).mockResolvedValue({ items: [prince], nextCursor: null });
         await fireEvent.press(screen.getByRole('button', { name: '설정' }));
-        await fireEvent.press(await screen.findByRole('button', { name: '마이로 돌아가기' }));
+        await fireEvent.press(await screen.findByRole('button', { name: '뒤로 가기' }));
         expect(await screen.findByText('어린 왕자 · 하늘님 외 1명')).toBeOnTheScreen();
         expect(likedBooks).toHaveBeenCalledTimes(2);
     });
@@ -704,7 +704,7 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         // 마이로 돌아갈 때 서버를 다시 조회하지 못해도 캐시의 새 닉네임을 보여 준다.
         jest.mocked(me).mockClear();
         jest.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: false } as NetInfoState);
-        await fireEvent.press(screen.getByRole('button', { name: '마이로 돌아가기' }));
+        await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
         expect(await screen.findByText('책벌레님')).toBeOnTheScreen();
         expect(screen).toHavePathname('/my');
         expect(me).not.toHaveBeenCalled();
@@ -808,12 +808,12 @@ describe('#134 FR-10 S-81 설정 화면 정리와 닉네임 바꾸기', () => {
         expect(repository.sessions.list()).toHaveLength(1);
     });
 
-    test('FR-10 S-81 맨 위 ‹ 버튼(44dp 이상, 라벨 "마이로 돌아가기")으로 마이로 돌아가고 맨 아래 돌아가기 버튼은 없어요', async () => {
+    test('FR-10 S-81 #140 맨 위 < 버튼(44dp 이상, 라벨 "뒤로 가기")으로 마이로 돌아가고 맨 아래 돌아가기 버튼은 없어요', async () => {
         await renderRouter(routes, { initialUrl: '/my' });
         await screen.findByText('책산책님');
         await fireEvent.press(screen.getByRole('button', { name: '설정' }));
         await screen.findByRole('header', { name: '설정' });
-        const backs = screen.getAllByRole('button', { name: '마이로 돌아가기' });
+        const backs = screen.getAllByRole('button', { name: '뒤로 가기' });
         expect(backs).toHaveLength(1);
         const style = StyleSheet.flatten(typeof backs[0].props.style === 'function' ? backs[0].props.style({ pressed: false }) : backs[0].props.style);
         expect(style.minHeight).toBeGreaterThanOrEqual(44);

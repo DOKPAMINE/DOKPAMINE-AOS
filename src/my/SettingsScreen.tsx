@@ -74,7 +74,7 @@ export function SettingsScreen() {
         hitSlop={verticalHitSlop} style={({ pressed }) => [settingsStyles.headerLink, pressed && settingsStyles.pressed]}>
         <Text style={settingsStyles.headerLinkLabel}>시스템 설정 ›</Text>
     </Pressable>;
-    return <Screen title="설정" back={{ label: '마이로 돌아가기', onPress: () => router.dismissTo('/my') }}>
+    return <Screen title="설정" back={() => router.dismissTo('/my')}>
         {account.kind !== 'ready' ? <StateView kind={account.kind} onRetry={account.kind === 'error' ? retry : undefined} /> : <>
             <Group title="계정">
                 <AccountSetting key={account.userId} profile={account.profile} onSaved={update} />

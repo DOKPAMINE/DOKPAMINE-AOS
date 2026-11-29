@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Text, View } from 'react-native';
 import { ApiError } from '../api/errors';
-import { Screen, SecondaryButton, StateView } from '../components';
+import { Screen, StateView } from '../components';
 import { LikeButton } from './LikeButton';
 import { invalidateLoungeLists, useFeedItem, useReviewLike } from './queries';
 import { QueryError, removedReviewMessage } from './QueryState';
@@ -18,8 +18,7 @@ export function ReviewDetailScreen({ id }: { id: string }) {
     // #91: 지워진 감상이 목록·검색에 남아 있지 않게 다시 받는다.
     useEffect(() => { if (removed) void invalidateLoungeLists(client); }, [removed, client]);
     return (
-        <Screen title="감상 상세">
-            <SecondaryButton label="목록으로 돌아가기" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/lounge')} />
+        <Screen title="감상 상세" back={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/lounge')}>
             {!id ? <StateView kind="empty" message="볼 수 없는 감상이에요" />
                 : removed ? <StateView kind="empty" message={removedReviewMessage} />
                 : result.isError ? <QueryError error={result.error} retry={() => { void result.refetch(); }} />

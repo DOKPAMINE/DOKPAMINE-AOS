@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card, PrimaryButton, ProgressBar, Screen, SecondaryButton, StateView } from '../components';
+import { Card, PrimaryButton, ProgressBar, Screen, StateView } from '../components';
 import { beginReading, completeReading, readingTimeLabel } from '../domain/shelfRules';
 import { bookOneLine } from '../domain/reviewRules';
 import type { BookRecord } from '../db/schema';
@@ -19,7 +19,7 @@ export function BookDetailScreen() {
     const { repository, error, retry } = useShelfRepository();
     if (error || !repository) return <Screen title="책 상세"><StateView kind={error ? 'error' : 'loading'} onRetry={error ? retry : undefined} /></Screen>;
     const book = repository.books.get(id);
-    if (!book) return <Screen title="책 상세"><StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책인지 확인해 주세요." /><SecondaryButton label="책장으로" onPress={() => router.dismissTo('/shelf')} /></Screen>;
+    if (!book) return <Screen title="책 상세" back={() => router.dismissTo('/shelf')}><StateView kind="empty" message="책을 찾을 수 없어요. 삭제된 책인지 확인해 주세요." /></Screen>;
     return <BookDetail book={book} repository={repository} />;
 }
 
@@ -51,7 +51,8 @@ function BookDetail({ book, repository }: { book: BookRecord; repository: Record
         { text: '취소', style: 'cancel' },
         { text: '완독', onPress: () => changeStatus(true) },
     ]);
-    return <Screen title={book.title}>
+    // #140 책장으로 돌아가는 버튼은 제목 줄 < 버튼 하나로 둔다.
+    return <Screen title={book.title} back={() => router.dismissTo('/shelf')}>
         <Card>
             <View style={local.cardHeader}>
                 <BookStatus status={book.status} />
@@ -103,7 +104,6 @@ function BookDetail({ book, repository }: { book: BookRecord; repository: Record
         {book.status === 'READING' && <>
             <PrimaryButton label="이어서 읽기" onPress={read} />
         </>}
-        <SecondaryButton label="책장으로" onPress={() => router.dismissTo('/shelf')} />
     </Screen>;
 }
 

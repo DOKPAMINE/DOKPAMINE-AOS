@@ -2,7 +2,7 @@ import { useRef, useState, type Ref } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { BookReviewGroup } from '../api/types';
-import { Screen, SecondaryButton, StateView } from '../components';
+import { Screen, StateView } from '../components';
 import { findBookGroup, groupCover, groupReviewBoxes, sortReviewBoxes, type ReviewBoxOrder } from '../domain/loungeRules';
 import { BookCover } from '../shelf/BookCover';
 import { sizes } from '../theme';
@@ -46,14 +46,14 @@ ${bookKey}`;
     const group = result.data ? findBookGroup(result.data, bookKey) : undefined;
     const search = useRef<BookSearchFieldHandle>(null);
     return (
-        <Screen title="책별 감상" keyboardShouldPersistTaps="handled">
+        <Screen title="책별 감상" keyboardShouldPersistTaps="handled"
+            back={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/lounge')}>
             <View style={styles.section}>
                 {/* 다른 책을 고르면 key로 검색창을 새로 만들어 그 책의 제목으로 채운다. */}
                 <SearchAgain key={selection} ref={search} title={title} onSelectBook={selectBook} />
             </View>
-            {/* #124 검색창 밖(뒤로 가기·정렬 버튼·감상 박스 등)을 누르면 키보드와 자동완성을 닫는다. */}
+            {/* #124 검색창 밖(정렬 버튼·감상 박스 등)을 누르면 키보드와 자동완성을 닫는다. */}
             <SearchDismissArea search={search}>
-                <SecondaryButton label="라운지로 돌아가기" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/lounge')} />
                 {!query.trim() || !bookKey ? <StateView kind="empty" message={pickBookHint} />
                     : result.isError ? <QueryError error={result.error} retry={() => { void result.refetch(); }} />
                         : result.isPending ? <StateView kind="loading" />

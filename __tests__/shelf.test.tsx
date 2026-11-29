@@ -175,7 +175,7 @@ test('FR-01 S-34 편집 검증 오류 후 제목·전체 쪽수·선택 장르�
     expect(await screen.findByRole('header', { name: '새 제목' })).toBeOnTheScreen();
 });
 
-test.each(['저장', '취소'])('FR-04 S-34 편집 %s 뒤 Android 뒤로 이동은 중복 상세 없이 책장으로 돌아가요', async action => {
+test.each(['저장', '뒤로 가기'])('FR-04 S-34 편집 %s 뒤 Android 뒤로 이동은 중복 상세 없이 책장으로 돌아가요', async action => {
     repository.books.save(book);
     await renderRouter(routes, { initialUrl: '/shelf' });
     await fireEvent.press(await screen.findByRole('button', { name: '데미안, 헤르만 헤세, 읽는 중, 책 상세 보기' }));
@@ -187,7 +187,7 @@ test.each(['저장', '취소'])('FR-04 S-34 편집 %s 뒤 Android 뒤로 이동�
     expect(await screen.findByRole('header', { name: '책장' })).toBeOnTheScreen();
 });
 
-test.each(['책장으로', '삭제'])('FR-04 D-01 S-31 %s 이동은 기존 책장으로 돌아가고 중복 탭을 남기지 않아요', async action => {
+test.each(['뒤로 가기', '삭제'])('FR-04 D-01 S-31 %s 이동은 기존 책장으로 돌아가고 중복 탭을 남기지 않아요', async action => {
     repository.books.save(book);
     const alert = jest.spyOn(Alert, 'alert');
     await renderRouter(routes, { initialUrl: '/shelf' });
@@ -197,7 +197,7 @@ test.each(['책장으로', '삭제'])('FR-04 D-01 S-31 %s 이동은 기존 책�
         await fireEvent.press(await screen.findByRole('button', { name: '데미안 책 삭제' }));
         await act(async () => { alert.mock.calls[0][2]?.find(button => button.text === '삭제')?.onPress?.(); });
     } else {
-        await fireEvent.press(await screen.findByRole('button', { name: '책장으로' }));
+        await fireEvent.press(await screen.findByRole('button', { name: '뒤로 가기' }));
     }
     expect(screen).toHavePathname('/shelf');
     expect(await screen.findByRole('header', { name: '책장' })).toBeOnTheScreen();
@@ -262,7 +262,7 @@ test('FR-01 S-34 편집 중 기록이 바뀌면 최신 현재 쪽으로 검증�
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/120쪽 이상/);
     await fireEvent.changeText(screen.getByLabelText('제목'), '취소할 제목');
-    await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    await fireEvent.press(screen.getByRole('button', { name: '뒤로 가기' }));
     expect(await screen.findByRole('header', { name: '데미안' })).toBeOnTheScreen();
     expect(repository.books.get(id)).toMatchObject({ title: '데미안', currentPage: 120, totalPages: 240 });
 });

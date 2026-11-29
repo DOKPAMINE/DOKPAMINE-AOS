@@ -2,7 +2,7 @@ import { uuid } from 'expo';
 import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { KeyboardAvoidingView, Text } from 'react-native';
-import { PrimaryButton, Screen, SecondaryButton, StateView } from '../components';
+import { PrimaryButton, Screen, StateView } from '../components';
 import { emptyQuoteFields, planQuoteSave, quoteFieldsOf, type QuoteFields } from '../domain/reviewRules';
 import type { RecordRepository } from '../db/repository';
 import type { QuoteRecord } from '../db/schema';
@@ -55,12 +55,11 @@ function QuoteForm({ bookId, title, repository, current }: { bookId: string; tit
             setSaved(true);
         } catch { setError('저장하지 못했어요. 기기 저장 공간과 책 상태를 확인하고 다시 시도해 주세요.'); }
     };
-    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle}>
+    return <KeyboardAvoidingView behavior="height" style={styles.container}><Screen title={screenTitle} back={close}>
         <Text style={styles.heading}>{title}</Text>
         <EditorField label="좋아하는 문장" value={fields.text} limit={1000} onChangeText={text => setFields(value => ({ ...value, text }))} />
         <EditorField label="쪽수 (선택)" value={fields.page} multiline={false} numeric onChangeText={page => setFields(value => ({ ...value, page }))} />
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         <PrimaryButton label="문장 저장" onPress={save} disabled={saved} />
-        <SecondaryButton label="닫기" onPress={close} />
     </Screen></KeyboardAvoidingView>;
 }
