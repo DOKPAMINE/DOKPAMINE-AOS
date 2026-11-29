@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { PrimaryButton, SecondaryButton } from '../Button';
+import { Card } from '../Card';
 import { ProgressBar } from '../ProgressBar';
 import { Screen } from '../Screen';
 import { StateView } from '../StateView';
+import { spacing } from '../../theme';
 
 // #134: 뒤로 버튼 아이콘 글꼴을 테스트에서 불러오지 않는다(다른 화면 테스트와 같은 방식).
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn(), useFonts: () => [true, null] }));
@@ -70,4 +73,13 @@ test('NFR-07 · S-81 #134 back을 주면 제목 왼쪽에 44dp 이상 뒤로 버
     expect(onPress).toHaveBeenCalledTimes(1);
     await view.rerender(<Screen title="설정" />);
     expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('NFR-07 · S-81 #134 Card compact는 위아래 여백을 spacing.xs로 줄이고 줄 사이 간격을 없애며 주지 않으면 기존 카드와 같아요', async () => {
+    const styleOf = () => StyleSheet.flatten(screen.root?.props.style as ViewStyle);
+    const view = await render(<Card compact />);
+    expect(styleOf()).toMatchObject({ paddingVertical: spacing.xs, padding: spacing.lg, gap: 0 });
+    await view.rerender(<Card />);
+    expect(styleOf()).toMatchObject({ padding: spacing.lg, gap: spacing.md });
+    expect(styleOf()).not.toHaveProperty('paddingVertical');
 });
