@@ -13,7 +13,7 @@ import { BookHeader } from './BookHeader';
 import { HeaderAction, ReportRow, VisibilityChip } from './ReportRow';
 
 /**
- * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
+ * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 5개.
  * 독후감 행을 누르면 독후감 상세(전체 글 + 수정·삭제), "전체 보기"는 독후감 전체 목록을 연다.
  * 모든 기록은 기기 DB에서 읽고 쓰며(NFR-04) 서버를 직접 부르지 않는다.
  */
@@ -38,7 +38,7 @@ export function ReviewListScreen() {
     </Screen>;
 }
 
-/** S-50: 책의 한줄평 카드 하나와 최근 독후감 3개. 쓰기·수정은 S-51·S-53을 그대로 쓴다. */
+/** S-50: 책의 한줄평 카드 하나와 최근 독후감 5개. 쓰기·수정은 S-51·S-53을 그대로 쓴다. */
 function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
     bookId: string; canWrite: boolean; reviews: ReviewRecord[]; oneLineLocked: boolean;
 }) {
@@ -64,7 +64,7 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
             </View>
             {reports.length === 0 ? <StateView kind="empty" message="아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요." />
                 : <View style={styles.reportList}>
-                    {preview.items.map(({ report }) => <ReportRow key={report.id} bookId={bookId} report={report} />)}
+                    {preview.items.map(({ report, number }) => <ReportRow key={report.id} bookId={bookId} report={report} number={number} />)}
                 </View>}
         </View>
     </>;

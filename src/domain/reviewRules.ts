@@ -26,8 +26,8 @@ export function numberedBookReports<T extends ReviewEntry>(reviews: readonly T[]
         .reverse();
 }
 
-/** #146 S-50: 감상 화면에는 최근 독후감 3개만 행으로 두고, 더 있으면 "전체 보기"로 전체 목록을 연다. */
-export const REPORT_PREVIEW_COUNT = 3;
+/** #146 S-50: 감상 화면에는 최근 독후감 5개까지 행으로 두고, 6개 이상이면 "전체 보기"로 전체 목록을 연다. */
+export const REPORT_PREVIEW_COUNT = 5;
 /** #146 S-50 하위 독후감 전체 목록: 독후감은 기기 DB에만 있어 서버 페이지가 없으므로 기기에서 20개씩 나눠 보여 준다. */
 export const REPORT_PAGE_SIZE = 20;
 
@@ -50,7 +50,7 @@ export function reportDate(createdAt: number): { text: string; label: string } {
     return { text: `${year}. ${month}. ${day}.`, label: `${year}년 ${month}월 ${day}일` };
 }
 
-/** #95: 번호를 붙인 독후감 문구("독후감 1 · 2026. 11. 15."). 감상 화면은 #146부터 날짜만 쓰고, 라운지(S-76)가 쓴다. */
+/** #95: 번호를 붙인 독후감 문구("독후감 1 · 2026. 11. 15."). 감상 화면의 독후감 행·상세와 라운지(S-76)가 쓴다. */
 export function reportHeading(number: number, createdAt: number): { text: string; label: string } {
     const date = reportDate(createdAt);
     return { text: `독후감 ${number} · ${date.text}`, label: `독후감 ${number}, ${date.label}` };

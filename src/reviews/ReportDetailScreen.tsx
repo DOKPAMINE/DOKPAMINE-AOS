@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Card, Screen, StateView } from '../components';
-import { numberedBookReports, reportDate } from '../domain/reviewRules';
+import { numberedBookReports, reportHeading } from '../domain/reviewRules';
 import { BookHeader } from './BookHeader';
 import { confirmDelete, DeleteTextButton } from './CardActions';
 import { removeReviewKeepingVisibility } from './removeReview';
@@ -17,7 +17,7 @@ export function backToReviews(bookId: string) {
 }
 
 /**
- * #146 S-50 하위 독후감 상세 · FR-07, FR-08: 맨 위에 감상 화면과 같은 책 정보 줄, 날짜와 공개 칩, Card 안의 전체 글.
+ * #146 S-50 하위 독후감 상세 · FR-07, FR-08: 맨 위에 감상 화면과 같은 책 정보 줄, 번호·날짜와 공개 칩, Card 안의 전체 글.
  * "수정"은 제목 줄 오른쪽에서 S-53을 열고, "삭제"는 맨 아래 글자 버튼에서 확인 뒤 tombstone으로 남겨 동기화한 다음 들어온 곳으로 돌아간다.
  * 충돌했거나 지워진 독후감은 찾을 수 없다고 안내한다(충돌 해결은 감상 화면의 충돌 카드에서 한다).
  */
@@ -35,8 +35,9 @@ export function ReportDetailScreen() {
             <StateView kind="empty" message="독후감을 찾을 수 없어요. 삭제됐거나 동기화 충돌 중인지 감상 화면에서 확인해 주세요." />
         </Screen>;
     }
-    const { report } = found;
-    const date = reportDate(report.createdAt);
+    const { report, number } = found;
+    // #95: 번호는 쓴 순서(가장 오래된 것이 1)이고 화면에서 계산하므로 지우면 남은 것끼리 다시 매긴다.
+    const date = reportHeading(number, report.createdAt);
     const remove = () => confirmDelete(() => {
         try { removeReviewKeepingVisibility(records.repository, id, () => records.repository.reviews.deleteReport(report.id)); }
         catch { setDeleteError(true); return; }

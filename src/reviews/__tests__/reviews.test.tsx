@@ -551,11 +551,11 @@ describe('#91 FR-08 마지막 감상을 지울 때 책 공개 범위 보존', ()
 
 test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은 가로·세로 모두 44dp 이상이고 버튼 역할과 이름이 있어요', async () => {
     repository.reviews.save({ id: '00000000-0000-4000-8000-000000000051', bookId, oneLine: '한줄평', body: null, visibility: 'PRIVATE', publishedAt: null });
-    ['2', '3', '4', '5'].forEach(n => repository.reviews.save({ id: `00000000-0000-4000-8000-00000000005${n}`, bookId, oneLine: null, body: `독후감 ${n}`,
+    ['2', '3', '4', '5', '6', '7'].forEach(n => repository.reviews.save({ id: `00000000-0000-4000-8000-00000000005${n}`, bookId, oneLine: null, body: `독후감 ${n}`,
         visibility: 'PRIVATE', publishedAt: null }));
     await renderRouter(routes, { initialUrl: base });
     expect(sizes.minTouch).toBeGreaterThanOrEqual(44);
-    for (const name of ['독후감 쓰기', '독후감 전체 보기, 4개']) {
+    for (const name of ['독후감 쓰기', '독후감 전체 보기, 6개']) {
         expect(await screen.findByRole('button', { name })).toHaveStyle({ minHeight: sizes.minTouch, minWidth: sizes.minTouch });
     }
     expect(screen.getByRole('button', { name: '한줄평 수정' })).toHaveStyle({ minHeight: sizes.minTouch });
@@ -568,7 +568,7 @@ test('#91 #146 S-50 S-51 감상·한줄평 수정·독후감 상세의 버튼은
     }
 });
 
-describe('#95 #146 S-50 독후감 행의 날짜', () => {
+describe('#95 #146 S-50 독후감 번호와 날짜', () => {
     // KST 벽시계 시각을 타임스탬프로 바꾼다. 테스트를 돌리는 기기의 시간대와 무관하다.
     const kst = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0, ms = 0) =>
         Date.UTC(year, month, day, hour, minute, second, ms) - KST_OFFSET_MS;
@@ -583,34 +583,49 @@ describe('#95 #146 S-50 독후감 행의 날짜', () => {
         time = at;
         timed.reviews.save({ id: id(n), bookId, oneLine, body, visibility: 'PRIVATE', publishedAt: null });
     };
+    const headings = () => screen.getAllByText(/^독후감 \d+ · /).map(node => node.props.children);
 
-    test('#146 S-50 독후감 행은 번호 없이 처음 쓴 날짜를 최신 작성 순으로 보여 주고 스크린리더는 날짜를 말로 읽어요', async () => {
+    test('FR-07 S-50 먼저 쓴 독후감이 1번이고 최신이 위에 오며 스크린리더는 번호와 날짜를 말로 읽어요', async () => {
         save(1, '예전 한줄평', '함께 쓴 독후감', kst(2026, 10, 1, 21, 0));
         save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
         await renderRouter(routes, { initialUrl: base });
-        const dates = await screen.findAllByText(/^\d{4}\. \d+\. \d+\.$/);
-        expect(dates.map(node => node.props.children)).toEqual(['2026. 11. 15.', '2026. 11. 1.']);
-        expect(screen.queryByText(/^독후감 \d+ · /)).toBeNull();
-        expect(screen.getByLabelText(/^2026년 11월 15일, 비공개, 둘째 독후감$/)).toBeOnTheScreen();
-        expect(screen.getByLabelText(/^2026년 11월 1일, 비공개, 함께 쓴 독후감$/)).toBeOnTheScreen();
+        await screen.findByText('둘째 독후감');
+        expect(headings()).toEqual(['독후감 2 · 2026. 11. 15.', '독후감 1 · 2026. 11. 1.']);
+        expect(screen.getByLabelText(/^독후감 2, 2026년 11월 15일, 비공개, 둘째 독후감$/)).toBeOnTheScreen();
+        expect(screen.getByLabelText(/^독후감 1, 2026년 11월 1일, 비공개, 함께 쓴 독후감$/)).toBeOnTheScreen();
     });
 
-    test('독후감을 고쳐도 처음 쓴 날짜가 그대로이고 상세에서도 같은 날짜를 보여 줘요', async () => {
+    test('FR-07 S-50 독후감을 고쳐도 번호와 날짜가 그대로이고 상세와 전체 목록도 같은 번호를 보여 줘요', async () => {
         save(1, null, '첫 독후감', kst(2026, 10, 1, 21, 0));
+        save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
         time = kst(2026, 10, 20, 9, 0);
         timed.reviews.updateReport(id(1), '고친 첫 독후감');
         await renderRouter(routes, { initialUrl: base });
-        expect(await screen.findByText('2026. 11. 1.')).toBeOnTheScreen();
+        expect(await screen.findByText('독후감 1 · 2026. 11. 1.')).toBeOnTheScreen();
         await fireEvent.press(screen.getByRole('button', { name: /고친 첫 독후감$/ }));
-        expect(await screen.findByLabelText('2026년 11월 1일')).toHaveTextContent('2026. 11. 1.');
+        expect(await screen.findByLabelText('독후감 1, 2026년 11월 1일')).toHaveTextContent('독후감 1 · 2026. 11. 1.');
+        await act(async () => router.push(`${base}/reports`));
+        await waitFor(() => expect(headings()).toEqual(['독후감 2 · 2026. 11. 15.', '독후감 1 · 2026. 11. 1.']));
     });
 
-    test('충돌한 독후감은 목록에서 빼요', async () => {
+    test('FR-07 S-50 독후감을 지우면 남은 것끼리 번호를 다시 매겨요', async () => {
+        save(1, null, '첫 독후감', kst(2026, 10, 1, 21, 0));
+        save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
+        const alert = jest.spyOn(Alert, 'alert');
+        await renderRouter(routes, { initialUrl: `${base}/reports/${id(1)}` });
+        await fireEvent.press(await screen.findByRole('button', { name: '독후감 삭제' }));
+        const buttons = alert.mock.calls.at(-1)?.[2] as { text: string; onPress?: () => void }[];
+        await act(async () => { buttons.find(item => item.text === '삭제')?.onPress?.(); });
+        expect(await screen.findByText('독후감 1 · 2026. 11. 15.')).toBeOnTheScreen();
+        expect(headings()).toEqual(['독후감 1 · 2026. 11. 15.']);
+    });
+
+    test('NFR-05 S-50 충돌한 독후감은 목록과 번호에서 빼요', async () => {
         save(1, null, '충돌한 독후감', kst(2026, 10, 1, 21, 0));
         save(2, null, '둘째 독후감', kst(2026, 10, 15, 8, 0));
         timed.reviews.markConflict(id(1));
         await renderRouter(routes, { initialUrl: base });
-        expect(await screen.findByText('2026. 11. 15.')).toBeOnTheScreen();
+        expect(await screen.findByText('독후감 1 · 2026. 11. 15.')).toBeOnTheScreen();
         expect(screen.getAllByTestId('report-row')).toHaveLength(1);
     });
 });
@@ -677,32 +692,32 @@ describe('#146 S-50 감상 화면 개편', () => {
         expect(screen.getByRole('button', { name: '독후감 쓰기' })).toBeOnTheScreen();
     });
 
-    test('FR-07 S-50 독후감이 3개면 모두 행으로 보이고 전체 보기는 없어요', async () => {
-        await saveReports(3);
-        await renderRouter(routes, { initialUrl: base });
-        await screen.findByText('독후감 본문 3');
-        expect(rowTexts()).toEqual(['독후감 본문 3', '독후감 본문 2', '독후감 본문 1']);
-        expect(screen.queryByRole('button', { name: /^독후감 전체 보기/ })).toBeNull();
-    });
-
-    test('FR-07 S-50 독후감이 3개를 넘으면 최근 3개만 행으로 보이고 전체 보기로 모든 독후감을 열어요', async () => {
+    test('FR-07 S-50 독후감이 5개면 모두 행으로 보이고 전체 보기는 없어요', async () => {
         await saveReports(5);
         await renderRouter(routes, { initialUrl: base });
         await screen.findByText('독후감 본문 5');
-        expect(rowTexts()).toEqual(['독후감 본문 5', '독후감 본문 4', '독후감 본문 3']);
+        expect(rowTexts()).toEqual(['독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']);
+        expect(screen.queryByRole('button', { name: /^독후감 전체 보기/ })).toBeNull();
+    });
+
+    test('FR-07 S-50 독후감이 6개 이상이면 최근 5개만 행으로 보이고 전체 보기로 모든 독후감을 열어요', async () => {
+        await saveReports(6);
+        await renderRouter(routes, { initialUrl: base });
+        await screen.findByText('독후감 본문 6');
+        expect(rowTexts()).toEqual(['독후감 본문 6', '독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2']);
         const rows = screen.getAllByTestId('report-row');
-        expect(within(rows[0]).getByText('1970. 1. 1.')).toBeOnTheScreen();
+        expect(within(rows[0]).getByText('독후감 6 · 1970. 1. 1.')).toBeOnTheScreen();
         expect(within(rows[0]).getByTestId('report-row-chevron', { includeHiddenElements: true })).toBeTruthy();
-        expect(within(rows[0]).getByText('공개')).toBeOnTheScreen();
-        expect(within(rows[1]).getByText('비공개')).toBeOnTheScreen();
-        expect(within(rows[0]).getByText('독후감 본문 5')).toHaveProp('numberOfLines', 2);
+        expect(within(rows[0]).getByText('비공개')).toBeOnTheScreen();
+        expect(within(rows[1]).getByText('공개')).toBeOnTheScreen();
+        expect(within(rows[0]).getByText('독후감 본문 6')).toHaveProp('numberOfLines', 2);
         // 수정·삭제는 목록 행이 아니라 독후감 상세에 있다.
         expect(screen.queryByRole('button', { name: '독후감 수정' })).toBeNull();
         expect(screen.queryByRole('button', { name: '독후감 삭제' })).toBeNull();
 
-        await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 5개' }));
+        await fireEvent.press(screen.getByRole('button', { name: '독후감 전체 보기, 6개' }));
         expect(screen).toHavePathname(`${base}/reports`);
-        await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
+        await waitFor(() => expect(rowTexts()).toEqual(['독후감 본문 6', '독후감 본문 5', '독후감 본문 4', '독후감 본문 3', '독후감 본문 2', '독후감 본문 1']));
     });
 
     test('FR-07 S-50 독후감 전체 목록은 기기에서 20개씩 나눠 보여 주고 아래로 스크롤하면 나머지를 이어 보여 줘요', async () => {
@@ -723,7 +738,7 @@ describe('#146 S-50 감상 화면 개편', () => {
         const long = '가'.repeat(300);
         repository.reviews.save({ id: reportId(1), bookId, oneLine: null, body: long, visibility: 'PRIVATE', publishedAt: null });
         await renderRouter(routes, { initialUrl: base });
-        await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^1970년 1월 1일, 비공개, ${long}$`) }));
+        await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^독후감 1, 1970년 1월 1일, 비공개, ${long}$`) }));
         expect(screen).toHavePathname(`${base}/reports/${reportId(1)}`);
         expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
         expect(screen.getByText(long)).not.toHaveProp('numberOfLines');

@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { ReviewRecord } from '../db/schema';
-import { reportDate } from '../domain/reviewRules';
+import { reportHeading } from '../domain/reviewRules';
 import { colors, sizes } from '../theme';
 import { reviewStyles as styles } from './styles';
 
@@ -29,11 +29,11 @@ export function HeaderAction({ label, text, icon, onPress, disabled = false, hin
 }
 
 /**
- * #146 S-50: 독후감 한 행. 처음 쓴 날짜와 공개/비공개 칩, 본문 2줄 미리보기를 보여 주고 오른쪽 끝 "›"로 눌린다는 것을 알린다.
- * 누르면 독후감 상세를 연다. 스크린리더는 "2026년 11월 15일, 공개, 본문"으로 읽는다.
+ * #146 S-50: 독후감 한 행. 번호와 처음 쓴 날짜(#95), 공개/비공개 칩, 본문 2줄 미리보기를 보여 주고 오른쪽 끝 "›"로 눌린다는 것을 알린다.
+ * 번호는 쓴 순서(가장 오래된 것이 1)다. 누르면 독후감 상세를 연다. 스크린리더는 "독후감 2, 2026년 11월 15일, 공개, 본문"으로 읽는다.
  */
-export function ReportRow({ bookId, report }: { bookId: string; report: ReviewRecord }) {
-    const date = reportDate(report.createdAt);
+export function ReportRow({ bookId, report, number }: { bookId: string; report: ReviewRecord; number: number }) {
+    const date = reportHeading(number, report.createdAt);
     const body = report.body?.trim() ?? '';
     return <Pressable testID="report-row" accessibilityRole="button" accessibilityHint="전체 글을 보고 고치거나 지울 수 있어요."
         accessibilityLabel={`${date.label}, ${visibilityChipText(report.visibility)}, ${body}`}
