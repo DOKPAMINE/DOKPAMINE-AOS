@@ -294,14 +294,14 @@ describe('FR-10 S-80 연속 독서일과 장르별 막대', () => {
         expect(screen.getByTestId('streak')).toHaveProp('accessibilityLabel', '2일 연속 독서 중, 최고 기록 5일');
     });
 
-    test('FR-10 S-80 소설 3권, 에세이 1권이면 소설 막대가 3배 길이로 먼저 보이고 막대는 보조 기술에서 숨겨요', async () => {
+    test('FR-10 S-80 소설 3권, 에세이 1권이면 캘린더와 같은 공통 장르 그래프 막대 하나를 3:1로 나누고 막대는 보조 기술에서 숨겨요', async () => {
         // 데미안(소설/시)과 소설 2권, 에세이 1권. 같은 책을 두 번 읽어도 1권으로 센다.
         addBook(novelIds[0], '소설 둘', '소설/시');
         addBook(novelIds[1], '소설 셋', '소설/시');
         addBook(essayId, '산책', '에세이');
         [bookId, bookId, novelIds[0], novelIds[1], essayId].forEach((id, index) => addSession(id, day(`2026-11-1${index}`), 600));
         await renderRouter(routes, { initialUrl: '/my' });
-        const rows = await screen.findAllByTestId('my-genre-row');
+        const rows = await screen.findAllByTestId('genre-legend-item');
         expect(rows.map(row => row.props.accessibilityLabel)).toEqual(['소설/시, 3권', '에세이, 1권']);
         // "지금까지"와 "장르별"은 같은 "나의 독서" 카드 안의 서로 다른 칸이다.
         const reading = screen.getByTestId('my-reading');
@@ -309,46 +309,18 @@ describe('FR-10 S-80 연속 독서일과 장르별 막대', () => {
         const genres = within(reading).getByTestId('my-section-genres');
         expect(totals).not.toBe(genres);
         expect(within(totals).getByRole('header', { name: '지금까지' })).toBeOnTheScreen();
-        expect(within(totals).queryByTestId('my-genre-row')).toBeNull();
+        expect(within(totals).queryByTestId('genre-legend-item')).toBeNull();
         expect(within(genres).getByRole('header', { name: '장르별' })).toBeOnTheScreen();
-        expect(within(genres).getAllByTestId('my-genre-row')).toHaveLength(2);
+        expect(within(genres).getByTestId('genre-chart')).toBeOnTheScreen();
         expect(within(rows[0]).getByText('3권')).toBeOnTheScreen();
         expect(within(rows[1]).getByText('1권')).toBeOnTheScreen();
-        const widths = screen.getAllByTestId('my-genre-bar-fill', hidden)
-            .map(fill => parseFloat(String(StyleSheet.flatten(fill.props.style).width)));
-        expect(widths[0]).toBe(100);
-        expect(widths[0] / widths[1]).toBeCloseTo(3);
-        screen.getAllByTestId('my-genre-bar-track', hidden).forEach(track => {
-            expect(track).toHaveProp('accessibilityElementsHidden', true);
-            expect(track).toHaveProp('importantForAccessibility', 'no-hide-descendants');
-        });
-        expect(screen.queryAllByTestId('my-genre-bar-track')).toHaveLength(0);
-    });
-
-    test('FR-10 S-80 장르 줄마다 이름 칸과 권수 칸 폭이 같아 막대의 시작과 끝이 맞아요', async () => {
-        // 이름 길이가 다른 장르(기타·자기계발·소설/시)와 자릿수가 다른 권수(12권·1권)를 섞는다.
-        const genres = [['소설/시', 12], ['자기계발', 1], ['기타', 1]] as const;
-        let index = 0;
-        genres.forEach(([genre, count]) => {
-            for (let n = 0; n < count; n++) {
-                const id = `00000000-0000-4000-8002-${String(++index).padStart(12, '0')}`;
-                addBook(id, `${genre} ${n}`, genre);
-                addSession(id, day('2026-11-20'), 600);
-            }
-        });
-        await renderRouter(routes, { initialUrl: '/my' });
-        const rows = await screen.findAllByTestId('my-genre-row');
-        // 기본 데미안(소설/시)도 기록이 없으므로(softDelete) 소설/시는 12권이다.
-        expect(rows.map(row => row.props.accessibilityLabel)).toEqual(['소설/시, 12권', '기타, 1권', '자기계발, 1권']);
-        const labels = screen.getAllByTestId('my-genre-label').map(label => StyleSheet.flatten(label.props.style));
-        const counts = screen.getAllByTestId('my-genre-count').map(count => StyleSheet.flatten(count.props.style));
-        expect(labels).toHaveLength(3);
-        expect(new Set(labels.map(style => style.width))).toEqual(new Set(['28%']));
-        expect(screen.getAllByTestId('my-genre-label').every(label => label.props.numberOfLines === 1)).toBe(true);
-        expect(new Set(counts.map(style => style.width)).size).toBe(1);
-        expect(counts[0].width).toBeGreaterThanOrEqual(44);
-        expect(counts.every(style => style.textAlign === 'right')).toBe(true);
-        expect(within(rows[0]).getByText('12권')).toBeOnTheScreen();
+        const segments = screen.getAllByTestId('genre-segment', hidden);
+        expect(segments.map(segment => StyleSheet.flatten(segment.props.style).flexGrow)).toEqual([3, 1]);
+        expect(screen.getAllByTestId('genre-bar', hidden)).toHaveLength(1);
+        const bar = screen.getByTestId('genre-bar', hidden);
+        expect(bar).toHaveProp('accessibilityElementsHidden', true);
+        expect(bar).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+        expect(screen.queryAllByTestId('genre-bar')).toHaveLength(0);
     });
 
     test('FR-10 S-80 기록이 하나도 없으면 숫자 0과 "아직 독서 기록이 없어요." 안내를 보여 주고 막대가 없어요', async () => {
@@ -358,7 +330,7 @@ describe('FR-10 S-80 연속 독서일과 장르별 막대', () => {
         expect(screen.getByLabelText('총 독서시간 0분')).toBeOnTheScreen();
         expect(screen.getByLabelText('읽은 책 0권')).toBeOnTheScreen();
         expect(screen.getByLabelText('완독 0권')).toBeOnTheScreen();
-        expect(screen.queryAllByTestId('my-genre-row', hidden)).toHaveLength(0);
+        expect(screen.queryAllByTestId('genre-legend-item', hidden)).toHaveLength(0);
         expect(screen.queryByRole('header', { name: '장르별' })).toBeNull();
         // 빈 상태에서도 "나의 독서" 카드 안에 "지금까지" 칸과 안내가 있고 장르별 칸은 없다.
         const reading = screen.getByTestId('my-reading');

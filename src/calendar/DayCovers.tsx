@@ -9,7 +9,9 @@ export interface DayCoverBook {
     readonly title: string;
 }
 
-/** 가장 좁은 칸(최소 터치 44)의 표지 영역(약 34×51)에 footnote 줄 높이로 들어가는 줄 수 */
+/** 표지 영역 폭(날짜 칸 안쪽 폭 대비). 2:3 비율이라 높이도 같은 비율로 줄어든다(#152). */
+export const COVER_AREA_WIDTH = '72%';
+/** 360dp 폰의 표지 영역(약 28×42)에 footnote 줄 높이로 들어가는 줄 수 */
 export const COVER_TITLE_LINES = 3;
 
 /**
@@ -53,7 +55,8 @@ export function DayCovers({ covers, remaining }: { covers: readonly DayCoverBook
 }
 
 const styles = StyleSheet.create({
-    area: { width: '100%', aspectRatio: 2 / 3, flexDirection: 'row', borderRadius: radii.small, overflow: 'hidden' },
+    // #152 칸 폭의 72%로 줄여(2:3 유지) 표지 높이·행 높이를 넓어지기 전보다 약 15~20% 낮춘다.
+    area: { width: COVER_AREA_WIDTH, aspectRatio: 2 / 3, alignSelf: 'center', flexDirection: 'row', borderRadius: radii.small, overflow: 'hidden' },
     // 내용 크기가 없는 칸으로 두어 영역 크기를 그대로 나눠 갖는다.
     part: { flex: 1, flexBasis: 0, alignSelf: 'stretch', backgroundColor: colors.brand.sand, overflow: 'hidden' },
     // 좌우 반씩 나눈 칸 사이를 배경색 선으로 구분한다.
