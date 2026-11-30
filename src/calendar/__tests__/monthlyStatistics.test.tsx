@@ -1,6 +1,6 @@
 import { preloadReactNative } from '../../__tests__/preloadReactNative';
 
-import { renderRouter, screen, within } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import { StyleSheet } from 'react-native';
 
 import CalendarScreen from '../../../app/(tabs)/calendar';
@@ -12,6 +12,8 @@ import { colors } from '../../theme';
 preloadReactNative();
 
 jest.mock('../../db/client', () => ({ initializeDatabase: jest.fn() }));
+// #152 달 이동 버튼의 chevron 아이콘 글꼴을 테스트에서 불러오지 않는다.
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn() }));
 
 const now = Date.parse('2026-11-24T12:00:00+09:00');
 function makeBook(id: string, title: string, genre: BookRecord['genre'], extra: Partial<BookRecord> = {}): BookRecord {
@@ -47,6 +49,11 @@ const novemberSessions = [
     session('n3', 'novel', '2026-11-20', 1800),
 ];
 
+/** #152 S-62는 기록/통계 전환에서 "M월 통계"를 눌러야 보인다. */
+async function renderStats(initialUrl: string) {
+    await renderRouter(routes, { initialUrl });
+    await fireEvent.press(screen.getByRole('tab', { name: /월 통계$/ }));
+}
 function statistics() {
     return within(screen.getByTestId('monthly-statistics'));
 }
@@ -68,7 +75,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 test('FR-06 S-62 11월에 3일 동안 2권을 1시간 30분 읽고 1권을 완독하면 요약에 1시간 30분·1권·3일·2권이 보여요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     const stats = statistics();
     expect(stats.getByRole('header', { name: '2026년 11월 월간 통계' })).toBeOnTheScreen();
     expect(stats.getByLabelText('총 독서시간 1시간 30분')).toHaveTextContent('1시간 30분총 독서시간');
@@ -77,16 +84,16 @@ test('FR-06 S-62 11월에 3일 동안 2권을 1시간 30분 읽고 1권을 완�
     expect(stats.getByLabelText('읽은 책 2권')).toHaveTextContent('2권읽은 책');
 });
 
-test('FR-06 S-62 월간 통계는 제목 그대로 날짜별 기록 아래에 있어요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
-    const headers = screen.getAllByRole('header');
-    const dayRecords = headers.indexOf(screen.getByRole('header', { name: '11월 24일 기록' }));
-    expect(dayRecords).toBeGreaterThanOrEqual(0);
-    expect(headers.indexOf(screen.getByRole('header', { name: '2026년 11월 월간 통계' }))).toBeGreaterThan(dayRecords);
+test('FR-06 S-62 월간 통계는 제목 그대로 "M월 통계" 전환 버튼을 누르면 흰 카드에 보여요', async () => {
+    await renderStats('/calendar');
+    expect(screen.getByRole('tab', { name: '11월 통계' })).toBeSelected();
+    expect(statistics().getByRole('header', { name: '2026년 11월 월간 통계' })).toBeOnTheScreen();
+    expect(StyleSheet.flatten(screen.getByTestId('monthly-statistics').props.style))
+        .toMatchObject({ backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border, borderRadius: 18 });
 });
 
 test('FR-06 S-62 소설 1시간, 에세이 30분이면 소설 막대가 먼저이고 에세이 막대의 2배 길이예요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     const [first, second] = genreRows();
     expect(first).toHaveProp('accessibilityLabel', '소설/시, 1시간 0분');
     expect(second).toHaveProp('accessibilityLabel', '에세이, 30분');
@@ -97,7 +104,7 @@ test('FR-06 S-62 소설 1시간, 에세이 30분이면 소설 막대가 먼저�
 });
 
 test('FR-06 S-62 쪽수와 작가별 통계는 표시하지 않아요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     expect(statistics().queryByText(/쪽/, hidden)).toBeNull();
     expect(screen.queryByText('작가별')).toBeNull();
     expect(screen.queryByText('데미안 작가')).toBeNull();
@@ -106,7 +113,7 @@ test('FR-06 S-62 쪽수와 작가별 통계는 표시하지 않아요', async ()
 });
 
 test('FR-06 S-62 기록이 없는 달은 숫자가 0(총 독서시간 0분)이고 장르별 자리에만 "이 달에는 독서 기록이 없어요."가 한 번 보여요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar?date=2026-12-01' });
+    await renderStats('/calendar?date=2026-12-01');
     const stats = statistics();
     expect(stats.getByRole('header', { name: '2026년 12월 월간 통계' })).toBeOnTheScreen();
     expect(stats.getByLabelText('총 독서시간 0분')).toHaveTextContent('0분총 독서시간');
@@ -121,7 +128,7 @@ test('FR-06 S-62 기록이 없는 달은 숫자가 0(총 독서시간 0분)이�
 
 test('FR-06 S-62 삭제한 책의 기록은 요약 숫자와 장르별에 들어가지 않아요', async () => {
     repository.books.list.mockReturnValue([novel, { ...essay, deleted: true }]);
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     const stats = statistics();
     expect(stats.getByLabelText('총 독서시간 1시간 0분')).toBeOnTheScreen();
     expect(stats.getByLabelText('읽은 일수 2일')).toBeOnTheScreen();
@@ -132,7 +139,7 @@ test('FR-06 S-62 삭제한 책의 기록은 요약 숫자와 장르별에 들어
 test('FR-06 S-62 삭제한 책의 기록만 있는 달은 빈 달 안내가 한 번 나오고 숫자는 0이에요', async () => {
     repository.books.list.mockReturnValue([{ ...essay, deleted: true }]);
     repository.sessions.list.mockReturnValue([session('e1', 'essay', '2026-11-10', 1800)]);
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     expect(screen.getAllByText('이 달에는 독서 기록이 없어요.')).toHaveLength(1);
     expect(statistics().getByText('이 달에는 독서 기록이 없어요.')).toBeOnTheScreen();
     expect(statistics().getByLabelText('총 독서시간 0분')).toBeOnTheScreen();
@@ -140,7 +147,7 @@ test('FR-06 S-62 삭제한 책의 기록만 있는 달은 빈 달 안내가 한 
 });
 
 test('FR-06 S-62 요약 숫자와 장르 줄은 각각 한 요소로 읽고 막대는 보조 기술에서 숨겨요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     for (const label of ['총 독서시간 1시간 30분', '완독 1권', '읽은 일수 3일', '읽은 책 2권']) {
         expect(statistics().getByLabelText(label)).toHaveProp('accessible', true);
     }
@@ -156,7 +163,7 @@ test('FR-06 S-62 요약 숫자와 장르 줄은 각각 한 요소로 읽고 막�
 });
 
 test('FR-06 S-62 큰 글자에서도 숫자·라벨이 잘리지 않도록 줄 수와 높이를 고정하지 않고 좁으면 줄바꿈해요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     const stats = statistics();
     const item = stats.getByLabelText('총 독서시간 1시간 30분');
     const summary = StyleSheet.flatten(item.parent?.props.style);
@@ -173,7 +180,7 @@ test('FR-06 S-62 큰 글자에서도 숫자·라벨이 잘리지 않도록 줄 �
 });
 
 test('FR-06 S-62 막대는 테마 토큰 색(채움 text.muted, 배경 brand.sand)을 써요', async () => {
-    await renderRouter(routes, { initialUrl: '/calendar' });
+    await renderStats('/calendar');
     const [first] = genreRows();
     expect(StyleSheet.flatten(within(first).getByTestId('genre-bar-track', hidden).props.style))
         .toMatchObject({ backgroundColor: colors.brand.sand, flex: 1 });

@@ -9,6 +9,8 @@ import { colors } from '../../theme';
 import { COVER_TITLE_LINES } from '../DayCovers';
 
 jest.mock('../../db/client', () => ({ initializeDatabase: jest.fn() }));
+// #152 달 이동 버튼의 chevron 아이콘 글꼴을 테스트에서 불러오지 않는다.
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), isLoaded: () => true, loadAsync: jest.fn() }));
 
 const now = Date.parse('2026-11-02T00:00:00+09:00');
 const book: BookRecord = {
@@ -44,6 +46,44 @@ function hostParent(node: Node): Node {
     return parent;
 }
 
+/** #152 기록/통계 전환 버튼 */
+function tab(name: string) {
+    return screen.getByRole('tab', { name });
+}
+async function showStats(monthNumber = 11) {
+    await fireEvent.press(tab(`${monthNumber}월 통계`));
+}
+/** PanResponder가 읽는 touchHistory. 손가락 하나가 (prevX, prevY)에서 (x, y)로 time에 움직였다. */
+function touchHistory(prevX: number, x: number, time: number, y = 300, prevY = 300) {
+    return {
+        numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: time,
+        touchBank: [{
+            touchActive: true, startPageX: 200, startPageY: 300, startTimeStamp: 1,
+            currentPageX: x, currentPageY: y, currentTimeStamp: time,
+            previousPageX: prevX, previousPageY: prevY, previousTimeStamp: time - 1,
+        }],
+    };
+}
+/**
+ * 폭 320인 달력 카드를 옆으로 민다. 처음 claim만큼 움직였을 때(세로 claimDy) 카드가 제스처를 가져가는지 판정하고,
+ * 가져가면 dx만큼 duration(ms) 동안 더 움직인 뒤 손을 뗀다. 반환값은 카드가 제스처를 가져갔는지다.
+ */
+async function swipeCalendar(dx: number, { duration = 500, claimDy = 0 } = {}) {
+    const card = screen.getByTestId('calendar-card');
+    await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 400 } } }));
+    const handlers = () => screen.getByTestId('calendar-card').props;
+    const claim = Math.sign(dx) * 20;
+    const claimed: boolean = handlers().onMoveShouldSetResponderCapture({ touchHistory: touchHistory(200, 200 + claim, 10, 300 + claimDy) });
+    if (!claimed) return false;
+    await act(async () => {
+        handlers().onResponderGrant({ touchHistory: touchHistory(200, 200 + claim, 10) });
+        const end = touchHistory(200 + claim, 200 + claim + dx, 10 + duration);
+        handlers().onResponderMove({ touchHistory: end });
+        handlers().onResponderRelease({ touchHistory: end });
+    });
+    return true;
+}
+
 beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Date, 'now').mockReturnValue(now);
@@ -63,6 +103,7 @@ test('FR-05 S-60 로딩을 표시하고 빈 달에도 달력과 0 통계, 빈 �
     await act(async () => finish(prepared()));
     expect(screen.getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '11월 2일, 독서 기록 없음' })).toBeSelected();
+    await showStats();
     // 빈 달 안내는 S-62 장르별 자리에만 한 번 나온다(달력 바로 아래에는 없다).
     expect(screen.getAllByText('이 달에는 독서 기록이 없어요.')).toHaveLength(1);
     expect(within(screen.getByTestId('monthly-statistics')).getByText('이 달에는 독서 기록이 없어요.')).toBeOnTheScreen();
@@ -73,11 +114,17 @@ test('FR-05 S-60 로딩을 표시하고 빈 달에도 달력과 0 통계, 빈 �
     expect(screen.getByLabelText('읽은 책 0권')).toBeOnTheScreen();
 });
 
-test('FR-05 S-60 달력 가로 스크롤 내용이 화면 폭을 채우고 날짜 칸은 최소 44를 유지해요', async () => {
+test('FR-05 S-60 달력은 가로 스크롤 없이 흰 카드 안에서 폭을 채우고 날짜 칸은 최소 44를 유지해요', async () => {
     await renderRouter(routes, { initialUrl: '/calendar' });
-    const scroll = screen.getByLabelText('2026년 11월 독서 달력');
-    expect(scroll.props.horizontal).toBe(true);
-    expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ flexGrow: 1 });
+    const grid = screen.getByLabelText('2026년 11월 독서 달력');
+    expect(grid.props.horizontal).toBeUndefined();
+    const card = screen.getByTestId('calendar-card');
+    expect(StyleSheet.flatten(card.props.style)).toMatchObject({
+        backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border, borderRadius: 18, overflow: 'hidden',
+    });
+    // 월 제목·요일·날짜 칸이 모두 카드 안에 있다.
+    expect(within(card).getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
+    expect(within(card).getByText('일')).toBeOnTheScreen();
     // 요일 칸 → 요일 줄 → 달력 View 순으로 올라가 달력도 남은 폭을 채우는지 확인한다.
     const weekday = screen.getByText('일');
     expect(StyleSheet.flatten(weekday.props.style)).toMatchObject({ flex: 1, minWidth: 44 });
@@ -98,10 +145,12 @@ test('FR-05 FR-06 S-60 S-61 S-62 지정 날짜를 열고 날짜 선택과 월 �
     await renderRouter(routes, { initialUrl: '/calendar?date=2026-10-05' });
     expect(screen.getByRole('header', { name: '2026년 10월' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '10월 5일, 1권 읽음: 데미안' })).toBeSelected();
+    expect(tab('10월 5일 기록')).toBeSelected();
     // S-61: 같은 책의 타이머 10분과 직접 입력 20분은 한 줄의 30분이 된다.
     expect(screen.getAllByText('데미안')).toHaveLength(1);
     expect(within(screen.getByRole('button', { name: '데미안, 30분, 책 상세 보기' })).getByText('30분')).toBeOnTheScreen();
     expect(screen.queryByText('직접 입력한 기록')).toBeNull();
+    await showStats(10);
     // S-62: 10월은 5·6일 이틀, 데미안 1권을 30분 59초 읽었고 10월 31일에 완독했다. 쪽수와 작가는 표시하지 않는다.
     expect(screen.getByLabelText('총 독서시간 30분')).toBeOnTheScreen();
     expect(screen.getByLabelText('완독 1권')).toBeOnTheScreen();
@@ -112,12 +161,13 @@ test('FR-05 FR-06 S-60 S-61 S-62 지정 날짜를 열고 날짜 선택과 월 �
     expect(screen.queryByText('헤르만 헤세')).toBeNull();
     expect(screen.getByRole('button', { name: '10월 7일, 독서 기록 없음' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: '10월 6일, 1권 읽음: 데미안' }));
-    expect(screen.getByRole('header', { name: '10월 6일 기록' })).toBeOnTheScreen();
+    expect(tab('10월 6일 기록')).toBeSelected();
     expect(screen.getByRole('button', { name: '데미안, 59초, 책 상세 보기' })).toBeOnTheScreen();
     expect(screen.queryByText(/12:00/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '다음 달' }));
     expect(screen.getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '11월 6일, 독서 기록 없음' })).toBeSelected();
+    await showStats();
     expect(screen.getByLabelText('총 독서시간 1시간 0분')).toBeOnTheScreen();
     expect(screen.getByLabelText('완독 0권')).toBeOnTheScreen();
     expect(screen.getByLabelText('읽은 일수 1일')).toBeOnTheScreen();
@@ -157,6 +207,7 @@ test('NFR-04 FR-05 FR-06 S-60 기록 삭제와 변경을 구독하고 화면 종
     await act(async () => changed());
     expect(screen.getByRole('button', { name: '11월 2일, 독서 기록 없음' })).toBeSelected();
     expect(screen.queryByText('데미안')).toBeNull();
+    await showStats();
     expect(screen.getByLabelText('완독 0권')).toBeOnTheScreen();
     expect(screen.getByLabelText('읽은 책 0권')).toBeOnTheScreen();
     expect(screen.getByLabelText('총 독서시간 0분')).toBeOnTheScreen();
@@ -174,7 +225,7 @@ test('FR-05 S-60 초기화 오류와 읽기 오류에서 다시 시도할 수 �
     expect(screen.getByRole('alert')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: '다시 시도해 주세요' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('0분')).toBeOnTheScreen();
+    expect(tab('11월 2일 기록')).toBeSelected();
 });
 
 function coverBook(id: string, title: string, coverUrl: string | null): BookRecord {
@@ -245,7 +296,7 @@ test('FR-05 S-60 S-61 2권 읽은 날은 오래 읽은 책부터 두 표지를 �
     await fireEvent.press(screen.getByRole('button', { name }));
     expect(screen.getByRole('button', { name })).toBeSelected();
     expect(StyleSheet.flatten(screen.getByRole('button', { name }).props.style)).toMatchObject({ borderColor: colors.brand.espresso });
-    expect(screen.getByRole('header', { name: '11월 3일 기록' })).toBeOnTheScreen();
+    expect(tab('11월 3일 기록')).toBeSelected();
     expect(screen.getByText('오래 읽은 책')).toBeOnTheScreen();
     expect(screen.getByText('짧게 읽은 책')).toBeOnTheScreen();
 });
@@ -451,8 +502,8 @@ test('FR-05 S-61 각 줄 왼쪽에 책 앞표지가 보이고 표지가 없으�
     const photo = dayBookRow('사진 책', '20분');
     const image = within(photo).getByTestId('book-cover-image', hidden);
     expect(image.props.source.uri).toBe('https://cover.test/a.jpg');
-    // 홈(S-10)과 같은 66×99 표지
-    expect(StyleSheet.flatten(image.props.style)).toMatchObject({ width: 66, height: 99 });
+    // #152 기록 카드 안의 작은 2:3 표지(40×60)
+    expect(StyleSheet.flatten(image.props.style)).toMatchObject({ width: 40, height: 60 });
     // 표지 묶음이 가로 줄의 첫 자식이라 표지가 왼쪽, 제목·시간이 오른쪽이다.
     expect(StyleSheet.flatten(photo.props.style)).toMatchObject({ flexDirection: 'row' });
     expect(photo.children[0]).toBe(within(photo).getByTestId('day-book-cover', hidden));
@@ -526,10 +577,127 @@ test('FR-05 S-61 줄마다 버튼 역할과 "제목, 시간, 책 상세 보기" 
     expect(within(row).queryByText('소설/시')).toBeNull();
 });
 
-test('FR-05 S-61 기록이 없는 날은 제목 "N월 N일 기록"과 빈 상태 안내만 보여요', async () => {
+test('FR-05 S-61 기록이 없는 날은 "N월 N일 기록" 전환 버튼과 카드 안 빈 상태 안내만 보여요', async () => {
     repository.sessions.list.mockReturnValue([session('a1', '2026-11-03', 600)]);
     await renderRouter(routes, { initialUrl: '/calendar' });
-    expect(screen.getByRole('header', { name: '11월 2일 기록' })).toBeOnTheScreen();
-    expect(screen.getByText('이 날짜에는 독서 기록이 없어요.')).toBeOnTheScreen();
+    expect(tab('11월 2일 기록')).toBeSelected();
+    expect(within(screen.getByTestId('day-records')).getByText('이 날짜에는 독서 기록이 없어요.')).toBeOnTheScreen();
     expect(dayBookRows()).toHaveLength(0);
+});
+
+test('FR-05 S-60 달 이동 버튼은 월 제목 양옆의 지름 40 chip 동그라미이고 터치 영역은 44 이상이에요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    for (const name of ['이전 달', '다음 달']) {
+        const button = screen.getByRole('button', { name });
+        expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 });
+        const circle = within(button).getByTestId('month-button-circle');
+        expect(StyleSheet.flatten(circle.props.style)).toMatchObject({ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface.chip });
+    }
+    const header = screen.getByRole('header', { name: '2026년 11월' });
+    const row = hostParent(header);
+    expect(row.children.map(child => typeof child === 'string' ? child : child.props.accessibilityLabel ?? null))
+        .toEqual(['이전 달', null, '다음 달']);
+});
+
+test('FR-05 FR-06 S-61 S-62 기록/통계 전환은 처음 기록 쪽이고 한 번에 한 쪽만 보여요', async () => {
+    repository.sessions.list.mockReturnValue([session('a1', '2026-11-02', 600)]);
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    expect(tab('11월 2일 기록')).toBeSelected();
+    expect(tab('11월 통계')).not.toBeSelected();
+    expect(screen.getByTestId('day-records')).toBeOnTheScreen();
+    expect(screen.queryByTestId('monthly-statistics')).toBeNull();
+    await showStats();
+    expect(tab('11월 통계')).toBeSelected();
+    expect(tab('11월 2일 기록')).not.toBeSelected();
+    expect(screen.queryByTestId('day-records')).toBeNull();
+    expect(within(screen.getByTestId('monthly-statistics')).getByRole('header', { name: '2026년 11월 월간 통계' })).toBeOnTheScreen();
+    await fireEvent.press(tab('11월 2일 기록'));
+    expect(screen.getByRole('button', { name: '데미안, 10분, 책 상세 보기' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('monthly-statistics')).toBeNull();
+});
+
+test('FR-05 S-60 S-61 통계를 보다가 날짜를 누르면 그 날짜 기록 쪽으로 바뀌어요', async () => {
+    repository.sessions.list.mockReturnValue([session('a1', '2026-11-03', 600)]);
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    await showStats();
+    await fireEvent.press(screen.getByRole('button', { name: '11월 3일, 1권 읽음: 데미안' }));
+    expect(tab('11월 3일 기록')).toBeSelected();
+    expect(screen.queryByTestId('monthly-statistics')).toBeNull();
+    expect(screen.getByRole('button', { name: '데미안, 10분, 책 상세 보기' })).toBeOnTheScreen();
+});
+
+test('FR-05 S-60 전환 버튼은 선택된 쪽을 espresso 배경·camel 굵은 글자로 보이고 터치 44, 줄 수 제한이 없어요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    const selected = tab('11월 2일 기록');
+    const other = tab('11월 통계');
+    expect(StyleSheet.flatten(selected.props.style)).toMatchObject({ backgroundColor: colors.brand.espresso, minHeight: 44 });
+    expect(StyleSheet.flatten(other.props.style).backgroundColor).toBeUndefined();
+    const selectedText = within(selected).getByText('11월 2일 기록');
+    expect(StyleSheet.flatten(selectedText.props.style)).toMatchObject({ color: colors.brand.camel, fontFamily: 'NotoSansKR_700Bold' });
+    expect(StyleSheet.flatten(within(other).getByText('11월 통계').props.style)).toMatchObject({ color: colors.brand.espresso });
+    for (const text of [selectedText, within(other).getByText('11월 통계')]) expect(text.props.numberOfLines).toBeUndefined();
+    expect(StyleSheet.flatten(hostParent(selected).props.style)).toMatchObject({ backgroundColor: colors.surface.chip, borderRadius: 24 });
+});
+
+test('FR-05 S-61 기록 카드는 줄마다 표지·제목·"그날 읽은 시간"·오른쪽 큰 시간이 있고 줄 사이에 구분선이 있어요', async () => {
+    repository.books.list.mockReturnValue([coverBook('a', '첫 책', null), coverBook('b', '둘째 책', null)]);
+    repository.sessions.list.mockReturnValue([
+        session('a1', '2026-11-02', 1200, { bookId: 'a' }),
+        session('b1', '2026-11-02', 600, { bookId: 'b' }),
+    ]);
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    const records = screen.getByTestId('day-records');
+    expect(StyleSheet.flatten(records.props.style)).toMatchObject({ backgroundColor: colors.surface.card, borderColor: colors.line.border, borderRadius: 18 });
+    const [first, second] = within(records).getAllByRole('button');
+    expect(within(first).getByText('그날 읽은 시간')).toBeOnTheScreen();
+    const duration = within(first).getByText('20분');
+    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 18, textAlign: 'right' });
+    expect(first.children[first.children.length - 1]).toBe(duration);
+    expect(StyleSheet.flatten(first.props.style).borderTopWidth).toBeUndefined();
+    expect(StyleSheet.flatten(second.props.style)).toMatchObject({ borderTopColor: colors.line.border });
+    expect(StyleSheet.flatten(second.props.style).borderTopWidth).toBeGreaterThan(0);
+});
+
+test('FR-05 S-60 달력 카드를 왼쪽으로 충분히 밀면 다음 달, 선택 날짜는 버튼 이동과 같아요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar?date=2026-10-31' });
+    expect(await swipeCalendar(-120)).toBe(true);
+    expect(screen.getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
+    // 11월에는 31일이 없어 버튼과 같이 30일이 선택된다.
+    expect(screen.getByRole('button', { name: '11월 30일, 독서 기록 없음' })).toBeSelected();
+    expect(tab('11월 30일 기록')).toBeSelected();
+});
+
+test('FR-05 S-60 달력 카드를 오른쪽으로 충분히 밀면 이전 달이에요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    expect(await swipeCalendar(120)).toBe(true);
+    expect(screen.getByRole('header', { name: '2026년 10월' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '10월 2일, 독서 기록 없음' })).toBeSelected();
+});
+
+test('FR-05 S-60 짧게 천천히 밀면 넘어가지 않고 그 달 그대로예요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    expect(await swipeCalendar(-30, { duration: 600 })).toBe(true);
+    expect(screen.getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '11월 2일, 독서 기록 없음' })).toBeSelected();
+});
+
+test('FR-05 S-60 짧아도 빠르게 튕기면 달을 넘겨요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    expect(await swipeCalendar(-50, { duration: 50 })).toBe(true);
+    expect(screen.getByRole('header', { name: '2026년 12월' })).toBeOnTheScreen();
+});
+
+test('FR-05 S-60 세로 이동이 큰 움직임은 가져가지 않아 세로 스크롤이 그대로예요', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    expect(await swipeCalendar(-120, { claimDy: 30 })).toBe(false);
+    expect(screen.getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
+});
+
+test('FR-05 S-60 밀어서 달을 넘긴 뒤에도 날짜 탭은 그대로 동작해요', async () => {
+    repository.sessions.list.mockReturnValue([session('a1', '2026-12-03', 600)]);
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    await swipeCalendar(-120);
+    await fireEvent.press(screen.getByRole('button', { name: '12월 3일, 1권 읽음: 데미안' }));
+    expect(screen.getByRole('button', { name: '12월 3일, 1권 읽음: 데미안' })).toBeSelected();
+    expect(screen.getByRole('button', { name: '데미안, 10분, 책 상세 보기' })).toBeOnTheScreen();
 });

@@ -51,7 +51,9 @@ export function MonthlyStatistics({ title, stats }: { title: string; stats: Mont
 }
 
 const styles = StyleSheet.create({
-    statistics: { gap: spacing.lg, padding: spacing.lg, backgroundColor: colors.surface.sandSoft, borderRadius: radii.card },
+    // #152 S-60 기록/통계 전환의 통계 쪽. 기록 카드와 같은 흰 카드로 보여 준다.
+    statistics: { gap: spacing.lg, padding: spacing.lg, backgroundColor: colors.surface.card, borderWidth: 1,
+        borderColor: colors.line.border, borderRadius: radii.card },
     heading: { ...typography.title, color: colors.brand.espresso, flexShrink: 1 },
     subheading: { ...typography.titleSmall, color: colors.brand.espresso },
     section: { gap: spacing.md },
