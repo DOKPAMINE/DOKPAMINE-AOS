@@ -38,8 +38,9 @@ const testNow = Date.parse('2026-12-10T12:00:00+09:00');
 const hidden = { includeHiddenElements: true };
 const openBox = '감상 모음을 열어요';
 const openReport = '전체 글을 열어요';
-const reportNewLabel = '독후감 2, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일';
-const legacyLabel = '독후감 1, 처음 읽었을 때의 독후감이에요., 2026년 10월 1일';
+// #148 라운지의 쓴 때는 상대 시간이고, 올해면 "M. D."(스크린리더 "M월 D일")다.
+const reportNewLabel = '독후감 2, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 11월 25일';
+const legacyLabel = '독후감 1, 처음 읽었을 때의 독후감이에요., 10월 1일';
 const removedMessage = '삭제됐거나 비공개로 바뀐 감상이에요.';
 const offlineMessage = '인터넷에 연결되어 있지 않아요. 연결되면 다시 시도해 주세요.';
 const notFound = () => new ApiError('http', 'NOT_FOUND', '감상이 없어요.', 404);
@@ -276,7 +277,7 @@ test('#113 #148 S-76 독후감 카드는 "독후감 N"(쓴 순서) → 미리보
     await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
     const cards = await screen.findAllByTestId('lounge-report');
     expect(cards.map(card => texts(card).map(text => text.props.children)))
-        .toEqual([['독후감 2', reportNew.body, '2026. 11. 25.'], ['독후감 1', legacy.body, '2026. 10. 1.']]);
+        .toEqual([['독후감 2', reportNew.body, '11. 25.'], ['독후감 1', legacy.body, '10. 1.']]);
     expect(screen.getAllByHintText(openReport).map(labelOf)).toEqual([reportNewLabel, legacyLabel]);
     expect(screen.getByRole('button', { name: '독후감 1 추천하기, 추천 2개' })).toBeOnTheScreen();
     // 감상 화면과 같이 독후감 카드들만 얇은 테두리로 묶는다.
@@ -288,9 +289,9 @@ test('#148 S-76 쓴 시각을 주지 않는 구버전 서버면 번호 없이 "�
     await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
     const cards = await screen.findAllByTestId('lounge-report');
     expect(cards.map(card => texts(card).map(text => text.props.children)))
-        .toEqual([['독후감', reportNew.body], ['독후감', legacy.body, '2026. 10. 1.']]);
+        .toEqual([['독후감', reportNew.body], ['독후감', legacy.body, '10. 1.']]);
     expect(screen.queryByText(/^독후감 \d/)).toBeNull();
-    expect(screen.getByRole('button', { name: '2026년 10월 1일 독후감 추천하기, 추천 2개' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '10월 1일 독후감 추천하기, 추천 2개' })).toBeOnTheScreen();
 });
 
 // #124 S-71은 자동완성에서 고른 책 하나(query: 목록을 만든 검색어, bookKey, title)를 연다.
@@ -314,7 +315,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
     ];
     // S-71 박스는 책 제목 없이 닉네임 → 감상 → 날짜 → (#148) 그 사람 공개 감상의 좋아요 합계 순서로 읽는다.
     // 독자는 r1·r3·r5(각 2개)를 써서 6개다.
-    const readerBox = '독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감, 좋아요 6개';
+    const readerBox = '독자, 11월 25일에 쓴 독후감, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 좋아요 6개';
     const walkBox = '산책, 산책하며 읽은 책, 좋아요 9개';
     const otherBookBox = '다른 독자, 산책하며 읽은 책, 좋아요 99개';
     const oldRow = '데미안 · 옛 독자님의 감상 보기, 좋아요 0개';
@@ -355,7 +356,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
             expect(within(row).queryByTestId('book-cover-default')).toBeNull();
         }
         const readerText = within(screen.getByRole('button', { name: readerBox })).getByTestId('lounge-box-text');
-        expect(texts(readerText).map(text => text.props.children)).toEqual(['독자', r1.body, '2026. 11. 25.']);
+        expect(texts(readerText).map(text => text.props.children)).toEqual(['독자', '· 11. 25.', r1.body]);
         // 대표는 가장 최근에 쓴 독후감이고, 산책은 독후감이 없어 한줄평이다.
         expect(screen.queryByText(r3.body!)).toBeNull();
         expect(screen.queryByText(r5.oneLine!)).toBeNull();
@@ -412,6 +413,18 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(String(outline.props.children)).not.toBe(String(within(reader).getByTestId('lounge-box-likes-icon', hidden).props.children));
     });
 
+    test('#148 FR-08 S-71 사람 줄은 날짜 줄 대신 닉네임(+내 감상 칩) 줄 끝에 " · 상대 시간"을 작게 muted로 붙이고, 넘치면 시간만 다음 줄로 내려가요', async () => {
+        jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0],
+            reviews: [{ ...r1, mine: true, bodyWrittenAt: new Date(testNow - 2 * 3_600_000).toISOString() }] }]);
+        await renderRouter(routes, { initialUrl: s71(demianKey) });
+        const box = await screen.findByHintText(openBox);
+        const row = within(box).getByTestId('lounge-box-nickname');
+        expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+        expect(texts(row).map(text => text.props.children)).toEqual(['독자', '내 감상', '· 2시간 전']);
+        expect(styleOf(within(row).getByTestId('lounge-box-time'))).toMatchObject({ color: colors.text.muted });
+        expect(labelOf(box)).toBe(`독자, 내 감상, 2시간 전에 쓴 독후감, ${r1.body}, 좋아요 2개`);
+    });
+
     test('#148 FR-09 좋아요가 하나도 없는 사람 줄은 빈 하트(muted)와 0을 보여 주고 "좋아요 0개"로 읽어요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r2, likeCount: 0 }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
@@ -449,7 +462,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r1, mine: true }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const box = await screen.findByHintText(openBox);
-        expect(labelOf(box)).toBe('독자, 내 감상, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감, 좋아요 2개');
+        expect(labelOf(box)).toBe('독자, 내 감상, 11월 25일에 쓴 독후감, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 좋아요 2개');
         const nickname = within(box).getByTestId('lounge-box-nickname');
         expect(styleOf(nickname)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
         expect(texts(nickname)[0]).toHaveTextContent(/^독자$/);

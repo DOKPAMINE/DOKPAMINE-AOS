@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Text, View } from 'react-native';
 import { ApiError } from '../api/errors';
 import { Screen, StateView } from '../components';
-import { reportTitle, splitUserBookReviews, userBookReportNumbers, writtenDate } from '../domain/loungeRules';
+import { reportTitle, splitUserBookReviews, userBookReportNumbers, relativeWrittenTime } from '../domain/loungeRules';
 import { BookHeader } from '../reviews/BookHeader';
 import { NotePaper } from '../reviews/NotePaper';
 import { OneLineCard } from '../reviews/OneLineCard';
@@ -15,7 +15,7 @@ import { QueryError, removedReviewMessage } from './QueryState';
 
 /**
  * S-72 · FR-08, FR-09 감상 상세. #148 모양은 독후감 상세(S-50 하위)와 같다: 제목 줄 "독후감 N"과 오른쪽 추천(좋아요) 하트,
- * 책 정보 줄(작성자 닉네임 포함), 쓴 날짜(작게 muted), 노트 종이 안의 전체 글, 한줄평이 함께 든 예전 감상이면 그 아래 한줄평 인용 카드.
+ * 책 정보 줄(작성자 닉네임 포함), 쓴 때(#148 상대 시간, 작게 muted), 노트 종이 안의 전체 글, 한줄평이 함께 든 예전 감상이면 그 아래 한줄평 인용 카드.
  * 독후감 없이 한줄평만 있으면 제목이 "한줄평"이고 인용 카드만 보인다. 다른 사람 감상이라 수정·삭제 버튼은 없다.
  * 번호는 S-76에서 받아 둔 감상 모음으로 매기고(새로 요청하지 않는다), 모음이 없거나 쓴 시각을 모르면 번호 없이 "독후감"이다.
  */
@@ -40,7 +40,8 @@ export function ReviewDetailScreen({ id }: { id: string }) {
     const body = item.body?.trim() ? item.body : null;
     const number = body && siblings ? userBookReportNumbers(splitUserBookReviews(siblings).reports).get(item.id) : undefined;
     const title = body ? reportTitle(number) : '한줄평';
-    const date = body ? writtenDate(item.bodyWrittenAt) : null;
+    // #148 라운지는 쓴 때를 감상을 받은 시각 기준 상대 시간으로 보여 준다(내 감상 화면은 날짜 그대로).
+    const date = body ? relativeWrittenTime(item.bodyWrittenAt, result.dataUpdatedAt) : null;
     return (
         <Screen title={title} back={back}
             action={<View style={reviewStyles.iconActions}>

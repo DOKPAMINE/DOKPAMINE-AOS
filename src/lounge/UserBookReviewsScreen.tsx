@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/errors';
 import type { FeedItem } from '../api/types';
 import { Screen, StateView } from '../components';
-import { reportTitle, splitUserBookReviews, userBookReportNumbers, writtenDate } from '../domain/loungeRules';
+import { reportTitle, splitUserBookReviews, userBookReportNumbers, relativeWrittenTime } from '../domain/loungeRules';
 import { invalidateLikedBooks } from '../my/likedQueries';
 import { BookHeader } from '../reviews/BookHeader';
 import { OneLineCard } from '../reviews/OneLineCard';
@@ -62,11 +62,11 @@ export function UserBookReviewsScreen({ userBookId, backFallback = '/(tabs)/loun
                                 <BookHeader testID="user-book-header" header title={first.bookTitle} author={first.bookAuthor} coverUrl={first.coverUrl}
                                     byline={first.nickname} mine={first.mine} />
                                 {oneLines.length > 0 && <ReviewSection testID="one-line-section" title="한줄평">
-                                    {oneLines.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} />)}
+                                    {oneLines.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} now={result.dataUpdatedAt} />)}
                                 </ReviewSection>}
                                 {reports.length > 0 && <ReviewSection testID="report-section" title="독후감" count={reports.length}>
                                     <ReportGroup>
-                                        {reports.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} number={numbers.get(item.id)} report />)}
+                                        {reports.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} now={result.dataUpdatedAt} number={numbers.get(item.id)} report />)}
                                     </ReportGroup>
                                 </ReviewSection>}
                             </>}
@@ -79,15 +79,18 @@ export function UserBookReviewsScreen({ userBookId, backFallback = '/(tabs)/loun
  * 오른쪽 아래에 추천(좋아요) 하트를 둔다. 독후감 카드를 누르면 S-72 상세(전체 글)를 연다. 한줄평은 상세로 가지 않는다.
  * 한줄평과 독후감이 함께 든 예전 감상은 독후감에만 한 번 나오고, 상세에서 한줄평도 함께 보인다.
  */
-function LoungeReview({ item, userBookId, number, report = false }: {
-    item: FeedItem; userBookId: string; number?: number; report?: boolean;
+function LoungeReview({ item, userBookId, now, number, report = false }: {
+    item: FeedItem; userBookId: string;
+    /** #148 쓴 때를 상대 시간("3분 전", "어제", "11. 25.")으로 보여 줄 기준 시각(감상 모음을 받은 시각). */
+    now: number;
+    number?: number; report?: boolean;
 }) {
     const like = useReviewLike(item.id, loungeKeys.userBook(userBookId));
     const client = useQueryClient();
     const likeRemoved = isNotFound(like.error);
     // 좋아요가 404면 그 감상이 지워졌거나 비공개로 바뀌었다. 감상 모음과 라운지 목록을 다시 받아 남은 감상만 보여 준다.
     useEffect(() => { if (likeRemoved) void invalidateLoungeLists(client); }, [likeRemoved, client]);
-    const date = writtenDate(item.bodyWrittenAt);
+    const date = relativeWrittenTime(item.bodyWrittenAt, now);
     const title = reportTitle(number);
     const context = !report ? '한줄평' : number !== undefined || !date ? title : `${date.label} 독후감`;
     const accessory = likeRemoved ? undefined

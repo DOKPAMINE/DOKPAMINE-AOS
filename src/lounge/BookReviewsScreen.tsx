@@ -57,14 +57,16 @@ ${bookKey}`;
                     : result.isError ? <QueryError error={result.error} retry={() => { void result.refetch(); }} />
                         : result.isPending ? <StateView kind="loading" />
                             : !group ? <StateView kind="empty" message="아직 공개된 감상이 없어요" />
-                                : <BookGroup group={group} order={order} onOrderChange={setOrder} />}
+                                : <BookGroup group={group} order={order} onOrderChange={setOrder} now={result.dataUpdatedAt} />}
             </SearchDismissArea>
         </Screen>
     );
 }
 
-function BookGroup({ group, order, onOrderChange }: {
+function BookGroup({ group, order, onOrderChange, now }: {
     group: BookReviewGroup; order: ReviewBoxOrder; onOrderChange: (order: ReviewBoxOrder) => void;
+    /** #148 상대 시간의 기준 시각(목록을 받은 시각). */
+    now: number;
 }) {
     const cover = groupCover(group.reviews);
     // 사람의 책 하나가 박스 하나이므로 박스 수가 감상을 남긴 사람 수다.
@@ -91,7 +93,7 @@ function BookGroup({ group, order, onOrderChange }: {
                 </View>
             </View>
             {boxes.map(box => box.userBookId
-                ? <LoungeBox key={box.key} item={box.representative} showBook={false} likes={boxLikeTotal(box)} />
+                ? <LoungeBox key={box.key} item={box.representative} showBook={false} now={now} likes={boxLikeTotal(box)} />
                 : <ReviewRow key={box.key} item={box.representative} />)}
         </View>
     );

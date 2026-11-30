@@ -370,7 +370,9 @@ describe('#148 S-72 감상 상세·추천 하트', () => {
         expect(String(within(liked).getByTestId('like-icon', hidden).props.children)).not.toBe(outlineGlyph);
     });
 
-    test('다른 사람 독후감은 제목 줄 "독후감", 책 정보 줄(작성자 닉네임), 날짜, 노트 종이 본문, 한줄평 인용 카드 순서이고 수정·삭제가 없어요', async () => {
+    test('다른 사람 독후감은 제목 줄 "독후감", 책 정보 줄(작성자 닉네임), 쓴 때(상대 시간), 노트 종이 본문, 한줄평 인용 카드 순서이고 수정·삭제가 없어요', async () => {
+        // #148 감상을 받은 시각이 쓴 지 3시간 뒤면 "3시간 전"이다.
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-24T18:30:00Z'));
         jest.mocked(feedItem).mockResolvedValue({ ...item, coverUrl: null, bodyWrittenAt: '2026-11-24T15:30:00Z' });
         await renderRouter(routes, { initialUrl: '/lounge/review-1' });
         // 감상 모음을 받아 둔 적이 없으면 번호 없이 "독후감"이다.
@@ -378,7 +380,8 @@ describe('#148 S-72 감상 상세·추천 하트', () => {
         expect(within(screen.getByTestId('screen-header')).getByRole('button', { name: '추천하기, 추천 2개' })).toBeOnTheScreen();
         expect(within(screen.getByTestId('review-detail-book')).getByText('데미안')).toBeOnTheScreen();
         expect(screen.getByTestId('review-book-byline')).toHaveTextContent('독자');
-        expect(screen.getByLabelText('2026년 11월 25일')).toHaveTextContent('2026. 11. 25.');
+        expect(screen.getByLabelText('3시간 전')).toHaveTextContent('3시간 전');
+        expect(screen.queryByText('2026. 11. 25.')).toBeNull();
         expect(within(screen.getByTestId('note-paper')).getByText(item.body!)).toBeOnTheScreen();
         expect(within(screen.getByTestId('review-detail-one-line')).getByText(item.oneLine!)).toBeOnTheScreen();
         expect(screen.queryByRole('button', { name: /수정|삭제/ })).toBeNull();
