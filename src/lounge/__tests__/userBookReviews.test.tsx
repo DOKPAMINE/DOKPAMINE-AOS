@@ -725,3 +725,59 @@ describe('#113 S-70 S-76 『제목』 줄(BracketTitle)', () => {
         expect(isLoaded).toHaveBeenCalledWith('NotoSansKR_500Medium');
     });
 });
+
+describe('#148 FR-08 S-70 S-71 S-72 S-76 상대 시간 기준 시각', () => {
+    // 받은 시각을 모르는 캐시(dataUpdatedAt 0)를 넣고, 다시 받기는 끝나지 않게 해 그 캐시로 그린다.
+    const written = new Date(testNow - 5 * 60_000).toISOString();
+    const never = () => new Promise<never>(() => undefined);
+    const cache = (key: readonly unknown[], data: unknown) => client.setQueryData(key, data, { updatedAt: 0 });
+
+    test('S-70 받은 시각이 0이면 1970년이 아니라 화면을 그린 지금을 기준으로 "5분 전"이에요', async () => {
+        jest.mocked(feedList).mockImplementation(never);
+        cache(loungeKeys.feed, [{ ...reportNew, bodyWrittenAt: written }]);
+        expect(client.getQueryState(loungeKeys.feed)?.dataUpdatedAt).toBe(0);
+        await renderRouter(routes, { initialUrl: '/lounge' });
+        expect(await screen.findByText('· 5분 전')).toBeOnTheScreen();
+    });
+
+    test('S-71 받은 시각이 0이면 지금을 기준으로 "5분 전"이에요', async () => {
+        jest.mocked(searchBookReviews).mockImplementation(never);
+        cache(loungeKeys.books('데미안'), [{ bookKey: demianKey, bookTitle: '데미안', bookAuthor: '헤르만 헤세',
+            reviews: [{ ...reportNew, bodyWrittenAt: written }] }]);
+        await renderRouter(routes, { initialUrl: s71(demianKey) });
+        expect(await screen.findByText('· 5분 전')).toBeOnTheScreen();
+    });
+
+    test('S-76 받은 시각이 0이면 지금을 기준으로 "5분 전"이에요', async () => {
+        jest.mocked(feedUserBook).mockImplementation(never);
+        cache(loungeKeys.userBook('user-book-1'), [{ ...reportNew, bodyWrittenAt: written }]);
+        await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
+        expect(await screen.findByText('5분 전')).toBeOnTheScreen();
+    });
+
+    test('S-72 받은 시각이 0이면 지금을 기준으로 "5분 전"이에요', async () => {
+        jest.mocked(feedItem).mockImplementation(never);
+        cache(loungeKeys.item('review-new'), { ...reportNew, bodyWrittenAt: written });
+        await renderRouter(routes, { initialUrl: '/lounge/review-new' });
+        expect(await screen.findByText('5분 전')).toBeOnTheScreen();
+    });
+});
+
+describe('#148 S-72 독후감 번호는 S-76 감상 모음 캐시만 구독해요', () => {
+    test('캐시가 없으면 "독후감", 나중에 감상 모음이 캐시에 채워지면 새로 요청하지 않고 "독후감 2"로 바뀌어요', async () => {
+        await renderRouter(routes, { initialUrl: '/lounge/review-new' });
+        expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
+        await act(async () => { client.setQueryData(loungeKeys.userBook('user-book-1'), [reportNew, oneLine, legacy]); });
+        expect(await screen.findByRole('header', { name: '독후감 2' })).toBeOnTheScreen();
+        expect(feedUserBook).not.toHaveBeenCalled();
+    });
+
+    test('캐시가 있으면 처음부터 "독후감 2"이고, 감상 모음 목록을 무효로 해도 상세가 대신 다시 받지 않아요', async () => {
+        client.setQueryData(loungeKeys.userBook('user-book-1'), [reportNew, oneLine, legacy]);
+        await renderRouter(routes, { initialUrl: '/lounge/review-new' });
+        expect(await screen.findByRole('header', { name: '독후감 2' })).toBeOnTheScreen();
+        await act(async () => { await client.invalidateQueries({ queryKey: loungeKeys.userBook('user-book-1') }); });
+        expect(feedUserBook).not.toHaveBeenCalled();
+        expect(screen.getByRole('header', { name: '독후감 2' })).toBeOnTheScreen();
+    });
+});

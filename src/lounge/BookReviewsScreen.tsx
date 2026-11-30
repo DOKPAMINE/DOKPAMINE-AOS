@@ -7,7 +7,7 @@ import { boxLikeTotal, findBookGroup, groupCover, groupReviewBoxes, sortReviewBo
 import { BookHeader } from '../reviews/BookHeader';
 import { BookSearchField, SearchDismissArea, pickBookHint, type BookSearchFieldHandle, type SelectedBook } from './BookSearchField';
 import { LoungeBox } from './LoungeBox';
-import { useBookReviews } from './queries';
+import { useBookReviews, useRelativeTimeBase } from './queries';
 import { QueryError } from './QueryState';
 import { ReviewRow } from './ReviewRow';
 import { styles } from './styles';
@@ -32,6 +32,7 @@ const orders: { value: ReviewBoxOrder; label: string }[] = [
 export function BookReviewsScreen({ query, bookKey, title }: { query: string; bookKey: string; title: string }) {
     // 고른 책(bookKey) 없이 열리면 보여 줄 책이 없으므로 요청하지 않는다.
     const result = useBookReviews(bookKey ? query : '');
+    const now = useRelativeTimeBase(result.dataUpdatedAt);
     // 정렬은 고른 책에 묶어 둔다. 다른 책을 고르면 저장된 정렬이 다른 책의 것이므로 최신순으로 본다.
     const selection = `${query}
 ${bookKey}`;
@@ -57,7 +58,7 @@ ${bookKey}`;
                     : result.isError ? <QueryError error={result.error} retry={() => { void result.refetch(); }} />
                         : result.isPending ? <StateView kind="loading" />
                             : !group ? <StateView kind="empty" message="아직 공개된 감상이 없어요" />
-                                : <BookGroup group={group} order={order} onOrderChange={setOrder} now={result.dataUpdatedAt} />}
+                                : <BookGroup group={group} order={order} onOrderChange={setOrder} now={now} />}
             </SearchDismissArea>
         </Screen>
     );

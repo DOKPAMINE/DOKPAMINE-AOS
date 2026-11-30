@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { feedItem, feedList, feedUserBook, likeReview, searchBookReviews, unlikeReview } from '../api/endpoints';
 import { subscribeReviewsSynced } from '../sync/runtime';
@@ -93,6 +93,16 @@ export function refetchUserBookFeed(client: QueryClient, userBookId: string) {
  * #148 S-72: S-76에서 이미 받아 둔 감상 모음(캐시)만 읽는다. 새로 요청하지 않으므로 S-72를 바로 열었거나
  * userBookId가 없는 구버전 응답이면 undefined다(그러면 상세는 독후감 번호 없이 보인다).
  */
+/**
+ * #148 S-70·S-71·S-72·S-76 상대 시간의 기준 시각. 그 화면 조회의 dataUpdatedAt(받은 시각)이고,
+ * 아직 받은 적이 없거나 받은 시각을 모르는 캐시(0)면 화면을 처음 그린 시각을 쓴다.
+ * 렌더 중에 Date.now()를 부르지 않도록 처음 그린 시각은 한 번만 정해 둔다.
+ */
+export function useRelativeTimeBase(dataUpdatedAt: number): number {
+    const [mountedAt] = useState(() => Date.now());
+    return dataUpdatedAt > 0 ? dataUpdatedAt : mountedAt;
+}
+
 export function useCachedUserBookFeed(userBookId: string): FeedListResponse | undefined {
     return useQuery({ ...options, queryKey: loungeKeys.userBook(userBookId), enabled: false,
         queryFn: ({ signal }) => connected(() => feedUserBook(userBookId, signal)) }).data;

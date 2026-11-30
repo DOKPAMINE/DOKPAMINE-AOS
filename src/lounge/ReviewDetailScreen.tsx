@@ -10,7 +10,7 @@ import { NotePaper } from '../reviews/NotePaper';
 import { OneLineCard } from '../reviews/OneLineCard';
 import { reviewStyles } from '../reviews/styles';
 import { LikeButton } from './LikeButton';
-import { invalidateLoungeLists, useCachedUserBookFeed, useFeedItem, useReviewLike } from './queries';
+import { invalidateLoungeLists, useCachedUserBookFeed, useFeedItem, useRelativeTimeBase, useReviewLike } from './queries';
 import { QueryError, removedReviewMessage } from './QueryState';
 
 /**
@@ -21,6 +21,7 @@ import { QueryError, removedReviewMessage } from './QueryState';
  */
 export function ReviewDetailScreen({ id }: { id: string }) {
     const result = useFeedItem(id);
+    const now = useRelativeTimeBase(result.dataUpdatedAt);
     const like = useReviewLike(id);
     const item = result.data;
     const siblings = useCachedUserBookFeed(item?.userBookId ?? '');
@@ -41,7 +42,7 @@ export function ReviewDetailScreen({ id }: { id: string }) {
     const number = body && siblings ? userBookReportNumbers(splitUserBookReviews(siblings).reports).get(item.id) : undefined;
     const title = body ? reportTitle(number) : '한줄평';
     // #148 라운지는 쓴 때를 감상을 받은 시각 기준 상대 시간으로 보여 준다(내 감상 화면은 날짜 그대로).
-    const date = body ? relativeWrittenTime(item.bodyWrittenAt, result.dataUpdatedAt) : null;
+    const date = body ? relativeWrittenTime(item.bodyWrittenAt, now) : null;
     return (
         <Screen title={title} back={back}
             action={<View style={reviewStyles.iconActions}>

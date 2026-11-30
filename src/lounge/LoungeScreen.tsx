@@ -6,7 +6,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Screen, StateView } from '../components';
 import { colors, sizes } from '../theme';
 import { BookSearchField, SearchDismissArea, type BookSearchFieldHandle, type SelectedBook } from './BookSearchField';
-import { refetchFeed, useFeed } from './queries';
+import { refetchFeed, useFeed, useRelativeTimeBase } from './queries';
 import { QueryError } from './QueryState';
 import { LoungeBox } from './LoungeBox';
 import { styles } from './styles';
@@ -15,6 +15,7 @@ export function LoungeScreen() {
     const [query, setQuery] = useState('');
     const search = useRef<BookSearchFieldHandle>(null);
     const feed = useFeed();
+    const now = useRelativeTimeBase(feed.dataUpdatedAt);
     const client = useQueryClient();
     const [refreshing, setRefreshing] = useState(false);
     // #91: 탭으로 돌아올 때마다 최근 공개 감상을 서버에서 다시 받는다. 처음 열 때의 조회와는 겹치지 않는다.
@@ -54,7 +55,7 @@ export function LoungeScreen() {
                     : feed.isPending ? <StateView kind="loading" />
                         : feed.data.length === 0 ? <StateView kind="empty" message="아직 공개된 감상이 없어요" />
                             // #113: 박스는 사람의 책 하나다. 순서는 서버가 준 그대로 둔다.
-                            : feed.data.map(item => <LoungeBox key={item.userBookId ?? item.id} item={item} now={feed.dataUpdatedAt} />)}
+                            : feed.data.map(item => <LoungeBox key={item.userBookId ?? item.id} item={item} now={now} />)}
             </SearchDismissArea>
         </Screen>
     );

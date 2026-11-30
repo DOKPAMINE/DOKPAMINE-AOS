@@ -10,7 +10,7 @@ import { BookHeader } from '../reviews/BookHeader';
 import { OneLineCard } from '../reviews/OneLineCard';
 import { ReportCard, ReportGroup, ReviewSection } from '../reviews/ReportRow';
 import { LikeButton } from './LikeButton';
-import { invalidateLoungeLists, loungeKeys, refetchUserBookFeed, useReviewLike, useUserBookFeed } from './queries';
+import { invalidateLoungeLists, loungeKeys, refetchUserBookFeed, useReviewLike, useUserBookFeed, useRelativeTimeBase } from './queries';
 import { QueryError, removedReviewMessage } from './QueryState';
 
 const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -28,6 +28,7 @@ export function UserBookReviewsScreen({ userBookId, backFallback = '/(tabs)/loun
     userBookId: string; backFallback?: Href;
 }) {
     const result = useUserBookFeed(userBookId);
+    const now = useRelativeTimeBase(result.dataUpdatedAt);
     const client = useQueryClient();
     const [refreshing, setRefreshing] = useState(false);
     const removed = isNotFound(result.error);
@@ -62,11 +63,11 @@ export function UserBookReviewsScreen({ userBookId, backFallback = '/(tabs)/loun
                                 <BookHeader testID="user-book-header" header title={first.bookTitle} author={first.bookAuthor} coverUrl={first.coverUrl}
                                     byline={first.nickname} mine={first.mine} />
                                 {oneLines.length > 0 && <ReviewSection testID="one-line-section" title="한줄평">
-                                    {oneLines.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} now={result.dataUpdatedAt} />)}
+                                    {oneLines.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} now={now} />)}
                                 </ReviewSection>}
                                 {reports.length > 0 && <ReviewSection testID="report-section" title="독후감" count={reports.length}>
                                     <ReportGroup>
-                                        {reports.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} now={result.dataUpdatedAt} number={numbers.get(item.id)} report />)}
+                                        {reports.map(item => <LoungeReview key={item.id} item={item} userBookId={userBookId} now={now} number={numbers.get(item.id)} report />)}
                                     </ReportGroup>
                                 </ReviewSection>}
                             </>}
