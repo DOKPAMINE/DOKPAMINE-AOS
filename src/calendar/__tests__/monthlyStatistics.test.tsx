@@ -4,6 +4,7 @@ import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-lib
 import { StyleSheet } from 'react-native';
 
 import CalendarScreen from '../../../app/(tabs)/calendar';
+import { genreColor } from '../MonthlyStatistics';
 import { initializeDatabase } from '../../db/client';
 import type { BookRecord, SessionRecord } from '../../db/schema';
 import { colors } from '../../theme';
@@ -78,29 +79,45 @@ test('FR-06 S-62 11월에 3일 동안 2권을 1시간 30분 읽고 1권을 완�
     await renderStats('/calendar');
     const stats = statistics();
     expect(stats.getByRole('header', { name: '11월 독서 통계' })).toBeOnTheScreen();
-    expect(stats.getByLabelText('총 독서시간 1시간 30분')).toHaveTextContent('1시간 30분총 독서시간');
-    expect(stats.getByLabelText('완독 1권')).toHaveTextContent('1권완독');
-    expect(stats.getByLabelText('읽은 일수 3일')).toHaveTextContent('3일읽은 일수');
-    expect(stats.getByLabelText('읽은 책 2권')).toHaveTextContent('2권읽은 책');
+    expect(stats.getByLabelText('총 독서시간 1시간 30분')).toHaveTextContent(/총 독서시간1시간 30분$/);
+    expect(stats.getByLabelText('완독 1권')).toHaveTextContent(/1권완독$/);
+    expect(stats.getByLabelText('읽은 일수 3일')).toHaveTextContent(/3일읽은 일수$/);
+    expect(stats.getByLabelText('읽은 책 2권')).toHaveTextContent(/2권읽은 책$/);
 });
 
-test('FR-06 S-62 "M월 통계" 전환 버튼을 누르면 굵은 "M월 독서 통계" 제목과 2×2 sandSoft 칸이 흰 카드에 보여요', async () => {
+test('FR-06 S-62 "M월 통계" 전환 버튼을 누르면 굵은 "M월 독서 통계" 제목과 총 독서시간 상자·아이콘 세 칸이 흰 카드에 보여요', async () => {
     await renderStats('/calendar');
     expect(screen.getByRole('tab', { name: '11월 통계' })).toBeSelected();
-    expect(statistics().getByRole('header', { name: '11월 독서 통계' })).toBeOnTheScreen();
     expect(StyleSheet.flatten(screen.getByTestId('monthly-statistics').props.style))
         .toMatchObject({ backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border, borderRadius: 18 });
     expect(StyleSheet.flatten(statistics().getByRole('header', { name: '11월 독서 통계' }).props.style))
         .toMatchObject({ fontSize: 21, fontFamily: 'NotoSansKR_700Bold' });
-    for (const label of ['총 독서시간 1시간 30분', '완독 1권', '읽은 일수 3일', '읽은 책 2권']) {
-        const item = statistics().getByLabelText(label);
-        expect(StyleSheet.flatten(item.props.style)).toMatchObject({ backgroundColor: colors.surface.sandSoft, borderRadius: 14, flexBasis: '40%' });
+    // 총 독서시간: sandSoft 상자, 왼쪽 흰 동그라미(44) 시계 아이콘, 오른쪽 작은 라벨과 큰 medium 시간
+    const total = statistics().getByTestId('stats-total');
+    expect(StyleSheet.flatten(total.props.style)).toMatchObject({ backgroundColor: colors.surface.sandSoft, flexDirection: 'row' });
+    expect(StyleSheet.flatten(within(total).getByTestId('stats-total-icon', hidden).props.style))
+        .toMatchObject({ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface.card });
+    expect(StyleSheet.flatten(within(total).getByText('총 독서시간').props.style)).toMatchObject({ fontSize: 13, color: colors.text.muted });
+    expect(StyleSheet.flatten(within(total).getByText('1시간 30분').props.style)).toMatchObject({ fontSize: 21, fontFamily: 'NotoSansKR_500Medium' });
+    // 세 칸: 읽은 일수 / 읽은 책 / 완독 순서, 칸 사이 세로 구분선 2개, 배경 없음
+    const items = statistics().getAllByTestId('stats-item');
+    expect(items.map(item => item.props.accessibilityLabel)).toEqual(['읽은 일수 3일', '읽은 책 2권', '완독 1권']);
+    expect(statistics().getAllByTestId('stats-item-divider', hidden)).toHaveLength(2);
+    for (const item of items) {
+        const style = StyleSheet.flatten(item.props.style);
+        expect(style.backgroundColor).toBeUndefined();
+        expect(style).toMatchObject({ flex: 1, alignItems: 'center' });
+        expect(StyleSheet.flatten(within(item).getByTestId('stats-item-icon', hidden).props.style))
+            .toMatchObject({ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface.chip });
         const [value, name] = within(item).getAllByText(/.+/);
-        expect(StyleSheet.flatten(value.props.style)).toMatchObject({ fontSize: 21, fontFamily: 'NotoSansKR_700Bold' });
+        expect(StyleSheet.flatten(value.props.style)).toMatchObject({ fontSize: 18, fontFamily: 'NotoSansKR_500Medium' });
         expect(StyleSheet.flatten(name.props.style)).toMatchObject({ fontSize: 13, color: colors.text.muted });
     }
-    expect(StyleSheet.flatten(statistics().getByRole('header', { name: '장르별' }).props.style)).toMatchObject({ fontFamily: 'NotoSansKR_700Bold' });
-    expect(StyleSheet.flatten(genreRows()[0].parent?.props.style)).toMatchObject({ gap: 8 });
+    expect(statistics().getByTestId('stats-divider', hidden)).toBeTruthy();
+    expect(StyleSheet.flatten(statistics().getByRole('header', { name: '장르별' }).props.style)).toMatchObject({ fontFamily: 'NotoSansKR_500Medium' });
+    expect(StyleSheet.flatten(genreRows()[0].parent?.props.style)).toMatchObject({ gap: 12 });
+    // 예전 2×2 베이지 칸은 없다.
+    expect(StyleSheet.flatten(items[0].parent?.props.style).flexWrap).toBeUndefined();
 });
 
 test('FR-06 S-62 소설 1시간, 에세이 30분이면 소설 막대가 먼저이고 에세이 막대의 2배 길이예요', async () => {
@@ -127,7 +144,7 @@ test('FR-06 S-62 기록이 없는 달은 숫자가 0(총 독서시간 0분)이�
     await renderStats('/calendar?date=2026-12-01');
     const stats = statistics();
     expect(stats.getByRole('header', { name: '12월 독서 통계' })).toBeOnTheScreen();
-    expect(stats.getByLabelText('총 독서시간 0분')).toHaveTextContent('0분총 독서시간');
+    expect(stats.getByLabelText('총 독서시간 0분')).toHaveTextContent(/총 독서시간0분$/);
     expect(stats.queryByText('0초')).toBeNull();
     expect(stats.getByLabelText('완독 0권')).toBeOnTheScreen();
     expect(stats.getByLabelText('읽은 일수 0일')).toBeOnTheScreen();
@@ -173,28 +190,40 @@ test('FR-06 S-62 요약 숫자와 장르 줄은 각각 한 요소로 읽고 막�
     }
 });
 
-test('FR-06 S-62 큰 글자에서도 숫자·라벨이 잘리지 않도록 줄 수와 높이를 고정하지 않고 좁으면 줄바꿈해요', async () => {
+test('FR-06 S-62 큰 글자에서도 숫자·라벨이 잘리지 않도록 줄 수와 높이를 고정하지 않아요', async () => {
     await renderStats('/calendar');
     const stats = statistics();
-    const item = stats.getByLabelText('총 독서시간 1시간 30분');
-    const summary = StyleSheet.flatten(item.parent?.props.style);
-    expect(summary).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-    // 한 칸 최소 폭 132(44 × 3): 휴대폰 폭에서는 2×2, 넓으면 한 줄에 4개
-    expect(StyleSheet.flatten(item.props.style)).toMatchObject({ flexGrow: 1, minWidth: 132 });
-    for (const node of [item, ...genreRows()]) {
+    const nodes = [stats.getByTestId('stats-total'), ...stats.getAllByTestId('stats-item'), ...genreRows()];
+    for (const node of nodes) {
         expect(StyleSheet.flatten(node.props.style).height).toBeUndefined();
-        for (const text of within(node).queryAllByText(/.+/, hidden)) {
+        // 아이콘 글리프(보조 기술에서 숨김)는 빼고 글자만 확인한다.
+        for (const text of within(node).queryAllByText(/.+/)) {
             expect(text.props.numberOfLines).toBeUndefined();
             expect(text.props.allowFontScaling).not.toBe(false);
         }
     }
+    // 장르 위 줄은 큰 글자에서 시간이 다음 줄로 내려간다.
+    const line = within(genreRows()[0]).getByText('소설/시').parent;
+    expect(StyleSheet.flatten(line?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
 });
 
-test('FR-06 S-62 막대는 테마 토큰 색(채움 text.muted, 배경 brand.sand)을 써요', async () => {
+test('FR-06 S-62 장르 점·막대는 많이 읽은 순서대로 장르 보조 토큰 색이고 막대 배경은 chip, 카드 폭 전체예요', async () => {
     await renderStats('/calendar');
-    const [first] = genreRows();
-    expect(StyleSheet.flatten(within(first).getByTestId('genre-bar-track', hidden).props.style))
-        .toMatchObject({ backgroundColor: colors.brand.sand, flex: 1 });
-    expect(StyleSheet.flatten(within(first).getByTestId('genre-bar-fill', hidden).props.style))
-        .toMatchObject({ backgroundColor: colors.text.muted });
+    const rows = genreRows();
+    const expected = [colors.genre.first, colors.genre.second];
+    rows.forEach((row, index) => {
+        expect(StyleSheet.flatten(within(row).getByTestId('genre-dot', hidden).props.style))
+            .toMatchObject({ width: 8, height: 8, backgroundColor: expected[index] });
+        expect(StyleSheet.flatten(within(row).getByTestId('genre-bar-fill', hidden).props.style))
+            .toMatchObject({ backgroundColor: expected[index], minWidth: 6 });
+        expect(StyleSheet.flatten(within(row).getByTestId('genre-bar-track', hidden).props.style))
+            .toMatchObject({ backgroundColor: colors.surface.chip, width: '100%', height: 6 });
+        expect(StyleSheet.flatten(within(row).getByText(/분$/).props.style)).toMatchObject({ color: colors.text.muted });
+    });
+});
+
+test('FR-06 S-62 장르가 5개를 넘으면 장르 색을 처음부터 반복해요', () => {
+    const palette = Object.values(colors.genre);
+    expect(palette).toHaveLength(5);
+    expect([0, 1, 2, 3, 4, 5, 6].map(genreColor)).toEqual([...palette, palette[0], palette[1]]);
 });

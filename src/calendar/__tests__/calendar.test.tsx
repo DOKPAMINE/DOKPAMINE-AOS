@@ -659,7 +659,7 @@ test('FR-05 S-61 기록 카드는 줄마다 표지·제목·저자(1줄 말줄�
     expect(author.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
     expect(StyleSheet.flatten(author.props.style)).toMatchObject({ color: colors.text.muted });
     const duration = within(first).getByText('20분');
-    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 18, textAlign: 'right' });
+    expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 16, fontFamily: 'NotoSansKR_500Medium', textAlign: 'right' });
     expect(first.children[first.children.length - 1]).toBe(duration);
     expect(StyleSheet.flatten(first.props.style).borderTopWidth).toBeUndefined();
     expect(StyleSheet.flatten(second.props.style)).toMatchObject({ borderTopColor: colors.line.border });

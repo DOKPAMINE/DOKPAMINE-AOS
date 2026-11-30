@@ -229,6 +229,7 @@ const styles = StyleSheet.create({
     dayBook: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
     dayBookDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line.border },
     dayBookText: { flex: 1, gap: spacing.xs },
-    dayBookDuration: { ...typography.title, fontFamily: fontFamilies.bold, color: colors.brand.espresso, flexShrink: 0, textAlign: 'right' },
+    // #152 오른쪽 읽은 시간은 titleSmall(16 medium)이다.
+    dayBookDuration: { ...typography.titleSmall, color: colors.brand.espresso, flexShrink: 0, textAlign: 'right' },
     pressed: { opacity: 0.6 },
 });
