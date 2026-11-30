@@ -373,9 +373,9 @@ test('FR-09 S-80 표지가 없으면 미리보기와 전체 목록에 책 아이
         // MaterialCommunityIcons "book-outline" 글리프(985956)를 그린다.
         expect(within(box).getByTestId('liked-cover-icon', hidden)).toHaveTextContent(String.fromCodePoint(985956));
     }
-    // 미리보기(33dp)와 전체 목록(44dp) 모두 BookCover와 같은 2:3 비율이다.
+    // 미리보기는 40×56(마이 S-80 줄 표지), 전체 목록은 BookCover와 같은 2:3 비율(44dp)이다.
     const sizes = boxes.map(box => StyleSheet.flatten(box.props.style)).map(style => `${style.width}x${style.height}`).sort();
-    expect(sizes).toEqual(['33x50', '44x66']);
+    expect(sizes).toEqual(['40x56', '44x66']);
     expect(screen.queryAllByTestId('book-cover-default', hidden)).toHaveLength(0);
 });
 
