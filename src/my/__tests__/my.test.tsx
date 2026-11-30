@@ -2,7 +2,7 @@ import { preloadReactNative } from '../../__tests__/preloadReactNative';
 
 import { router, Slot } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
-import { Alert, AppState, Linking, StyleSheet, Text, type AppStateStatus } from 'react-native';
+import { Alert, AppState, Dimensions, Linking, StyleSheet, Text, type AppStateStatus } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import Storage from 'expo-sqlite/kv-store';
 import { Camera } from 'expo-camera';
@@ -160,7 +160,7 @@ test('FR-10 S-80 닉네임과 누적 기록(총 독서시간·읽은 책·완독
     repository.sessions.softDelete(nthSessionId(2));
     await renderRouter(routes, { initialUrl: '/my' });
     expect(await screen.findByText('책산책님')).toBeOnTheScreen();
-    expect(await screen.findByRole('header', { name: '지금까지' })).toBeOnTheScreen();
+    expect(await screen.findByText('지금까지')).toBeOnTheScreen();
     expect(screen.getByLabelText('총 독서시간 1시간 40분')).toBeOnTheScreen();
     expect(screen.getByLabelText('읽은 책 2권')).toBeOnTheScreen();
     expect(screen.getByLabelText('완독 1권')).toBeOnTheScreen();
@@ -170,7 +170,7 @@ test('FR-10 S-80 닉네임과 누적 기록(총 독서시간·읽은 책·완독
 
 test('FR-10 S-80 설정은 제목 오른쪽 아이콘 버튼(44dp 이상, 역할·라벨 "설정")으로 열고 글자 버튼은 없어요', async () => {
     await renderRouter(routes, { initialUrl: '/my' });
-    await screen.findByRole('header', { name: '지금까지' });
+    await screen.findByText('지금까지');
     const settings = screen.getByRole('button', { name: '설정' });
     expect(settings).toBe(screen.getByTestId('my-settings'));
     expect(screen.queryByText('설정')).toBeNull();
@@ -191,30 +191,72 @@ test('FR-10 S-80 닉네임과 연속 독서일은 한 카드에 있고 연속일
     expect(streak).toHaveProp('accessibilityLabel', '1일 연속 독서 중, 최고 기록 1일');
     expect(within(streak).getByText('1일 연속 독서 중')).toBeOnTheScreen();
     expect(within(streak).getByText('최고 기록 1일')).toBeOnTheScreen();
-    // 최고 기록 글자는 typography.body(16)로 위 줄(typography.heading 21)보다 작다.
+    // 연속일은 굵게(typography.heading), 최고 기록은 작은 typography.bodySmall에 보조 글자색이다.
     const best = StyleSheet.flatten(within(streak).getByTestId('streak-best').props.style);
     const title = StyleSheet.flatten(within(streak).getByText('1일 연속 독서 중').props.style);
-    expect(best).toMatchObject({ fontSize: typography.body.fontSize, fontFamily: typography.body.fontFamily, color: colors.text.muted });
+    expect(title.fontFamily).toBe(typography.heading.fontFamily);
+    expect(best).toMatchObject({ fontSize: typography.bodySmall.fontSize, fontFamily: typography.bodySmall.fontFamily, color: colors.text.muted });
     expect(best.fontSize).toBeLessThan(title.fontSize as number);
+    // 불꽃은 chip 바탕 동그라미(지름 36 이상) 안에 있고 글자는 그 오른쪽이다.
+    expect(StyleSheet.flatten(streak.props.style).flexDirection).toBe('row');
+    const circle = StyleSheet.flatten(screen.getByTestId('streak-circle', hidden).props.style);
+    expect(circle.backgroundColor).toBe(colors.surface.chip);
+    expect(circle.width).toBeGreaterThanOrEqual(36);
+    expect(circle.borderRadius).toBe((circle.width as number) / 2);
     const icon = screen.getByTestId('streak-icon', hidden);
     expect(icon).toHaveProp('accessibilityElementsHidden', true);
     expect(icon).toHaveProp('importantForAccessibility', 'no-hide-descendants');
 });
 
-test('FR-10 S-80 누적 숫자 3개는 각각 한 요소로 읽고 칸 사이에 구분선 2개가 있어요', async () => {
-    await renderRouter(routes, { initialUrl: '/my' });
-    await screen.findByRole('header', { name: '지금까지' });
-    const card = screen.getByTestId('my-section-totals');
-    expect(['총 독서시간 1시간 30분', '읽은 책 1권', '완독 1권'].map(label => within(card).getByLabelText(label))).toHaveLength(3);
-    expect(within(card).getAllByTestId('summary-divider', hidden)).toHaveLength(2);
+describe('FR-10 S-80 "나의 독서" 카드 배치', () => {
+    const window = Dimensions.get('window');
+    const setFontScale = async (fontScale: number) => { await act(async () => { Dimensions.set({ window: { ...window, fontScale } }); }); };
+    afterEach(async () => { await setFontScale(window.fontScale); });
+
+    test('FR-10 S-80 "지금까지" 아래 총 독서시간은 큰 숫자와 "읽었어요"가 한 줄(기준선 맞춤)이고 camel 밑줄이 있어요', async () => {
+        await setFontScale(1);
+        await renderRouter(routes, { initialUrl: '/my' });
+        const totals = await screen.findByTestId('my-section-totals');
+        const total = within(totals).getByLabelText('총 독서시간 1시간 30분');
+        expect(within(total).getByText('지금까지')).toBeOnTheScreen();
+        expect(within(total).getByText('읽었어요')).toBeOnTheScreen();
+        expect(StyleSheet.flatten(within(total).getByText('1시간 30분').props.style)).toMatchObject(typography.stat);
+        expect(StyleSheet.flatten(within(total).getByTestId('total-line').props.style)).toMatchObject({ flexDirection: 'row', alignItems: 'baseline' });
+        expect(StyleSheet.flatten(within(total).getByTestId('total-underline', hidden).props.style)).toMatchObject({ backgroundColor: colors.brand.camel, height: 4, width: 40 });
+        // 안쪽 베이지 칸과 세로 구분선 3칸 모양은 없다.
+        expect(screen.queryAllByTestId('summary-divider', hidden)).toHaveLength(0);
+    });
+
+    test('FR-10 S-80 읽은 책·완독은 가로로 나란한 sandSoft 타일 2개이고 각각 한 요소로 읽어요', async () => {
+        await setFontScale(1);
+        await renderRouter(routes, { initialUrl: '/my' });
+        const tiles = await screen.findByTestId('summary-tiles');
+        expect(StyleSheet.flatten(tiles.props.style).flexDirection).toBe('row');
+        const items = within(tiles).getAllByTestId('summary-tile');
+        expect(items.map(item => item.props.accessibilityLabel)).toEqual(['읽은 책 1권', '완독 1권']);
+        const style = StyleSheet.flatten(items[0].props.style);
+        expect(style).toMatchObject({ backgroundColor: colors.surface.sandSoft, flexDirection: 'row' });
+        expect(style.minHeight).toBeGreaterThanOrEqual(sizes.minTouch);
+        expect(within(items[1]).getByText('1권')).toBeOnTheScreen();
+    });
+
+    test('FR-10 S-80 글자를 크게 하면 "읽었어요"가 다음 줄로 가고 타일은 세로로 쌓여요', async () => {
+        await setFontScale(2);
+        await renderRouter(routes, { initialUrl: '/my' });
+        const tiles = await screen.findByTestId('summary-tiles');
+        expect(StyleSheet.flatten(tiles.props.style).flexDirection).not.toBe('row');
+        expect(StyleSheet.flatten(screen.getByTestId('total-line').props.style).flexDirection).toBe('column');
+        expect(within(tiles).getAllByTestId('summary-tile').map(item => StyleSheet.flatten(item.props.style).flex)).toEqual([undefined, undefined]);
+    });
 });
 
-test('FR-10 S-80 "나의 독서" 카드 제목과 안쪽 칸 제목은 header 역할이고 지금까지 칸이 카드 안에 있어요', async () => {
+test('FR-10 S-80 "나의 독서"·"전체 장르별"은 header 역할이고 지금까지 기록과 장르 그래프가 한 카드 안에 있어요', async () => {
     await renderRouter(routes, { initialUrl: '/my' });
     const reading = await screen.findByTestId('my-reading');
     expect(within(reading).getByRole('header', { name: '나의 독서' })).toBeOnTheScreen();
-    expect(within(reading).getByRole('header', { name: '지금까지' })).toBeOnTheScreen();
-    expect(within(reading).getByRole('header', { name: '장르별' })).toBeOnTheScreen();
+    expect(within(reading).getByText('지금까지')).toBeOnTheScreen();
+    expect(within(reading).getByRole('header', { name: '전체 장르별' })).toBeOnTheScreen();
+    expect(within(reading).getByTestId('my-reading-divider', hidden)).toBeOnTheScreen();
     expect(within(within(reading).getByTestId('my-section-totals')).getByLabelText('총 독서시간 1시간 30분')).toBeOnTheScreen();
     expect(within(within(reading).getByTestId('my-section-genres')).getByLabelText('소설/시, 1권')).toBeOnTheScreen();
 });
@@ -224,7 +266,7 @@ test('FR-10 S-80 "이번 달 독서" 카드와 "전송 대기"·"동기화 상�
     repository.quotes.save({ id: quoteId, bookId, text: '문장', page: null, memo: null });
     repository.quotes.softDelete(quoteId);
     await renderRouter(routes, { initialUrl: '/my' });
-    await screen.findByRole('header', { name: '지금까지' });
+    await screen.findByText('지금까지');
     expect(screen.queryByText('이번 달 독서')).toBeNull();
     expect(screen.queryByText(/전송 대기/)).toBeNull();
     expect(screen.queryByText('동기화 상태')).toBeNull();
@@ -303,14 +345,14 @@ describe('FR-10 S-80 연속 독서일과 장르별 막대', () => {
         await renderRouter(routes, { initialUrl: '/my' });
         const rows = await screen.findAllByTestId('genre-legend-item');
         expect(rows.map(row => row.props.accessibilityLabel)).toEqual(['소설/시, 3권', '에세이, 1권']);
-        // "지금까지"와 "장르별"은 같은 "나의 독서" 카드 안의 서로 다른 칸이다.
+        // "지금까지"와 "전체 장르별"은 같은 "나의 독서" 카드 안의 서로 다른 묶음이다.
         const reading = screen.getByTestId('my-reading');
         const totals = within(reading).getByTestId('my-section-totals');
         const genres = within(reading).getByTestId('my-section-genres');
         expect(totals).not.toBe(genres);
-        expect(within(totals).getByRole('header', { name: '지금까지' })).toBeOnTheScreen();
+        expect(within(totals).getByText('지금까지')).toBeOnTheScreen();
         expect(within(totals).queryByTestId('genre-legend-item')).toBeNull();
-        expect(within(genres).getByRole('header', { name: '장르별' })).toBeOnTheScreen();
+        expect(within(genres).getByRole('header', { name: '전체 장르별' })).toBeOnTheScreen();
         expect(within(genres).getByTestId('genre-chart')).toBeOnTheScreen();
         expect(within(rows[0]).getByText('3권')).toBeOnTheScreen();
         expect(within(rows[1]).getByText('1권')).toBeOnTheScreen();
@@ -331,7 +373,7 @@ describe('FR-10 S-80 연속 독서일과 장르별 막대', () => {
         expect(screen.getByLabelText('읽은 책 0권')).toBeOnTheScreen();
         expect(screen.getByLabelText('완독 0권')).toBeOnTheScreen();
         expect(screen.queryAllByTestId('genre-legend-item', hidden)).toHaveLength(0);
-        expect(screen.queryByRole('header', { name: '장르별' })).toBeNull();
+        expect(screen.queryByRole('header', { name: '전체 장르별' })).toBeNull();
         // 빈 상태에서도 "나의 독서" 카드 안에 "지금까지" 칸과 안내가 있고 장르별 칸은 없다.
         const reading = screen.getByTestId('my-reading');
         expect(within(reading).getByTestId('my-section-totals')).toBeOnTheScreen();
@@ -554,15 +596,34 @@ describe('#132 FR-09 S-80 좋아요한 감상 미리보기', () => {
         expect(await screen.findByText('하늘님 외 1명')).toBeOnTheScreen();
         expect(within(screen.getByTestId('my-liked-row')).getByText('어린 왕자')).toBeOnTheScreen();
         expect(likedBooks).toHaveBeenCalledWith({ size: 3 }, expect.anything());
-        // "나의 독서" 카드 안 칸이고 제목은 header 역할이다.
-        const reading = screen.getByTestId('my-reading');
-        expect(within(reading).getByRole('header', { name: '좋아요한 감상' })).toBeOnTheScreen();
-        expect(within(reading).getByTestId('my-section-liked')).toBeOnTheScreen();
-        const row = within(section()).getByRole('button', { name: '어린 왕자, 하늘님 외 1명, 좋아요한 감상 전체 보기' });
+        // "나의 독서" 카드 밖 섹션이고 제목은 header 역할이다.
+        expect(within(screen.getByTestId('my-reading')).queryByTestId('my-section-liked')).toBeNull();
+        expect(within(section()).getByRole('header', { name: '좋아요한 감상' })).toBeOnTheScreen();
+        const row = within(section()).getByRole('button', { name: '어린 왕자, 하늘님 외 1명, 좋아요 3개, 좋아요한 감상 전체 보기' });
         expect(pressStyle(row).minHeight).toBeGreaterThanOrEqual(44);
         await fireEvent.press(row);
         expect(await screen.findByText('좋아요한 감상 목록 화면')).toBeOnTheScreen();
         expect(screen).toHavePathname('/liked-reviews');
+    });
+
+    test('FR-09 S-80 줄은 흰 카드 안에서 얇은 구분선으로 나뉘고 표지 40×56(테두리)·제목 1줄(medium)·닉네임(muted)·채운 하트(state.error)와 개수가 있어요', async () => {
+        const star: LikedBookGroup = { ...prince, bookKey: 'isbn:star', bookTitle: '별을 쫓는 아이', people: [person('달님', 1)] };
+        jest.mocked(likedBooks).mockResolvedValue({ items: [prince, star], nextCursor: null });
+        await renderRouter(routes, { initialUrl: '/my' });
+        const rows = await within(await screen.findByTestId('my-liked-card')).findAllByTestId('my-liked-row');
+        expect(rows).toHaveLength(2);
+        expect(within(section()).getAllByTestId('my-liked-divider', hidden)).toHaveLength(1);
+        expect(StyleSheet.flatten(screen.getByTestId('my-liked-card').props.style)).toMatchObject({ backgroundColor: colors.surface.card });
+        expect(pressStyle(rows[0])).toMatchObject({ paddingHorizontal: spacing.md, flexDirection: 'row' });
+        const title = within(rows[0]).getByText('어린 왕자');
+        expect(title).toHaveProp('numberOfLines', 1);
+        expect(StyleSheet.flatten(title.props.style).fontFamily).toBe(typography.titleSmall.fontFamily);
+        expect(StyleSheet.flatten(within(rows[0]).getByText('하늘님 외 1명').props.style).color).toBe(colors.text.muted);
+        const cover = StyleSheet.flatten(within(rows[0]).getByTestId('liked-cover-default', hidden).props.style);
+        expect(cover).toMatchObject({ width: 40, height: 56, borderWidth: 1, borderColor: colors.line.border });
+        expect(StyleSheet.flatten(within(rows[0]).getByTestId('my-liked-count-icon', hidden).props.style)).toMatchObject({ color: colors.state.error });
+        expect(within(rows[0]).getByText('3', hidden)).toBeOnTheScreen();
+        expect(within(rows[1]).getByText('1', hidden)).toBeOnTheScreen();
     });
 
     test('FR-09 S-80 제목 오른쪽 "전체 보기"는 버튼 역할·라벨과 44dp 이상이고 누르면 전체 목록이 열려요', async () => {
