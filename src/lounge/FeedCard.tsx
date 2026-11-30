@@ -4,6 +4,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import type { FeedItem } from '../api/types';
 import { loungeBoxLabel, relativeWrittenTime } from '../domain/loungeRules';
 import { LikedCover } from '../my/LikedCover';
+import { Avatar } from '../components';
 import { Chip, mineChipText } from '../reviews/Chip';
 import { reviewStyles } from '../reviews/styles';
 import { colors, sizes } from '../theme';
@@ -14,7 +15,7 @@ export const FEED_COVER = { width: 22, height: 30 } as const;
 
 /**
  * #156 S-70 최근 공개 감상 카드(SNS 글 모양). 사람의 책 하나가 카드 하나이고 내용은 대표 감상이다.
- * 1줄: 닉네임(medium) + 내 감상이면 "내 감상" 칩 + " · 상대 시간"(작게 muted). 큰 글자에서 넘치면 다음 줄로 내려간다.
+ * 1줄: 프로필 동그라미(Avatar, 장식) + 닉네임(medium) + 내 감상이면 "내 감상" 칩 + " · 상대 시간"(작게 muted). 큰 글자에서 넘치면 다음 줄로 내려간다.
  * 2줄: 감상 본문(본문 크기, 최대 2줄 말줄임).
  * 3줄: sandSoft 둥근 띠 안에 작은 표지 + 책 제목(작게 muted, 1줄 말줄임, 『』 없이) + 오른쪽 ›.
  * 피드에서는 좋아요 수를 보여 주지 않는다.
@@ -34,10 +35,14 @@ export function FeedCard({ item, now }: { item: FeedItem; now: number }) {
             style={({ pressed }) => [reviewStyles.reportRow, styles.feedCard, pressed && styles.suggestionPressed]}
             accessibilityLabel={loungeBoxLabel({ nickname: item.nickname, bookTitle: item.bookTitle, mine: item.mine, text, date })}
             accessibilityHint={item.userBookId ? '감상 모음을 열어요' : '감상 상세를 열어요'}>
-            <View testID="lounge-box-nickname" style={reviewStyles.reportTitleRow}>
-                <Text style={styles.nickname}>{item.nickname}</Text>
-                {item.mine && <Chip testID="mine-chip" text={mineChipText} />}
-                {date ? <Text testID="lounge-box-time" style={styles.muted}>{`· ${date.text}`}</Text> : null}
+            {/* #156 닉네임 왼쪽 프로필 동그라미(장식). 닉네임·칩·시간은 그 오른쪽 칸에서 줄바꿈하고, 아래 줄은 들여쓰지 않는다. */}
+            <View testID="lounge-box-author" style={styles.authorRow}>
+                <Avatar name={item.nickname} />
+                <View testID="lounge-box-nickname" style={[reviewStyles.reportTitleRow, styles.authorText]}>
+                    <Text style={styles.nickname}>{item.nickname}</Text>
+                    {item.mine && <Chip testID="mine-chip" text={mineChipText} />}
+                    {date ? <Text testID="lounge-box-time" style={styles.muted}>{`· ${date.text}`}</Text> : null}
+                </View>
             </View>
             {text ? <Text testID="lounge-feed-text" style={styles.body} numberOfLines={2} ellipsizeMode="tail">{text}</Text> : null}
             <View testID="lounge-feed-book" style={styles.feedBook}>

@@ -749,6 +749,40 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
     });
 });
 
+describe('#156 S-70 S-71 감상 카드 아바타', () => {
+    const expectAvatarBeforeNickname = (box: Node, initial: string) => {
+        // 아바타는 닉네임 줄 왼쪽에 있고, 닉네임·칩·시간 칸은 남은 너비만 쓰며 그 안에서 줄바꿈한다.
+        const author = within(box).getByTestId('lounge-box-author');
+        expect(styleOf(author)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
+        const [avatar, nickname] = author.children as Node[];
+        expect(avatar).toHaveProp('testID', 'avatar');
+        expect(nickname).toHaveProp('testID', 'lounge-box-nickname');
+        expect(styleOf(nickname)).toMatchObject({ flex: 1, minWidth: 0, flexWrap: 'wrap' });
+        expect(within(avatar).getByTestId('avatar-initial', hidden)).toHaveTextContent(initial);
+        // 장식이라 보조 기술에서 숨기고, 카드 라벨에도 아바타 글자가 따로 들어가지 않는다.
+        expect(avatar.props.importantForAccessibility).toBe('no-hide-descendants');
+    };
+
+    test('S-70 최근 공개 감상 카드는 닉네임 왼쪽에 첫 글자 아바타를 두고, 감상·책 띠는 들여쓰지 않아요', async () => {
+        await renderRouter(routes, { initialUrl: '/lounge' });
+        const [reader, walk] = await screen.findAllByHintText(openBox);
+        expectAvatarBeforeNickname(reader, '독');
+        expectAvatarBeforeNickname(walk, '산');
+        expect(labelOf(reader)).toBe(boxName);
+        // 아바타 줄, 감상, 책 띠가 카드 안에 같은 왼쪽 끝으로 세로로 놓인다.
+        expect((reader.children as Node[]).map(child => child.props.testID)).toEqual(['lounge-box-author', 'lounge-feed-text', 'lounge-feed-book']);
+    });
+
+    test('S-71 책별 감상 사람 카드도 닉네임 왼쪽에 첫 글자 아바타를 둬요', async () => {
+        jest.mocked(searchBookReviews).mockResolvedValue([{ bookKey: demianKey, bookTitle: '데미안', bookAuthor: '헤르만 헤세', reviews: [reportNew] }]);
+        await renderRouter(routes, { initialUrl: s71(demianKey) });
+        const box = await screen.findByHintText(openBox);
+        expectAvatarBeforeNickname(box, '독');
+        expect((box.children as Node[]).map(child => child.props.testID)).toEqual(['lounge-box-author', 'lounge-box-body-row']);
+        expect(labelOf(box)).toBe('독자, 11월 25일에 쓴 독후감, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 좋아요 2개');
+    });
+});
+
 describe('#113 S-76 책 제목 줄', () => {
     test('#148 S-76 위쪽은 『』 없이 제목만 머리글로 읽고, 내 감상이 아니면 "내 감상" 칩을 두지 않아요', async () => {
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
