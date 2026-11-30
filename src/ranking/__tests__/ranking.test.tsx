@@ -85,16 +85,16 @@ test('FR-15 S-73 #159 3명 이상이면 시상대에 2위·1위·3위 순서로 
     expect(styleOf(place('gold').getByTestId('ranking-podium-ring', hidden))).toMatchObject({ borderColor: colors.rank.gold });
     expect(styleOf(place('silver').getByTestId('ranking-podium-ring', hidden))).toMatchObject({ borderColor: colors.rank.silver });
     expect(styleOf(place('bronze').getByTestId('ranking-podium-ring', hidden))).toMatchObject({ borderColor: colors.rank.bronze });
-    expect(place('gold').getByText('1')).toBeOnTheScreen();
-    expect(place('silver').getByText('2')).toBeOnTheScreen();
-    expect(place('gold').getByText('독서가 1')).toBeOnTheScreen();
-    expect(place('gold').getByText('4시간 59분')).toBeOnTheScreen();
+    expect(place('gold').getByText('1', hidden)).toBeOnTheScreen();
+    expect(place('silver').getByText('2', hidden)).toBeOnTheScreen();
+    expect(place('gold').getByText('독서가 1', hidden)).toBeOnTheScreen();
+    expect(place('gold').getByText('4시간 59분', hidden)).toBeOnTheScreen();
     expect(screen.getAllByTestId('ranking-crown', hidden)).toHaveLength(1);
     expect(place('gold').getByTestId('ranking-crown', hidden)).toBeTruthy();
     const avatar = (medal: string) => styleOf(place(medal).getByTestId('ranking-podium-avatar', hidden)).width as number;
     expect(avatar('gold')).toBeGreaterThan(avatar('silver'));
     expect(avatar('silver')).toBe(avatar('bronze'));
-    const pedestal = (medal: string) => styleOf(place(medal).getByTestId('ranking-pedestal')).minHeight as number;
+    const pedestal = (medal: string) => styleOf(place(medal).getByTestId('ranking-pedestal', hidden)).minHeight as number;
     expect(pedestal('gold')).toBeGreaterThan(pedestal('silver'));
     expect(pedestal('silver')).toBeGreaterThan(pedestal('bronze'));
     expect(styleOf(screen.getByTestId('ranking-podium'))).toMatchObject({ backgroundColor: colors.surface.sandSoft });
@@ -103,7 +103,7 @@ test('FR-15 S-73 #159 3명 이상이면 시상대에 2위·1위·3위 순서로 
 test('FR-15 S-73 #159 받침은 순위별 베이지(1위 sand가 가장 진함)에 네 모서리가 둥글고 1위 74·2위 58·3위 48 높이예요', async () => {
     await renderRouter(routes, { initialUrl: '/ranking' });
     await screen.findByLabelText(myBarLabel);
-    const pedestal = (medal: string) => styleOf(within(screen.getByTestId(`ranking-podium-${medal}`)).getByTestId('ranking-pedestal'));
+    const pedestal = (medal: string) => styleOf(within(screen.getByTestId(`ranking-podium-${medal}`)).getByTestId('ranking-pedestal', hidden));
     expect(pedestal('gold')).toMatchObject({ backgroundColor: colors.brand.sand, minHeight: 74, borderRadius: radii.button });
     expect(pedestal('silver')).toMatchObject({ backgroundColor: colors.rank.standSilver, minHeight: 58, borderRadius: radii.button });
     expect(pedestal('bronze')).toMatchObject({ backgroundColor: colors.rank.standBronze, minHeight: 48, borderRadius: radii.button });
@@ -124,11 +124,11 @@ test('FR-15 S-73 #159 2명이면 1·2위만 오르고 3위 빈 자리에 받침�
     expect(screen.queryByTestId('ranking-podium-bronze')).toBeNull();
     const empty = screen.getByLabelText('3위 비어 있음');
     expect(empty).toHaveProp('testID', 'ranking-podium-empty');
-    expect(within(empty).getByText('아직 없어요')).toBeOnTheScreen();
-    expect(styleOf(within(empty).getByTestId('ranking-pedestal'))).toMatchObject({ backgroundColor: colors.rank.standBronze, minHeight: 48 });
-    const circle = within(empty).getByTestId('ranking-podium-empty-avatar');
+    expect(within(empty).getByText('아직 없어요', hidden)).toBeOnTheScreen();
+    expect(styleOf(within(empty).getByTestId('ranking-pedestal', hidden))).toMatchObject({ backgroundColor: colors.rank.standBronze, minHeight: 48 });
+    const circle = within(empty).getByTestId('ranking-podium-empty-avatar', hidden);
     expect(styleOf(circle)).toMatchObject({ borderStyle: 'dashed' });
-    expect(within(circle).queryByText(/./)).toBeNull();
+    expect(within(circle).queryByText(/./, hidden)).toBeNull();
     expect(screen.queryByTestId('ranking-rows')).toBeNull();
 });
 
@@ -138,7 +138,7 @@ test('FR-15 S-73 #159 1명이면 2위·3위 자리 모두 "비어 있음"으로 
     expect(await screen.findByLabelText('1위, 독서가 1, 4시간 59분')).toBeOnTheScreen();
     expect(screen.getByLabelText('2위 비어 있음')).toBeOnTheScreen();
     expect(screen.getByLabelText('3위 비어 있음')).toBeOnTheScreen();
-    expect(screen.getAllByText('아직 없어요')).toHaveLength(2);
+    expect(screen.getAllByText('아직 없어요', hidden)).toHaveLength(2);
 });
 
 test('FR-15 S-73 #159 시간은 시상대·목록·내 순위 바 모두 1시간 미만은 분만, 0분이면 시간만 보여 줘요', async () => {
@@ -147,12 +147,12 @@ test('FR-15 S-73 #159 시간은 시상대·목록·내 순위 바 모두 1시간
         top: [at(1, 7200), at(2, 3660), at(3, 2400), at(4, 3600), at(5, 1500, true)], around: [] });
     await renderRouter(routes, { initialUrl: '/ranking' });
     expect(await screen.findByLabelText('내 순위, 5위, 책산책, 25분')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('ranking-podium-gold')).getByText('2시간')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('ranking-podium-silver')).getByText('1시간 1분')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('ranking-podium-bronze')).getByText('40분')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-podium-gold')).getByText('2시간', hidden)).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-podium-silver')).getByText('1시간 1분', hidden)).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-podium-bronze')).getByText('40분', hidden)).toBeOnTheScreen();
     expect(screen.getByLabelText('4위, 독서가 4, 1시간')).toBeOnTheScreen();
-    expect(within(screen.getByLabelText('5위, 책산책, 25분, 나')).getByText('25분')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('ranking-my-bar')).getByText('25분')).toBeOnTheScreen();
+    expect(within(screen.getByLabelText('5위, 책산책, 25분, 나')).getByText('25분', hidden)).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-my-bar')).getByText('25분', hidden)).toBeOnTheScreen();
     expect(screen.queryByText(/0시간|시간 0분/)).toBeNull();
 });
 
@@ -174,10 +174,10 @@ test('FR-15 S-73 #159 내 순위 바는 목록 스크롤 밖 아래에 고정된
     expect(bar).toHaveProp('testID', 'ranking-my-bar');
     expect(styleOf(bar)).toMatchObject({ backgroundColor: colors.brand.espresso });
     expect(within(screen.getByTestId('ranking-scroll')).queryByTestId('ranking-my-bar')).toBeNull();
-    expect(styleOf(within(bar).getByText('45'))).toMatchObject({ color: colors.brand.camel });
-    expect(styleOf(within(bar).getByText('4시간 15분'))).toMatchObject({ color: colors.brand.camel });
-    expect(styleOf(within(bar).getByText('책산책'))).toMatchObject({ color: colors.surface.card });
-    expect(styleOf(within(bar).getByText('내 순위'))).toMatchObject({ color: colors.brand.sand });
+    expect(styleOf(within(bar).getByText('45', hidden))).toMatchObject({ color: colors.brand.camel });
+    expect(styleOf(within(bar).getByText('4시간 15분', hidden))).toMatchObject({ color: colors.brand.camel });
+    expect(styleOf(within(bar).getByText('책산책', hidden))).toMatchObject({ color: colors.surface.card });
+    expect(styleOf(within(bar).getByText('내 순위', hidden))).toMatchObject({ color: colors.brand.sand });
     // 목록 맨 아래가 바에 붙지 않도록 스크롤 내용에 아래 여백이 있다.
     expect(StyleSheet.flatten(screen.getByTestId('ranking-scroll').props.contentContainerStyle).paddingBottom).toBeGreaterThan(0);
     // 고정 바는 "내 순위"로 시작하므로 끝에 "나"를 다시 붙이지 않는다.
@@ -200,7 +200,7 @@ test('FR-15 S-73 #159 세그먼트로 내 주변을 고르면 시상대 없이 �
     expect(screen.queryByLabelText('1위, 독서가 1, 4시간 59분')).toBeNull();
     const mine = screen.getByLabelText('45위, 책산책, 4시간 15분, 나');
     expect(styleOf(mine)).toMatchObject({ backgroundColor: colors.surface.sandSoft });
-    expect(within(mine).getByText('나')).toBeOnTheScreen();
+    expect(within(mine).getByText('나', hidden)).toBeOnTheScreen();
     expect(styleOf(screen.getByLabelText('44위, 독서가 44, 4시간 16분')).backgroundColor).toBeUndefined();
     await fireEvent.press(screen.getByRole('tab', { name: 'Top 30' }));
     expect(screen.getByTestId('ranking-podium')).toBeOnTheScreen();
@@ -210,7 +210,7 @@ test('FR-15 S-73 #159 세그먼트로 내 주변을 고르면 시상대 없이 �
 const expectMineRow = (mineLabel: string, otherLabel: string) => {
     const mine = screen.getByLabelText(mineLabel);
     expect(styleOf(mine)).toMatchObject({ alignItems: 'center', backgroundColor: colors.surface.sandSoft });
-    const name = within(mine).getByTestId('ranking-row-name');
+    const name = within(mine).getByTestId('ranking-row-name', hidden);
     expect(styleOf(name)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
     expect(styleOf(name).gap).toBeGreaterThanOrEqual(spacing.xs);
     expect(styleOf(name).gap).toBeLessThanOrEqual(spacing.sm);
@@ -218,13 +218,13 @@ const expectMineRow = (mineLabel: string, otherLabel: string) => {
     const [nickname, chipBox] = ([] as { props: { testID?: string } }[]).concat(name.props.children).filter(Boolean);
     expect(nickname.props.testID).toBeUndefined();
     expect(chipBox.props.testID).toBe('ranking-mine-chip-box');
-    expect(within(name).getByText('나')).toBeOnTheScreen();
+    expect(within(name).getByText('나', hidden)).toBeOnTheScreen();
     // 강조 배경 위 "나" 칩은 흰 바탕에 muted 글자다.
-    expect(styleOf(within(name).getByTestId('ranking-mine-chip'))).toMatchObject({ backgroundColor: colors.surface.card, color: colors.text.muted });
+    expect(styleOf(within(name).getByTestId('ranking-mine-chip', hidden))).toMatchObject({ backgroundColor: colors.surface.card, color: colors.text.muted });
     expect(styleOf(within(mine).getByTestId('ranking-row-avatar', hidden))).toMatchObject({ backgroundColor: colors.surface.card });
     const other = screen.getByLabelText(otherLabel);
     expect(styleOf(within(other).getByTestId('ranking-row-avatar', hidden))).toMatchObject({ backgroundColor: colors.surface.chip });
-    expect(within(other).queryByTestId('ranking-mine-chip')).toBeNull();
+    expect(within(other).queryByTestId('ranking-mine-chip', hidden)).toBeNull();
 };
 
 test('FR-15 S-73 #159 내 주변 내 행은 "나" 칩이 닉네임 바로 오른쪽에 세로 가운데로 붙고 아바타 안쪽이 흰색이에요', async () => {
@@ -284,6 +284,34 @@ test('FR-15 S-73 #159 정보 아이콘(44dp)을 누르면 집계 기준을 Alert
     expect(title).toBe('랭킹 집계 기준');
     for (const part of ['하루 최대 180분', '수동 기록은 제외', '동점이면 먼저 달성한 분이 앞서요', '한국 시간']) expect(message).toContain(part);
     alert.mockRestore();
+});
+
+/** 바깥 View 하나만 라벨로 읽고, 안쪽 자식은 iOS·Android 모두 스크린리더에서 숨긴다. */
+const expectReadOnce = (node: { props: Record<string, unknown> }) => {
+    expect(node.props).toMatchObject({ accessible: true });
+    expect(node.props.importantForAccessibility).toBeUndefined();
+    const children = ([] as ({ props: Record<string, unknown> } | false | null | undefined)[]).concat(node.props.children as never).filter(Boolean);
+    expect(children.length).toBeGreaterThan(0);
+    // 공통 Avatar는 스스로 스크린리더에서 숨는다(Avatar 테스트에서 확인).
+    for (const child of (children as { props: Record<string, unknown> }[]).filter(item => !String(item.props.testID ?? '').endsWith('avatar'))) {
+        expect(child.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+    }
+};
+
+test('FR-15 S-73 #159 리뷰 시상대 자리·빈 자리·목록 행·내 순위 바는 바깥 라벨 하나만 읽고 안쪽 글자는 숨겨요', async () => {
+    jest.mocked(weeklyRanking).mockResolvedValue({ ...data, top: [entry(1), entry(2)] });
+    await renderRouter(routes, { initialUrl: '/ranking' });
+    expectReadOnce(await screen.findByLabelText('1위, 독서가 1, 4시간 59분'));
+    expectReadOnce(screen.getByLabelText('3위 비어 있음'));
+    expectReadOnce(screen.getByLabelText(myBarLabel));
+    // 안쪽 닉네임·시간·"아직 없어요"는 기본 조회(스크린리더가 보는 트리)에 나오지 않는다.
+    expect(screen.queryByText('독서가 1')).toBeNull();
+    expect(screen.queryByText('아직 없어요')).toBeNull();
+    expect(screen.queryByText('책산책')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: '내 주변' }));
+    expectReadOnce(screen.getByLabelText('45위, 책산책, 4시간 15분, 나'));
+    expectReadOnce(screen.getByLabelText('44위, 독서가 44, 4시간 16분'));
+    expect(screen.queryByText('독서가 44')).toBeNull();
 });
 
 test('FR-15 S-73 AOS#126 오류 안내와 다시 시도 버튼도 목록 스크롤 안에 있어 가려지지 않아요', async () => {

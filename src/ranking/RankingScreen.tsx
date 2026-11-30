@@ -15,6 +15,13 @@ import { RankingError } from './RankingError';
 import { crownSize, medalColors, pedestalColors, pedestalMinHeight, podiumAvatarSize, ringWidth, styles } from './styles';
 
 type Tab = 'top' | 'around';
+
+/**
+ * #159 리뷰: 시상대 자리·목록 행·내 순위 바는 바깥 View 하나(accessible + 라벨)만 읽는다.
+ * 안쪽 글자·받침·아이콘은 iOS(accessibilityElementsHidden)·Android(no-hide-descendants) 모두에서 숨겨 두 번 읽지 않게 한다.
+ * 바깥 View에 주면 Android에서 자기 자신까지 숨으므로 안쪽 자식마다 준다.
+ */
+const srHidden = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 const tabs: { value: Tab; label: string }[] = [{ value: 'top', label: 'Top 30' }, { value: 'around', label: '내 주변' }];
 
 /** #159 정보 아이콘을 누르면 보여 주는 집계 기준. 예전 화면 아래 긴 설명을 옮겼다. */
@@ -70,13 +77,13 @@ function RankingTabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => 
 function MyRank({ data }: { data: WeeklyRankingResponse }) {
     const mine = myRankingEntry(data);
     if (mine) return <View testID="ranking-my-bar" accessible accessibilityLabel={myRankingLabel(mine)} style={styles.bar}>
-        <Text style={styles.barRank}>{mine.rank}</Text>
+        <Text {...srHidden} style={styles.barRank}>{mine.rank}</Text>
         <Avatar name={mine.nickname} testID="ranking-my-avatar" />
-        <View style={styles.barWho}>
+        <View {...srHidden} style={styles.barWho}>
             <Text style={styles.barName}>{mine.nickname}</Text>
             <Text style={styles.barCaption}>내 순위</Text>
         </View>
-        <Text style={styles.barTime}>{rankingTimeLabel(mine.seconds)}</Text>
+        <Text {...srHidden} style={styles.barTime}>{rankingTimeLabel(mine.seconds)}</Text>
     </View>;
     if (!data.participating) return <SettingsNotice message="아직 랭킹에 참여하지 않았어요. 눌러서 설정에서 참여할 수 있어요." />;
     return <View style={styles.notice}>
@@ -128,8 +135,8 @@ function PodiumPlace({ entry, position }: { entry: RankingEntry; position: numbe
     const color = medalColors[medal];
     const first = position === 0;
     return <View testID={`ranking-podium-${medal}`} accessible accessibilityLabel={rankingRowLabel(entry)} style={styles.place}>
-        {first && <MaterialCommunityIcons testID="ranking-crown" name="crown" size={crownSize} color={color} style={styles.crown} accessible={false} />}
-        <View>
+        {first && <MaterialCommunityIcons {...srHidden} testID="ranking-crown" name="crown" size={crownSize} color={color} style={styles.crown} accessible={false} />}
+        <View {...srHidden}>
             <View testID="ranking-podium-ring" style={[styles.ring, { borderColor: color }]}>
                 <Avatar name={entry.nickname} size={first ? podiumAvatarSize.first : podiumAvatarSize.other}
                     backgroundColor={colors.surface.card} testID="ranking-podium-avatar" />
@@ -138,7 +145,7 @@ function PodiumPlace({ entry, position }: { entry: RankingEntry; position: numbe
                 <Text style={styles.badgeText}>{entry.rank}</Text>
             </View>
         </View>
-        <View testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal], backgroundColor: pedestalColors[medal] }]}>
+        <View {...srHidden} testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal], backgroundColor: pedestalColors[medal] }]}>
             <Text style={styles.podiumName}>{entry.nickname}</Text>
             <Text style={styles.podiumTime}>{rankingTimeLabel(entry.seconds)}</Text>
         </View>
@@ -152,8 +159,8 @@ function EmptyPlace({ position }: { position: number }) {
     // 링이 있는 아바타와 같은 바깥 크기
     const size = Math.round((position === 0 ? podiumAvatarSize.first : podiumAvatarSize.other) * Math.max(1, fontScale)) + ringWidth * 2;
     return <View testID="ranking-podium-empty" accessible accessibilityLabel={`${position + 1}위 비어 있음`} style={styles.place}>
-        <View testID="ranking-podium-empty-avatar" style={[styles.emptyAvatar, { width: size, height: size, borderRadius: size / 2 }]} />
-        <View testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal], backgroundColor: pedestalColors[medal] }]}>
+        <View {...srHidden} testID="ranking-podium-empty-avatar" style={[styles.emptyAvatar, { width: size, height: size, borderRadius: size / 2 }]} />
+        <View {...srHidden} testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal], backgroundColor: pedestalColors[medal] }]}>
             <Text style={styles.emptyText}>아직 없어요</Text>
         </View>
     </View>;
@@ -164,15 +171,15 @@ function RankingRows({ entries }: { entries: RankingEntry[] }) {
     return <View testID="ranking-rows" style={styles.rows}>
         {entries.map((entry, index) => <View key={entry.userId} testID="ranking-row" accessible accessibilityLabel={rankingRowLabel(entry)}
             style={[styles.row, index > 0 && styles.rowDivider, entry.me && styles.rowMine]}>
-            <Text style={styles.rowRank}>{entry.rank}</Text>
+            <Text {...srHidden} style={styles.rowRank}>{entry.rank}</Text>
             {/* 내 행은 sandSoft 배경이라 아바타 안쪽을 흰색으로 채워 묻히지 않게 한다. */}
             <Avatar name={entry.nickname} backgroundColor={entry.me ? colors.surface.card : undefined} testID="ranking-row-avatar" />
             {/* 닉네임과 "나" 칩을 한 묶음으로 세로 가운데에 두어 칩이 닉네임 바로 오른쪽에 붙는다. */}
-            <View testID="ranking-row-name" style={styles.rowNameBox}>
+            <View {...srHidden} testID="ranking-row-name" style={styles.rowNameBox}>
                 <Text style={[styles.rowName, entry.me && styles.rowNameMine]}>{entry.nickname}</Text>
                 {entry.me && <View testID="ranking-mine-chip-box" style={styles.rowChip}><Chip text="나" backgroundColor={colors.surface.card} testID="ranking-mine-chip" /></View>}
             </View>
-            <Text style={styles.rowTime}>{rankingTimeLabel(entry.seconds)}</Text>
+            <Text {...srHidden} style={styles.rowTime}>{rankingTimeLabel(entry.seconds)}</Text>
         </View>)}
     </View>;
 }
