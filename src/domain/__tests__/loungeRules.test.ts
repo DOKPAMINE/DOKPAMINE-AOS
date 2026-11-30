@@ -1,4 +1,4 @@
-import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, relativeWrittenTime, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, writtenDate, writtenPhrase } from '../loungeRules';
+import { bookSuggestionLabel, boxLikeTotal, likeTotalLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, relativeWrittenTime, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, writtenDate, writtenPhrase } from '../loungeRules';
 
 test('#113 #148 S-70 스크린리더는 『제목』 줄을 "『제목』"으로 한 번에 읽어요', () => {
     expect(bookTitleLabel('데미안')).toBe('『데미안』');
@@ -223,4 +223,20 @@ describe('#148 FR-08 S-70 최근 공개 감상의 상대 시간', () => {
         expect(['방금', '어제', '3분 전', '11월 25일'].map(writtenPhrase))
             .toEqual(['방금 쓴 독후감', '어제 쓴 독후감', '3분 전에 쓴 독후감', '11월 25일에 쓴 독후감']);
     });
+});
+
+test('#148 FR-09 S-71 사람 줄 하트 숫자는 그 사람이 이 책에 쓴 공개 감상(한줄평+독후감) 좋아요의 합계예요', () => {
+    expect(boxLikeTotal({ reviews: [{ likeCount: 2 }, { likeCount: 0 }, { likeCount: 5 }] })).toBe(7);
+    expect(boxLikeTotal({ reviews: [{ likeCount: 3 }] })).toBe(3);
+    expect(boxLikeTotal({ reviews: [] })).toBe(0);
+    // 잘못된 값(음수·숫자 아님)은 0으로 본다.
+    expect(boxLikeTotal({ reviews: [{ likeCount: -1 }, { likeCount: Number.NaN }, { likeCount: 4 }] })).toBe(4);
+    expect(likeTotalLabel(0)).toBe('좋아요 0개');
+    expect(likeTotalLabel(7)).toBe('좋아요 7개');
+});
+
+test('#148 FR-09 S-71 박스는 문구 끝에 좋아요 합계를 읽고, S-70 박스는 합계를 읽지 않아요', () => {
+    expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null, likes: 3 })).toBe('독자, 한줄평, 좋아요 3개');
+    expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null, likes: 0 })).toBe('독자, 한줄평, 좋아요 0개');
+    expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: '한줄평', date: null })).toBe('『데미안』, 독자, 한줄평');
 });

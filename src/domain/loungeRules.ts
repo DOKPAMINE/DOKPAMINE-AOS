@@ -115,7 +115,14 @@ const latestPublished = (box: ReviewBox<BoxReview>) =>
         const time = timeOf(review.publishedAt);
         return time === null ? latest : latest === null ? time : Math.max(latest, time);
     }, null);
-const likeSum = (box: ReviewBox<BoxReview>) => box.reviews.reduce((sum, review) => sum + review.likeCount, 0);
+/**
+ * #124 S-71 좋아요 많은 순 · #148 FR-09 S-71 사람 줄 하트 숫자: 그 사람이 이 책에 쓴 공개 감상(한줄평+독후감) 좋아요의 합계.
+ * 서버가 감상마다 주는 likeCount를 더한다. 0보다 작거나 숫자가 아닌 값은 0으로 본다.
+ */
+export function boxLikeTotal(box: { reviews: readonly { likeCount: number }[] }): number {
+    return box.reviews.reduce((sum, review) => sum + (Number.isFinite(review.likeCount) && review.likeCount > 0 ? review.likeCount : 0), 0);
+}
+const likeSum = boxLikeTotal;
 // 서버의 UUID 문자열 오름차순과 같게, 로캘이 아닌 코드 단위로 비교한다.
 const byCode = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -166,16 +173,22 @@ export function previewText(text: string, max = 80): string {
  * #113 S-70·S-71: 박스의 스크린리더 문구. 화면 순서와 같게 읽는다.
  * S-70: 『제목』 → 닉네임 → (내 감상 칩) → 쓴 때(#148 닉네임 줄 끝의 상대 시간) → 감상 앞부분.
  *   예: "『데미안』, 독자, 내 감상, 3분 전에 쓴 독후감, 각자의 길을 찾는 이야기"
- * S-71: 책 제목은 묶음 제목에서 보여 주므로 bookTitle 없이 닉네임 → (내 감상 칩) → 감상 앞부분 → 날짜. 예: "독자, 내 감상, 각자의 길을 찾는 이야기"
+ * S-71: 책 제목은 묶음 제목에서 보여 주므로 bookTitle 없이 닉네임 → (내 감상 칩) → 감상 앞부분 → 날짜 → (#148 오른쪽 하트) 좋아요 합계.
+ *   예: "독자, 내 감상, 각자의 길을 찾는 이야기, 2026년 11월 25일에 쓴 독후감, 좋아요 3개"
  */
-export function loungeBoxLabel({ nickname, bookTitle, mine, text, date }: {
-    nickname: string; bookTitle?: string; mine: boolean; text: string; date: { label: string } | null;
+export function loungeBoxLabel({ nickname, bookTitle, mine, text, date, likes }: {
+    nickname: string; bookTitle?: string; mine: boolean; text: string; date: { label: string } | null; likes?: number;
 }): string {
     const written = date ? writtenPhrase(date.label) : '';
     const who = [nickname, mine ? '내 감상' : ''];
     return (bookTitle === undefined
-        ? [...who, previewText(text), written]
+        ? [...who, previewText(text), written, likes === undefined ? '' : likeTotalLabel(likes)]
         : [bookTitleLabel(bookTitle), ...who, written, previewText(text)]).filter(Boolean).join(', ');
+}
+
+/** #148 FR-09 S-71 사람 줄 하트 숫자를 스크린리더가 읽는 문구. 예: "좋아요 3개" */
+export function likeTotalLabel(count: number): string {
+    return `좋아요 ${count}개`;
 }
 
 /**

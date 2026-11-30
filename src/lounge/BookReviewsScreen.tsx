@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { BookReviewGroup } from '../api/types';
 import { Screen, StateView } from '../components';
-import { findBookGroup, groupCover, groupReviewBoxes, sortReviewBoxes, type ReviewBoxOrder } from '../domain/loungeRules';
+import { boxLikeTotal, findBookGroup, groupCover, groupReviewBoxes, sortReviewBoxes, type ReviewBoxOrder } from '../domain/loungeRules';
 import { BookHeader } from '../reviews/BookHeader';
 import { BookSearchField, SearchDismissArea, pickBookHint, type BookSearchFieldHandle, type SelectedBook } from './BookSearchField';
 import { LoungeBox } from './LoungeBox';
@@ -91,7 +91,7 @@ function BookGroup({ group, order, onOrderChange }: {
                 </View>
             </View>
             {boxes.map(box => box.userBookId
-                ? <LoungeBox key={box.key} item={box.representative} showBook={false} />
+                ? <LoungeBox key={box.key} item={box.representative} showBook={false} likes={boxLikeTotal(box)} />
                 : <ReviewRow key={box.key} item={box.representative} />)}
         </View>
     );

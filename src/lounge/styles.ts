@@ -52,6 +52,8 @@ export const styles = StyleSheet.create({
     // #113 표지 왼쪽·글 오른쪽. 글 칸은 남은 너비만 차지하고 그 안에서 줄바꿈한다.
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
     rowText: { flex: 1, minWidth: 0, gap: spacing.sm },
+    // #148 S-71 사람 줄 오른쪽 아래의 좋아요 합계(하트 + 숫자).
+    boxLikes: { alignSelf: 'flex-end' },
     divider: { height: 1, backgroundColor: colors.line.border },
     // 좁은 화면이나 큰 글씨에서 정렬 버튼이 "N명의 감상" 아래 줄로 내려가도록 감싼다.
     countRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

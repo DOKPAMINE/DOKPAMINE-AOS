@@ -113,7 +113,7 @@ test('FR-16 FR-08 FR-09 S-70~72 #124 자동완성으로 책 고르기→책 묶�
     // 고른 책 묶음 하나만 보여 준다.
     expect(screen.queryByText('다른 저자')).toBeNull();
     expect(searchBookReviews).toHaveBeenCalledWith('데미안', expect.anything());
-    await fireEvent.press(screen.getByRole('button', { name: '데미안 · 독자님의 감상 보기, 추천 2개' }));
+    await fireEvent.press(screen.getByRole('button', { name: '데미안 · 독자님의 감상 보기, 좋아요 2개' }));
     expect(await screen.findByText(item.body!)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^추천하기,/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /^추천 취소,/ })).not.toBeDisabled());

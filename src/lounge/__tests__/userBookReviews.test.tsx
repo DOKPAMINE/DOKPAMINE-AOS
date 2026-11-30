@@ -312,11 +312,12 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         { bookKey: 'text:other', bookTitle: '데미안', bookAuthor: '다른 저자',
             reviews: [{ ...r2, id: 'review-other-book', userBookId: 'user-book-9', nickname: '다른 독자', likeCount: 99, coverUrl: null }] },
     ];
-    // S-71 박스는 책 제목 없이 닉네임 → 감상 → 날짜 순서로 읽는다.
-    const readerBox = '독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감';
-    const walkBox = '산책, 산책하며 읽은 책';
-    const otherBookBox = '다른 독자, 산책하며 읽은 책';
-    const oldRow = '데미안 · 옛 독자님의 감상 보기, 추천 0개';
+    // S-71 박스는 책 제목 없이 닉네임 → 감상 → 날짜 → (#148) 그 사람 공개 감상의 좋아요 합계 순서로 읽는다.
+    // 독자는 r1·r3·r5(각 2개)를 써서 6개다.
+    const readerBox = '독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감, 좋아요 6개';
+    const walkBox = '산책, 산책하며 읽은 책, 좋아요 9개';
+    const otherBookBox = '다른 독자, 산책하며 읽은 책, 좋아요 99개';
+    const oldRow = '데미안 · 옛 독자님의 감상 보기, 좋아요 0개';
     // 박스(감상 모음을 여는 힌트)와 예전 응답의 감상 한 줄("…님의 감상 보기")을 화면 순서대로 모은다.
     const searchRows = () => screen.getAllByRole('button').filter(button =>
         button.props.accessibilityHint === openBox || /님의 감상 보기/.test(button.props.accessibilityLabel ?? ''));
@@ -392,6 +393,47 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(searchRows().map(labelOf)).toEqual([readerBox, walkBox, oldRow]);
     });
 
+    test('#148 FR-09 사람 줄 오른쪽에 그 사람이 이 책에 쓴 공개 감상(한줄평+독후감)의 좋아요 합계를 좋아요한 감상과 같은 하트 숫자로 보여 줘요', async () => {
+        await renderRouter(routes, { initialUrl: s71(demianKey) });
+        await screen.findByTestId('book-group');
+        const [reader, walk] = screen.getAllByHintText(openBox);
+        // 하트 숫자는 글 칸 오른쪽(박스 안 마지막)에 있고, 스크린리더는 박스 문구 끝에 "좋아요 N개"로 읽는다.
+        const likes = within(reader).getByTestId('lounge-box-likes', hidden);
+        expect(within(likes).getByText('6', hidden)).toBeOnTheScreen();
+        expect(styleOf(within(reader).getByTestId('lounge-box-likes-icon', hidden))).toMatchObject({ color: colors.state.error });
+        expect(labelOf(reader)).toMatch(/, 좋아요 6개$/);
+        expect(within(within(walk).getByTestId('lounge-box-likes', hidden)).getByText('9', hidden)).toBeOnTheScreen();
+        // 예전 응답의 감상 한 줄도 같은 하트 숫자이고, 0개면 빈 하트(muted)다.
+        const old = screen.getByRole('button', { name: oldRow });
+        expect(within(within(old).getByTestId('like-count-view', hidden)).getByText('0', hidden)).toBeOnTheScreen();
+        const outline = within(old).getByTestId('like-count-view-icon', hidden);
+        expect(styleOf(outline)).toMatchObject({ color: colors.text.muted });
+        // 채운 하트와 빈 하트는 글리프(모양)도 다르다.
+        expect(String(outline.props.children)).not.toBe(String(within(reader).getByTestId('lounge-box-likes-icon', hidden).props.children));
+    });
+
+    test('#148 FR-09 좋아요가 하나도 없는 사람 줄은 빈 하트(muted)와 0을 보여 주고 "좋아요 0개"로 읽어요', async () => {
+        jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r2, likeCount: 0 }] }]);
+        await renderRouter(routes, { initialUrl: s71(demianKey) });
+        const box = await screen.findByHintText(openBox);
+        expect(within(within(box).getByTestId('lounge-box-likes', hidden)).getByText('0', hidden)).toBeOnTheScreen();
+        expect(styleOf(within(box).getByTestId('lounge-box-likes-icon', hidden))).toMatchObject({ color: colors.text.muted });
+        expect(labelOf(box)).toBe('산책, 산책하며 읽은 책, 좋아요 0개');
+    });
+
+    test('#148 FR-09 S-76에서 내가 좋아요를 누르고 돌아오면 기존 캐시 갱신 흐름으로 사람 줄 합계가 바뀌어요', async () => {
+        jest.mocked(feedUserBook).mockResolvedValue([r2]);
+        await renderRouter(stackRoutes, { initialUrl: s71(demianKey) });
+        await fireEvent.press(await screen.findByRole('button', { name: walkBox }));
+        jest.mocked(likeReview).mockResolvedValue({ likeCount: 10, likedByMe: true });
+        await fireEvent.press(await screen.findByRole('button', { name: '한줄평 추천하기, 추천 9개' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: '한줄평 추천 취소, 추천 10개' })).not.toBeDisabled());
+        expect(likeReview).toHaveBeenCalledWith('review-walk');
+        jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [r1, { ...r2, likeCount: 10, likedByMe: true }, r3, r4, r5] }]);
+        await act(async () => router.back());
+        expect(await screen.findByRole('button', { name: '산책, 산책하며 읽은 책, 좋아요 10개' })).toBeOnTheScreen();
+    });
+
     test('박스는 S-76, userBookId가 없는 예전 감상은 S-72로 가요', async () => {
         await renderRouter(stackRoutes, { initialUrl: s71(demianKey) });
         await fireEvent.press(await screen.findByRole('button', { name: walkBox }));
@@ -407,7 +449,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r1, mine: true }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const box = await screen.findByHintText(openBox);
-        expect(labelOf(box)).toBe('독자, 내 감상, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감');
+        expect(labelOf(box)).toBe('독자, 내 감상, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 2026년 11월 25일에 쓴 독후감, 좋아요 2개');
         const nickname = within(box).getByTestId('lounge-box-nickname');
         expect(styleOf(nickname)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
         expect(texts(nickname)[0]).toHaveTextContent(/^독자$/);
@@ -419,7 +461,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
     test('#148 userBookId가 없는 예전 응답의 내 감상도 닉네임 옆에 같은 "내 감상" 칩을 붙여요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0], reviews: [{ ...r4, mine: true }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
-        const row = await screen.findByRole('button', { name: '데미안 · 옛 독자님의 감상 보기, 내 감상, 추천 0개' });
+        const row = await screen.findByRole('button', { name: '데미안 · 옛 독자님의 감상 보기, 내 감상, 좋아요 0개' });
         expect(within(row).getByText(/^옛 독자$/)).toBeOnTheScreen();
         expect(within(row).getByTestId('lounge-review-row-badge')).toHaveTextContent('내 감상');
         expect(within(row).queryByText(/\(내 감상\)/)).toBeNull();
