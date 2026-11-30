@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import { Card, GenreChart, StateView } from '../components';
 import { monthlyTotalDuration } from '../domain/calendarRules';
@@ -58,20 +58,24 @@ export function MyReadingCard({ totals }: { totals: ReadingTotals }) {
     const { fontScale } = useWindowDimensions();
     const stacked = fontScale >= STACK_FONT_SCALE;
     const total = monthlyTotalDuration(totals.totalSeconds);
+    // 밑줄 폭은 숫자 글자의 실제 폭(onLayout)이다. 재기 전에는 밑줄을 그리지 않는다.
+    const [valueWidth, setValueWidth] = useState(0);
+    const after = <Text style={styles.small}>읽었어요</Text>;
     return <Card>
         <View testID="my-reading" style={styles.readingCard}>
             <Text accessibilityRole="header" style={styles.cardTitle}>나의 독서</Text>
             <View testID="my-section-totals" style={styles.totals}>
                 <View accessible accessibilityRole="text" accessibilityLabel={`총 독서시간 ${total}`} style={styles.totalBlock}>
                     <Text style={styles.small}>지금까지</Text>
-                    <View testID="total-line" style={[styles.totalLine, stacked && styles.totalLineStacked]}>
-                        {/* 밑줄은 숫자를 감싼 칸의 폭(=숫자 글자 폭)을 따라가고 "읽었어요"는 포함하지 않는다. */}
-                        <View testID="total-value" style={styles.totalValueWrap}>
-                            <Text style={styles.totalValue}>{total}</Text>
-                            <View testID="total-underline" {...hidden} style={styles.totalUnderline} />
-                        </View>
-                        <Text style={styles.small}>읽었어요</Text>
+                    {/* 숫자와 "읽었어요"는 한 줄에서 글자 기준선을 맞춘다. 큰 글자에서는 "읽었어요"를 밑줄 아래 다음 줄로 내린다. */}
+                    <View testID="total-line" style={styles.totalLine}>
+                        <Text testID="total-value" style={styles.totalValue}
+                            onLayout={event => setValueWidth(Math.round(event.nativeEvent.layout.width))}>{total}</Text>
+                        {!stacked && after}
                     </View>
+                    {/* 밑줄은 줄 바깥 아래에 따로 두고 폭만 숫자 글자 폭에 맞춘다("읽었어요" 제외). */}
+                    <View testID="total-underline" {...hidden} style={[styles.totalUnderline, { width: valueWidth }]} />
+                    {stacked && after}
                 </View>
                 <View testID="summary-tiles" style={[styles.tiles, !stacked && styles.tilesRow]}>
                     <SummaryTile icon="book-open-outline" label="읽은 책" value={`${totals.booksReadCount}권`} grow={!stacked} />

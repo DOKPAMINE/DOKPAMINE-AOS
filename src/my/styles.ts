@@ -20,14 +20,11 @@ export const styles = StyleSheet.create({
     totals: { gap: spacing.lg },
     totalBlock: { gap: spacing.xs },
     small: { ...typography.bodySmall, color: colors.text.muted },
-    // 큰 숫자와 "읽었어요"는 글자 기준선을 맞춘다. 큰 글자에서는 "읽었어요"가 다음 줄로 간다.
-    totalLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
-    totalLineStacked: { flexDirection: 'column', alignItems: 'flex-start' },
-    // 숫자 칸은 늘어나지 않고 숫자 글자 폭만큼만 차지한다(줄 정렬 기준선은 첫 자식인 숫자 글자).
-    totalValueWrap: { flexShrink: 1, alignSelf: 'flex-start' },
-    totalValue: { ...typography.stat, color: colors.brand.espresso },
-    // 숫자 아래 camel 밑줄: 두께 4, 끝이 둥글고 길이는 숫자 칸 폭 전체다.
-    totalUnderline: { alignSelf: 'stretch', height: spacing.xs, borderRadius: spacing.xs / 2, marginTop: spacing.xs,
+    // 큰 숫자와 "읽었어요"는 한 줄에서 글자 기준선을 맞춘다. 큰 글자에서는 "읽었어요"를 밑줄 아래로 내린다.
+    totalLine: { flexDirection: 'row', alignItems: 'baseline', columnGap: spacing.sm },
+    totalValue: { ...typography.stat, color: colors.brand.espresso, flexShrink: 1 },
+    // 숫자 아래 camel 밑줄: 두께 4, 끝이 둥글다. 폭은 화면이 숫자 글자 onLayout 폭으로 준다.
+    totalUnderline: { height: spacing.xs, borderRadius: spacing.xs / 2, marginTop: spacing.xs,
         backgroundColor: colors.brand.camel },
     // 읽은 책·완독 타일 2개. 평소 가로로 나란히(사이 spacing.sm), 큰 글자에서는 세로로 쌓는다.
     tiles: { gap: spacing.sm },
