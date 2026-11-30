@@ -1,12 +1,14 @@
 import { StyleSheet } from 'react-native';
-import { colors, radii, sizes, spacing, typography } from '../theme';
+import { colors, fontFamilies, radii, sizes, spacing, typography } from '../theme';
 
 /** #148 추천(좋아요) 하트 크기. 보이는 버튼은 이만큼이고 누르는 영역은 hitSlop으로 44dp 이상이다. */
 export const likeIconSize = sizes.icon * 0.75;
 
-/** #156 S-70 랭킹 칩 높이(32dp). 누르는 영역은 위아래 hitSlop을 더해 44dp다. */
-export const rankingChipHeight = sizes.minTouch - spacing.md;
-export const rankingHitSlop = { top: spacing.md / 2, bottom: spacing.md / 2, left: 0, right: 0 } as const;
+/** #156 S-70 랭킹 칩 높이(40dp). 누르는 영역은 위아래 hitSlop을 더해 44dp다. 제목 줄(44dp)보다 낮아 줄 높이를 늘리지 않는다. */
+export const rankingChipHeight = sizes.minTouch - spacing.xs;
+export const rankingHitSlop = { top: spacing.xs / 2, bottom: spacing.xs / 2, left: 0, right: 0 } as const;
+/** #156 S-70 랭킹 칩 트로피 아이콘 크기(20dp). 큰 글씨 설정만큼 함께 커진다. */
+export const rankingIconSize = sizes.icon - spacing.xs;
 
 export const styles = StyleSheet.create({
     section: { gap: spacing.lg },
@@ -23,13 +25,13 @@ export const styles = StyleSheet.create({
     intro: { gap: spacing.md },
     // #124 검색창 아래에 안내와 자동완성 목록을 붙여 둔다.
     searchBox: { gap: spacing.xs },
-    // #124 S-70 제목 오른쪽 독서왕 랭킹(트로피) 버튼. #156 chip 바탕의 작은 알약 칩(높이 32dp)이고, 누르는 영역은 hitSlop으로 44dp 이상이다.
+    // #124 S-70 제목 오른쪽 독서왕 랭킹(트로피) 버튼. #156 chip 바탕의 알약 칩(높이 40dp, 좌우 spacing.md)이고, 누르는 영역은 hitSlop으로 44dp 이상이다.
     // 제목이 길거나 글씨가 커지면 제목이 줄바꿈되고 칩은 줄지 않으며, 높이를 고정하지 않아 큰 글씨에서는 칩이 늘어난다.
     rankingButton: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, flexShrink: 0,
         minHeight: rankingChipHeight, paddingHorizontal: spacing.md, backgroundColor: colors.surface.chip, borderRadius: radii.pill,
     },
-    rankingText: { ...typography.caption, color: colors.brand.espresso },
+    rankingText: { ...typography.body, fontFamily: fontFamilies.medium, color: colors.brand.espresso },
     rankingPressed: { opacity: 0.6 },
     searchIcon: { position: 'absolute', top: 0, bottom: 0, left: spacing.md, justifyContent: 'center' },
     // #124 지우기 버튼은 입력칸 오른쪽 안쪽에서 입력칸 높이만큼(52dp 이상) 차지하고 아이콘을 가운데에 둔다. 너비는 화면에서 44dp 이상으로 준다.

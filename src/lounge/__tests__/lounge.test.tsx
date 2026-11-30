@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); onlineManager.setOnline(true); });
 
-test('FR-15 S-70 #124 #156 독서왕 랭킹은 제목 "라운지" 오른쪽의 작은 [트로피 랭킹] 칩(누르는 영역 44dp 이상)으로 열어요', async () => {
+test('FR-15 S-70 #124 #156 독서왕 랭킹은 제목 "라운지" 오른쪽의 [트로피 랭킹] 칩(높이 40dp, 누르는 영역 44dp 이상)으로 열어요', async () => {
     jest.mocked(feedList).mockResolvedValue([]);
     await renderRouter(routes, { initialUrl: '/lounge' });
     const title = await screen.findByRole('header', { name: '라운지' });
@@ -61,11 +61,11 @@ test('FR-15 S-70 #124 #156 독서왕 랭킹은 제목 "라운지" 오른쪽의 �
     expect(ranking).toHaveProp('testID', 'lounge-ranking');
     expect(screen.getAllByRole('button', { name: '독서왕 랭킹' })).toHaveLength(1);
     expect(screen.queryByText('독서왕 랭킹')).toBeNull();
-    // 트로피 아이콘과 "랭킹"을 가로로 나란히 둔 chip 바탕의 작은 알약 칩(높이 32dp, 테두리 없음)이다.
+    // 트로피 아이콘과 "랭킹"을 가로로 나란히 둔 chip 바탕의 알약 칩(높이 40dp, 좌우 spacing.md, 테두리 없음)이다.
     const style = StyleSheet.flatten(ranking.props.style);
-    expect(style).toMatchObject({ flexDirection: 'row', alignItems: 'center', minHeight: 32, backgroundColor: colors.surface.chip, borderRadius: radii.pill });
+    expect(style).toMatchObject({ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingHorizontal: 12, backgroundColor: colors.surface.chip, borderRadius: radii.pill });
     expect(style.borderWidth).toBeUndefined();
-    // 보이는 칩은 32dp이고 위아래 hitSlop을 더해 누르는 높이가 44dp다.
+    // 보이는 칩은 40dp이고 위아래 hitSlop을 더해 누르는 높이가 44dp다.
     expect(style.minHeight + ranking.props.hitSlop.top + ranking.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
     // 제목 줄 높이는 다른 화면과 같은 44dp다.
     expect(StyleSheet.flatten(screen.getByTestId('screen-header').props.style)).toMatchObject({ height: 44 });
@@ -74,7 +74,8 @@ test('FR-15 S-70 #124 #156 독서왕 랭킹은 제목 "라운지" 오른쪽의 �
     expect(glyph).toHaveProp('accessible', false);
     expect(StyleSheet.flatten(glyph.props.style)).toMatchObject({ fontFamily: 'material-community', color: colors.brand.camel });
     expect(label).toHaveTextContent('랭킹');
-    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: colors.brand.espresso, fontSize: 12 });
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: colors.brand.espresso, fontSize: 16, fontFamily: 'NotoSansKR_500Medium' });
+    expect(StyleSheet.flatten(glyph.props.style)).toMatchObject({ fontSize: Math.round(20 * Dimensions.get('window').fontScale) });
     await fireEvent.press(ranking);
     expect(await screen.findByText('독서왕 랭킹 화면')).toBeOnTheScreen();
     expect(screen).toHavePathname('/ranking');
@@ -83,7 +84,7 @@ test('FR-15 S-70 #124 #156 독서왕 랭킹은 제목 "라운지" 오른쪽의 �
 test('FR-15 S-70 #124 큰 글씨 설정에서도 [랭킹] 버튼 글자가 잘리지 않고 아이콘도 함께 커져요', async () => {
     jest.mocked(feedList).mockResolvedValue([]);
     const window = Dimensions.get('window');
-    const iconSize = (scale: number) => Math.round(24 * 0.625 * scale);
+    const iconSize = (scale: number) => Math.round(20 * scale);
     try {
         await renderRouter(routes, { initialUrl: '/lounge' });
         const ranking = await screen.findByRole('button', { name: '독서왕 랭킹' });
@@ -95,7 +96,7 @@ test('FR-15 S-70 #124 큰 글씨 설정에서도 [랭킹] 버튼 글자가 잘�
         expect(label.props.allowFontScaling).not.toBe(false);
         // 버튼은 줄지 않고 높이가 고정되지 않아(최소 높이만 있음) 글씨가 커지면 늘어난다. 좁으면 제목이 줄바꿈된다.
         const style = StyleSheet.flatten(screen.getByTestId('lounge-ranking').props.style);
-        expect(style).toMatchObject({ flexShrink: 0, minHeight: 32 });
+        expect(style).toMatchObject({ flexShrink: 0, minHeight: 40 });
         expect(style.height).toBeUndefined();
         expect(StyleSheet.flatten(screen.getByRole('header', { name: '라운지' }).props.style)).toMatchObject({ flex: 1 });
         expect(ranking).toBeOnTheScreen();
