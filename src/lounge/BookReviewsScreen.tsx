@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRef, useState, type Ref } from 'react';
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import type { BookReviewGroup } from '../api/types';
 import { Screen, StateView } from '../components';
 import { boxLikeTotal, findBookGroup, groupCover, groupReviewBoxes, sortReviewBoxes, type ReviewBoxOrder } from '../domain/loungeRules';
@@ -12,7 +12,7 @@ import { FeedCard } from './FeedCard';
 import { useBookReviews, useRelativeTimeBase } from './queries';
 import { QueryError } from './QueryState';
 import { ReviewRow } from './ReviewRow';
-import { likeIconSize, segmentHitSlop, styles } from './styles';
+import { infoChipIconSize, segmentHitSlop, styles } from './styles';
 
 const orders: { value: ReviewBoxOrder; label: string }[] = [
     { value: 'latest', label: '최신순' },
@@ -121,13 +121,27 @@ function BookInfoCard({ title, author, coverUrl, readers, likes }: {
                 <Text accessibilityRole="header" style={styles.bookInfoTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text>
                 {author.trim() ? <Text style={styles.muted}>{author}</Text> : null}
                 <View style={styles.bookInfoChips}>
-                    <Text testID="book-group-readers" accessibilityLabel={`감상 ${readers}명`} style={[styles.infoChip, styles.muted]}>{`감상 ${readers}명`}</Text>
-                    <View testID="book-group-likes" accessible accessibilityLabel={`좋아요 합계 ${likes}개`} style={[styles.infoChip, styles.like]}>
-                        <MaterialCommunityIcons testID="book-group-likes-icon" name="heart" size={likeIconSize} color={colors.state.error} accessible={false} />
-                        <Text style={styles.likeCount}>{likes}</Text>
-                    </View>
+                    <InfoChip testID="book-group-readers" label={`감상 ${readers}명`} text={`감상 ${readers}명`} />
+                    <InfoChip testID="book-group-likes" label={`좋아요 합계 ${likes}개`} text={String(likes)} icon="heart" iconColor={colors.state.error} />
                 </View>
             </View>
+        </View>
+    );
+}
+
+/**
+ * #156 S-71 책 정보 카드의 흰 칩. 두 칩이 같은 높이(28dp 이상)·글자(작게 muted)·좌우 여백이고, 아이콘(약 14dp)과 글자는 세로 가운데다.
+ * 높이는 최소값만 둬서 큰 글씨에서는 두 칩이 함께 늘어나 잘리지 않는다. 스크린리더는 칩 하나를 label로 한 번에 읽는다.
+ * (공통 Chip은 chip 바탕·caption 글자로 모양이 달라, 아이콘 옵션을 넣지 않고 이 화면 전용으로 둔다.)
+ */
+function InfoChip({ text, label, icon, iconColor, testID }: {
+    text: string; label: string; icon?: 'heart'; iconColor?: string; testID: string;
+}) {
+    const { fontScale } = useWindowDimensions();
+    return (
+        <View testID={testID} accessible accessibilityLabel={label} style={styles.infoChip}>
+            {icon ? <MaterialCommunityIcons testID={`${testID}-icon`} name={icon} size={Math.round(infoChipIconSize * fontScale)} color={iconColor} accessible={false} /> : null}
+            <Text style={styles.infoChipText}>{text}</Text>
         </View>
     );
 }

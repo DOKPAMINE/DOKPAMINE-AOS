@@ -1,5 +1,5 @@
 import { router, Slot, Stack } from 'expo-router';
-import { RefreshControl, StyleSheet, type RefreshControlProps } from 'react-native';
+import { Dimensions, RefreshControl, StyleSheet, type RefreshControlProps } from 'react-native';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
@@ -354,14 +354,23 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(screen.queryByText(/ISBN/)).toBeNull();
         // N은 박스 수(사람 수)다. 독자의 감상 3개는 한 박스, 산책 1개, 예전 응답 1개 → 3명.
         expect(readers).toHaveTextContent('감상 3명');
-        expect(styleOf(readers)).toMatchObject({ backgroundColor: colors.surface.card, color: colors.text.muted });
         // 좋아요 합계는 화면의 사람 줄 합계(독자 6 + 산책 9 + 옛 독자 0)를 더한 15다. 하트는 error 색, 숫자는 muted다.
         const likes = within(group).getByTestId('book-group-likes');
         expect(likeTotal).toHaveTextContent('15');
         expect(likes).toHaveProp('accessibilityLabel', '좋아요 합계 15개');
-        expect(styleOf(likes)).toMatchObject({ backgroundColor: colors.surface.card });
+        expect(within(group).getByTestId('book-group-readers')).toHaveProp('accessibilityLabel', '감상 3명');
         expect(styleOf(within(likes).getByTestId('book-group-likes-icon'))).toMatchObject({ color: colors.state.error });
-        expect(styleOf(likeTotal)).toMatchObject({ color: colors.text.muted });
+        // #156 두 칩은 같은 흰 칩 모양(높이 28dp 이상·좌우 여백·세로 가운데)이고 글자 크기·색도 같다. 칩 줄도 세로 가운데로 맞춘다.
+        const chipStyle = { flexDirection: 'row', alignItems: 'center', minHeight: 28, paddingHorizontal: 8, backgroundColor: colors.surface.card, borderRadius: radii.pill };
+        const readersChip = within(group).getByTestId('book-group-readers');
+        expect(styleOf(readersChip)).toMatchObject(chipStyle);
+        expect(styleOf(likes)).toMatchObject(chipStyle);
+        expect(styleOf(readersChip)).toEqual(styleOf(likes));
+        expect(styleOf(readersChip).height).toBeUndefined();
+        expect(styleOf(readersChip.parent!)).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: 8 });
+        for (const text of [readers, likeTotal]) expect(styleOf(text)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
+        // 하트 아이콘은 글자 크기에 맞춘 약 14dp다.
+        expect(styleOf(within(likes).getByTestId('book-group-likes-icon'))).toMatchObject({ fontSize: Math.round(14 * Dimensions.get('window').fontScale) });
         // "N명의 감상" 문구 대신 굵은 "감상" 섹션 제목이다.
         expect(within(group).getByRole('header', { name: '감상' })).toBeOnTheScreen();
         expect(screen.queryByText(/명의 감상/)).toBeNull();

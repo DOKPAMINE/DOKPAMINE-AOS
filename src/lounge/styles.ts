@@ -10,6 +10,9 @@ export const rankingHitSlop = { top: spacing.xs / 2, bottom: spacing.xs / 2, lef
 /** #156 S-71 정렬 세그먼트 버튼 높이(28dp, 세그먼트 전체 32dp). 누르는 영역은 위아래 hitSlop을 더해 44dp다. */
 export const segmentItemHeight = sizes.minTouch - spacing.lg;
 export const segmentHitSlop = { top: spacing.sm, bottom: spacing.sm, left: 0, right: 0 } as const;
+/** #156 S-71 책 정보 칩 높이(28dp)와 칩 아이콘 크기(14dp). */
+export const infoChipHeight = sizes.minTouch - spacing.lg;
+export const infoChipIconSize = spacing.md + spacing.xs / 2;
 /** #156 S-70 랭킹 칩 트로피 아이콘 크기(20dp). 큰 글씨 설정만큼 함께 커진다. */
 export const rankingIconSize = sizes.icon - spacing.xs;
 
@@ -81,9 +84,11 @@ export const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: spacing.xs, elevation: 3 },
     bookInfoText: { flex: 1, minWidth: 0, gap: spacing.xs },
     bookInfoTitle: { ...typography.title, color: colors.brand.espresso },
-    bookInfoChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-    infoChip: { alignSelf: 'flex-start', backgroundColor: colors.surface.card, borderRadius: radii.pill,
-        paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2, overflow: 'hidden' },
+    bookInfoChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+    // #156 두 칩은 같은 높이(28dp 이상)·좌우 여백·글자이고 아이콘과 글자를 세로 가운데로 맞춘다.
+    infoChip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: infoChipHeight,
+        paddingHorizontal: spacing.sm, backgroundColor: colors.surface.card, borderRadius: radii.pill },
+    infoChipText: { ...typography.bodySmall, color: colors.text.muted },
     // #156 S-71 "감상" 섹션 제목과 정렬 세그먼트(chip 바탕 알약, 선택 쪽 espresso 바탕 + camel 글자).
     sectionTitle: { ...typography.titleSmall, fontFamily: fontFamilies.bold, color: colors.brand.espresso },
     segment: { flexDirection: 'row', padding: spacing.xs / 2, borderRadius: radii.pill, backgroundColor: colors.surface.chip },
