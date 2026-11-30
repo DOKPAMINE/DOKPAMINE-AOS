@@ -17,7 +17,7 @@ export const FEED_COVER = { width: 22, height: 30 } as const;
 /**
  * #156 S-70·S-71 라운지 감상 카드. 사람의 책 하나가 카드 하나이고 내용은 대표 감상이다.
  * 머리: 왼쪽 프로필 동그라미(Avatar, 장식) + 오른쪽 두 줄 묶음(세로 가운데). 윗줄 닉네임(medium) + 내 감상이면 "내 감상" 칩,
- *   아랫줄 상대 시간(작게 muted). 큰 글자에서 윗줄이 넘치면 칩이 다음 줄로 내려간다.
+ *   아랫줄 상대 시간(caption, muted보다 연한 보조 토큰 colors.subtle.text). 큰 글자에서 윗줄이 넘치면 칩이 다음 줄로 내려간다.
  * S-70(showBook, 기본): 감상 본문(본문 크기, 최대 2줄 말줄임) → sandSoft 책 띠(작은 표지 + 제목 1줄 + ›). 좋아요 수는 보여 주지 않는다.
  * S-71(showBook={false}): 같은 책 묶음 안이라 책 띠를 빼고, 감상 1줄 말줄임 + 오른쪽 하트·합계(likes)를 둔다.
  * 카드 전체가 누르는 영역 하나다. 누르면 그 사람이 그 책에 쓴 공개 감상 모음(S-76)을, userBookId가 없는 구버전 서버면 대표 감상 상세(S-72)를 연다.
@@ -51,7 +51,7 @@ export function FeedCard({ item, now, showBook = true, likes }: {
                         <Text style={styles.nickname}>{item.nickname}</Text>
                         {item.mine && <Chip testID="mine-chip" text={mineChipText} />}
                     </View>
-                    {date ? <Text testID="lounge-box-time" style={styles.muted}>{date.text}</Text> : null}
+                    {date ? <Text testID="lounge-box-time" style={styles.authorTime}>{date.text}</Text> : null}
                 </View>
             </View>
             {likes !== undefined

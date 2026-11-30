@@ -122,7 +122,7 @@ test('#148 #156 FR-08 S-70 카드 머리는 아바타 옆 두 줄: 윗줄 닉네
     expect((lines.children as Node[]).map(child => child.props.testID)).toEqual(['lounge-box-nickname', 'lounge-box-time']);
     const time = within(mine).getByTestId('lounge-box-time');
     expect(time).toHaveTextContent(/^3분 전$/);
-    expect(styleOf(time)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
+    expect(styleOf(time)).toMatchObject({ color: colors.subtle.text, fontSize: 12 });
     expect(time.props.numberOfLines).toBeUndefined();
     expect(labelOf(mine)).toBe(`독자, 내 감상, 3분 전에 쓴 독후감, ${reportNew.body}, 『데미안』`);
     expect(within(now).getByTestId('lounge-box-time')).toHaveTextContent(/^방금$/);
@@ -467,7 +467,7 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
         expect(texts(row).map(text => text.props.children)).toEqual(['독자', '내 감상']);
         expect(within(box).getByTestId('lounge-box-time')).toHaveTextContent(/^2시간 전$/);
-        expect(styleOf(within(box).getByTestId('lounge-box-time'))).toMatchObject({ color: colors.text.muted });
+        expect(styleOf(within(box).getByTestId('lounge-box-time'))).toMatchObject({ color: colors.subtle.text, fontSize: 12 });
         expect(labelOf(box)).toBe(`독자, 내 감상, 2시간 전에 쓴 독후감, ${r1.body}, 좋아요 2개`);
     });
 
@@ -674,7 +674,7 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         // 닉네임·쓴 때는 줄 수를 제한하지 않아 잘리지 않는다.
         for (const text of [nickname, date]) expect(text.props.numberOfLines).toBeUndefined();
         expect(date).toHaveTextContent(/^11\. 25\.$/);
-        expect(styleOf(date)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
+        expect(styleOf(date)).toMatchObject({ color: colors.subtle.text, fontSize: 12 });
         // 감상은 본문 크기로 최대 2줄, 넘치면 말줄임이다.
         const preview = within(box).getByTestId('lounge-feed-text');
         expect(preview.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail' });
