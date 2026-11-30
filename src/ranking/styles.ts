@@ -56,7 +56,10 @@ export const styles = StyleSheet.create({
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line.border },
     rowMine: { backgroundColor: colors.surface.sandSoft },
     rowRank: { ...typography.label, minWidth: spacing.xl + spacing.xs, color: colors.text.muted, textAlign: 'center', fontVariant: ['tabular-nums'] },
-    rowName: { ...typography.body, flex: 1, flexWrap: 'wrap', color: colors.brand.espresso },
+    rowNameBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    rowName: { ...typography.body, flexShrink: 1, color: colors.brand.espresso },
+    // 공통 Chip은 alignSelf: flex-start라, 칩 크기 그대로 감싸서 묶음 안에서 세로 가운데에 둔다.
+    rowChip: { flexShrink: 0, justifyContent: 'center' },
     rowNameMine: { fontFamily: fontFamilies.medium },
     rowTime: { ...typography.bodySmall, flexShrink: 0, color: colors.text.muted, fontVariant: ['tabular-nums'] },
     // 화면 아래 고정된 내 순위 바

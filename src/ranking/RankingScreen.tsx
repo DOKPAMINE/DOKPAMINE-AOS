@@ -165,9 +165,13 @@ function RankingRows({ entries }: { entries: RankingEntry[] }) {
         {entries.map((entry, index) => <View key={entry.userId} testID="ranking-row" accessible accessibilityLabel={rankingRowLabel(entry)}
             style={[styles.row, index > 0 && styles.rowDivider, entry.me && styles.rowMine]}>
             <Text style={styles.rowRank}>{entry.rank}</Text>
-            <Avatar name={entry.nickname} testID="ranking-row-avatar" />
-            <Text style={[styles.rowName, entry.me && styles.rowNameMine]}>{entry.nickname}</Text>
-            {entry.me && <Chip text="나" testID="ranking-mine-chip" />}
+            {/* 내 행은 sandSoft 배경이라 아바타 안쪽을 흰색으로 채워 묻히지 않게 한다. */}
+            <Avatar name={entry.nickname} backgroundColor={entry.me ? colors.surface.card : undefined} testID="ranking-row-avatar" />
+            {/* 닉네임과 "나" 칩을 한 묶음으로 세로 가운데에 두어 칩이 닉네임 바로 오른쪽에 붙는다. */}
+            <View testID="ranking-row-name" style={styles.rowNameBox}>
+                <Text style={[styles.rowName, entry.me && styles.rowNameMine]}>{entry.nickname}</Text>
+                {entry.me && <View testID="ranking-mine-chip-box" style={styles.rowChip}><Chip text="나" testID="ranking-mine-chip" /></View>}
+            </View>
             <Text style={styles.rowTime}>{rankingTimeLabel(entry.seconds)}</Text>
         </View>)}
     </View>;

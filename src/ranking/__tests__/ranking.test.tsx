@@ -206,6 +206,39 @@ test('FR-15 S-73 #159 세그먼트로 내 주변을 고르면 시상대 없이 �
     expect(screen.getByTestId('ranking-podium')).toBeOnTheScreen();
 });
 
+/** 내 행: 닉네임 바로 오른쪽에 "나" 칩, 모든 칸 세로 가운데, 아바타 안쪽은 흰색. 다른 행 아바타는 그대로다. */
+const expectMineRow = (mineLabel: string, otherLabel: string) => {
+    const mine = screen.getByLabelText(mineLabel);
+    expect(styleOf(mine)).toMatchObject({ alignItems: 'center', backgroundColor: colors.surface.sandSoft });
+    const name = within(mine).getByTestId('ranking-row-name');
+    expect(styleOf(name)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
+    expect(styleOf(name).gap).toBeGreaterThanOrEqual(spacing.xs);
+    expect(styleOf(name).gap).toBeLessThanOrEqual(spacing.sm);
+    // 묶음 안 순서: 닉네임 → 칩
+    const [nickname, chipBox] = ([] as { props: { testID?: string } }[]).concat(name.props.children).filter(Boolean);
+    expect(nickname.props.testID).toBeUndefined();
+    expect(chipBox.props.testID).toBe('ranking-mine-chip-box');
+    expect(within(name).getByText('나')).toBeOnTheScreen();
+    expect(styleOf(within(mine).getByTestId('ranking-row-avatar', hidden))).toMatchObject({ backgroundColor: colors.surface.card });
+    const other = screen.getByLabelText(otherLabel);
+    expect(styleOf(within(other).getByTestId('ranking-row-avatar', hidden))).toMatchObject({ backgroundColor: colors.surface.chip });
+    expect(within(other).queryByTestId('ranking-mine-chip')).toBeNull();
+};
+
+test('FR-15 S-73 #159 내 주변 내 행은 "나" 칩이 닉네임 바로 오른쪽에 세로 가운데로 붙고 아바타 안쪽이 흰색이에요', async () => {
+    await renderRouter(routes, { initialUrl: '/ranking' });
+    await screen.findByLabelText(myBarLabel);
+    await fireEvent.press(screen.getByRole('tab', { name: '내 주변' }));
+    expectMineRow('45위, 책산책, 4시간 15분, 나', '44위, 독서가 44, 4시간 16분');
+});
+
+test('FR-15 S-73 #159 Top 30 4위 이하 내 행도 같은 칩 위치와 흰 아바타 규칙이에요', async () => {
+    jest.mocked(weeklyRanking).mockResolvedValue({ ...data, top: Array.from({ length: 30 }, (_, i) => entry(i + 1, i === 6)), around: [] });
+    await renderRouter(routes, { initialUrl: '/ranking' });
+    await screen.findByLabelText('내 순위, 7위, 책산책, 4시간 53분');
+    expectMineRow('7위, 책산책, 4시간 53분, 나', '8위, 독서가 8, 4시간 52분');
+});
+
 test('FR-15 S-73 #159 내가 2위이면 시상대 은 자리에 오르고 내 주변은 시상대 없는 Top 30 행이에요', async () => {
     jest.mocked(weeklyRanking).mockResolvedValue({ ...data, top: Array.from({ length: 30 }, (_, i) => entry(i + 1, i === 1)), around: [] });
     await renderRouter(routes, { initialUrl: '/ranking' });
