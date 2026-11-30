@@ -95,7 +95,8 @@ test('#113 FR-08 S-70 최근 공개 감상은 서버 순서대로 사람의 책 
     const boxes = await screen.findAllByHintText(openBox);
     expect(boxes.map(labelOf)).toEqual([boxName, '산책, 11월 20일에 쓴 독후감, 여우의 말이 오래 남았어요., 『어린 왕자』']);
     // #148 날짜 줄은 없고 닉네임 줄 끝에 쓴 때를 붙인다(올해면 "M. D.").
-    expect(texts(within(boxes[0]).getByTestId('lounge-box-nickname')).map(text => text.props.children)).toEqual(['독자', '· 11. 25.']);
+    // #156 머리는 닉네임 줄과 그 아래 상대 시간 줄이다(" · " 없이).
+    expect(texts(within(boxes[0]).getByTestId('lounge-box-author-text')).map(text => text.props.children)).toEqual(['독자', '11. 25.']);
     expect(within(boxes[0]).getByTestId('lounge-feed-text')).toHaveTextContent(reportNew.body!);
     // #156 책 제목은 카드 아래 책 띠에 『』 없이 둔다.
     expect(within(boxes[0]).getByTestId('lounge-feed-book-title')).toHaveTextContent(/^데미안$/);
@@ -105,7 +106,7 @@ test('#113 FR-08 S-70 최근 공개 감상은 서버 순서대로 사람의 책 
     expect(screen.queryByText(/좋아요/)).toBeNull();
 });
 
-test('#148 FR-08 S-70 박스 날짜 줄 대신 닉네임(+내 감상 칩) 줄 끝에 " · 상대 시간"을 작게 muted로 붙이고, 넘치면 시간만 다음 줄로 내려가요', async () => {
+test('#148 #156 FR-08 S-70 카드 머리는 아바타 옆 두 줄: 윗줄 닉네임(+내 감상 칩), 아랫줄 상대 시간(작게 muted, " · " 없이)이에요', async () => {
     jest.mocked(feedList).mockResolvedValue([
         { ...reportNew, mine: true, bodyWrittenAt: new Date(testNow - 3 * 60_000).toISOString() },
         { ...otherBox, bodyWrittenAt: new Date(testNow - 10_000).toISOString() },
@@ -114,16 +115,19 @@ test('#148 FR-08 S-70 박스 날짜 줄 대신 닉네임(+내 감상 칩) 줄 �
     await renderRouter(routes, { initialUrl: '/lounge' });
     const [mine, now, lastYear] = await screen.findAllByHintText(openBox);
     const row = within(mine).getByTestId('lounge-box-nickname');
-    // 닉네임 → 내 감상 칩 → 시간이 한 줄(줄바꿈 가능)에 따로 놓여, 넘치면 시간 칸만 다음 줄로 내려간다.
+    // 윗줄은 닉네임 → 내 감상 칩이고 넘치면 칩이 다음 줄로 내려간다. 시간은 윗줄에 붙이지 않는다.
     expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-    expect(texts(row).map(text => text.props.children)).toEqual(['독자', '내 감상', '· 3분 전']);
-    const time = within(row).getByTestId('lounge-box-time');
-    expect(styleOf(time)).toMatchObject({ color: colors.text.muted });
+    expect(texts(row).map(text => text.props.children)).toEqual(['독자', '내 감상']);
+    const lines = within(mine).getByTestId('lounge-box-author-text');
+    expect((lines.children as Node[]).map(child => child.props.testID)).toEqual(['lounge-box-nickname', 'lounge-box-time']);
+    const time = within(mine).getByTestId('lounge-box-time');
+    expect(time).toHaveTextContent(/^3분 전$/);
+    expect(styleOf(time)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
     expect(time.props.numberOfLines).toBeUndefined();
     expect(labelOf(mine)).toBe(`독자, 내 감상, 3분 전에 쓴 독후감, ${reportNew.body}, 『데미안』`);
-    expect(within(now).getByTestId('lounge-box-time')).toHaveTextContent('· 방금');
+    expect(within(now).getByTestId('lounge-box-time')).toHaveTextContent(/^방금$/);
     expect(labelOf(now)).toContain('산책, 방금 쓴 독후감,');
-    expect(within(lastYear).getByTestId('lounge-box-time')).toHaveTextContent('· 2025. 11. 20.');
+    expect(within(lastYear).getByTestId('lounge-box-time')).toHaveTextContent(/^2025\. 11\. 20\.$/);
     // 날짜만 따로 둔 줄은 없다.
     expect(screen.queryByText('2026. 11. 25.')).toBeNull();
 });
@@ -373,10 +377,11 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
             expect(within(row).queryByTestId('book-cover-image')).toBeNull();
             expect(within(row).queryByTestId('book-cover-default')).toBeNull();
         }
-        // #156 1줄은 닉네임(medium) · 쓴 때, 2줄은 감상 1줄 말줄임 + 오른쪽 하트·합계다.
+        // #156 머리는 아바타 옆 닉네임(medium) / 쓴 때 두 줄, 그 아래 감상 1줄 말줄임 + 오른쪽 하트·합계다. 책 띠는 없다.
         const reader = screen.getByRole('button', { name: readerBox });
-        const [nickname, time] = texts(within(reader).getByTestId('lounge-box-nickname'));
-        expect([nickname, time].map(text => text.props.children)).toEqual(['독자', '· 11. 25.']);
+        const [nickname, time] = texts(within(reader).getByTestId('lounge-box-author-text'));
+        expect([nickname, time].map(text => text.props.children)).toEqual(['독자', '11. 25.']);
+        expect(within(reader).queryByTestId('lounge-feed-book')).toBeNull();
         expect(styleOf(nickname)).toMatchObject({ fontFamily: 'NotoSansKR_500Medium' });
         const body = within(reader).getByTestId('lounge-box-text');
         expect(body).toHaveTextContent(r1.body!);
@@ -453,15 +458,16 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         expect(String(outline.props.children)).not.toBe(String(within(reader).getByTestId('lounge-box-likes-icon', hidden).props.children));
     });
 
-    test('#148 FR-08 S-71 사람 줄은 날짜 줄 대신 닉네임(+내 감상 칩) 줄 끝에 " · 상대 시간"을 작게 muted로 붙이고, 넘치면 시간만 다음 줄로 내려가요', async () => {
+    test('#148 #156 FR-08 S-71 사람 카드 머리도 아바타 옆 두 줄: 닉네임(+내 감상 칩) / 상대 시간(작게 muted)이에요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ ...groups[0],
             reviews: [{ ...r1, mine: true, bodyWrittenAt: new Date(testNow - 2 * 3_600_000).toISOString() }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const box = await screen.findByHintText(openBox);
         const row = within(box).getByTestId('lounge-box-nickname');
         expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-        expect(texts(row).map(text => text.props.children)).toEqual(['독자', '내 감상', '· 2시간 전']);
-        expect(styleOf(within(row).getByTestId('lounge-box-time'))).toMatchObject({ color: colors.text.muted });
+        expect(texts(row).map(text => text.props.children)).toEqual(['독자', '내 감상']);
+        expect(within(box).getByTestId('lounge-box-time')).toHaveTextContent(/^2시간 전$/);
+        expect(styleOf(within(box).getByTestId('lounge-box-time'))).toMatchObject({ color: colors.text.muted });
         expect(labelOf(box)).toBe(`독자, 내 감상, 2시간 전에 쓴 독후감, ${r1.body}, 좋아요 2개`);
     });
 
@@ -655,19 +661,19 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         }
     };
 
-    test('#156 S-70 카드는 흰 카드 안에 닉네임 · 쓴 때 / 감상 2줄 / sandSoft 책 띠(표지·제목 1줄·›)를 세로로 두고, 큰 글씨를 막지 않아요', async () => {
+    test('#156 S-70 카드는 흰 카드 안에 아바타 옆 닉네임 / 쓴 때, 감상 2줄 / sandSoft 책 띠(표지·제목 1줄·›)를 세로로 두고, 큰 글씨를 막지 않아요', async () => {
         jest.mocked(feedList).mockResolvedValue([longItem]);
         await renderRouter(routes, { initialUrl: '/lounge' });
         const box = await screen.findByHintText(openBox);
         // 감상 화면 독후감 카드와 같은 흰 카드(얇은 테두리, radii.card, 안쪽 spacing.md)다. 프로필 사진·동그라미는 없다.
         expect(styleOf(box)).toMatchObject({ backgroundColor: colors.surface.card, borderRadius: radii.card, padding: 12, gap: 8 });
         expect(styleOf(box).flexDirection).toBeUndefined();
-        const [nickname, date] = texts(within(box).getByTestId('lounge-box-nickname'));
+        const [nickname, date] = texts(within(box).getByTestId('lounge-box-author-text'));
         expect(nickname).toHaveTextContent('아주긴닉네임을가진독자님');
         expect(styleOf(nickname)).toMatchObject({ fontFamily: 'NotoSansKR_500Medium', color: colors.brand.espresso });
         // 닉네임·쓴 때는 줄 수를 제한하지 않아 잘리지 않는다.
         for (const text of [nickname, date]) expect(text.props.numberOfLines).toBeUndefined();
-        expect(date).toHaveTextContent('· 11. 25.');
+        expect(date).toHaveTextContent(/^11\. 25\.$/);
         expect(styleOf(date)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
         // 감상은 본문 크기로 최대 2줄, 넘치면 말줄임이다.
         const preview = within(box).getByTestId('lounge-feed-text');
@@ -751,13 +757,14 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
 
 describe('#156 S-70 S-71 감상 카드 아바타', () => {
     const expectAvatarBeforeNickname = (box: Node, initial: string) => {
-        // 아바타는 닉네임 줄 왼쪽에 있고, 닉네임·칩·시간 칸은 남은 너비만 쓰며 그 안에서 줄바꿈한다.
+        // 아바타 오른쪽에 두 줄 묶음(닉네임·칩 / 시간)을 세로 가운데로 두고, 묶음은 남은 너비만 쓰며 그 안에서 줄바꿈한다. 사이는 spacing.sm이다.
         const author = within(box).getByTestId('lounge-box-author');
-        expect(styleOf(author)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
-        const [avatar, nickname] = author.children as Node[];
+        expect(styleOf(author)).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: 8 });
+        const [avatar, lines] = author.children as Node[];
         expect(avatar).toHaveProp('testID', 'avatar');
-        expect(nickname).toHaveProp('testID', 'lounge-box-nickname');
-        expect(styleOf(nickname)).toMatchObject({ flex: 1, minWidth: 0, flexWrap: 'wrap' });
+        expect(lines).toHaveProp('testID', 'lounge-box-author-text');
+        expect(styleOf(lines)).toMatchObject({ flex: 1, minWidth: 0 });
+        expect(styleOf(within(lines).getByTestId('lounge-box-nickname'))).toMatchObject({ flexWrap: 'wrap' });
         expect(within(avatar).getByTestId('avatar-initial', hidden)).toHaveTextContent(initial);
         // 장식이라 보조 기술에서 숨기고, 카드 라벨에도 아바타 글자가 따로 들어가지 않는다.
         expect(avatar.props.importantForAccessibility).toBe('no-hide-descendants');
@@ -804,7 +811,7 @@ describe('#148 FR-08 S-70 S-71 S-72 S-76 상대 시간 기준 시각', () => {
         cache(loungeKeys.feed, [{ ...reportNew, bodyWrittenAt: written }]);
         expect(client.getQueryState(loungeKeys.feed)?.dataUpdatedAt).toBe(0);
         await renderRouter(routes, { initialUrl: '/lounge' });
-        expect(await screen.findByText('· 5분 전')).toBeOnTheScreen();
+        expect(await screen.findByText('5분 전')).toBeOnTheScreen();
     });
 
     test('S-71 받은 시각이 0이면 지금을 기준으로 "5분 전"이에요', async () => {
@@ -812,7 +819,7 @@ describe('#148 FR-08 S-70 S-71 S-72 S-76 상대 시간 기준 시각', () => {
         cache(loungeKeys.books('데미안'), [{ bookKey: demianKey, bookTitle: '데미안', bookAuthor: '헤르만 헤세',
             reviews: [{ ...reportNew, bodyWrittenAt: written }] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
-        expect(await screen.findByText('· 5분 전')).toBeOnTheScreen();
+        expect(await screen.findByText('5분 전')).toBeOnTheScreen();
     });
 
     test('S-76 받은 시각이 0이면 지금을 기준으로 "5분 전"이에요', async () => {

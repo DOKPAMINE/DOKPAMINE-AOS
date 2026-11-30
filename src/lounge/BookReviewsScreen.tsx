@@ -8,7 +8,7 @@ import { boxLikeTotal, findBookGroup, groupCover, groupReviewBoxes, sortReviewBo
 import { LikedCover } from '../my/LikedCover';
 import { colors } from '../theme';
 import { BookSearchField, SearchDismissArea, pickBookHint, type BookSearchFieldHandle, type SelectedBook } from './BookSearchField';
-import { LoungeBox } from './LoungeBox';
+import { FeedCard } from './FeedCard';
 import { useBookReviews, useRelativeTimeBase } from './queries';
 import { QueryError } from './QueryState';
 import { ReviewRow } from './ReviewRow';
@@ -95,7 +95,7 @@ function BookGroup({ group, order, onOrderChange, now }: {
                 </View>
             </View>
             {boxes.map(box => box.userBookId
-                ? <LoungeBox key={box.key} item={box.representative} now={now} likes={boxLikeTotal(box)} />
+                ? <FeedCard key={box.key} item={box.representative} now={now} showBook={false} likes={boxLikeTotal(box)} />
                 : <ReviewRow key={box.key} item={box.representative} />)}
         </View>
     );

@@ -64,9 +64,9 @@ export const styles = StyleSheet.create({
     feedList: { gap: spacing.md },
     feedCard: { gap: spacing.sm },
     nickname: { ...typography.label, color: colors.brand.espresso },
-    // #156 아바타 + 닉네임 줄. 닉네임 칸은 남은 너비만 쓰고 그 안에서 줄바꿈한다.
+    // #156 카드 머리: 아바타 + 오른쪽 두 줄 묶음(닉네임·칩 / 상대 시간, 세로 가운데). 묶음은 남은 너비만 쓰고 그 안에서 줄바꿈한다.
     authorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    authorText: { flex: 1, minWidth: 0 },
+    authorText: { flex: 1, minWidth: 0, justifyContent: 'center' },
     // #156 카드 아래 책 띠: sandSoft 둥근 띠 안에 작은 표지 + 제목(남은 너비, 1줄) + ›.
     feedBook: {
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch',
