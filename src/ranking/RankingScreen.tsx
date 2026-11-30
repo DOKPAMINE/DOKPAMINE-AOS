@@ -170,7 +170,7 @@ function RankingRows({ entries }: { entries: RankingEntry[] }) {
             {/* 닉네임과 "나" 칩을 한 묶음으로 세로 가운데에 두어 칩이 닉네임 바로 오른쪽에 붙는다. */}
             <View testID="ranking-row-name" style={styles.rowNameBox}>
                 <Text style={[styles.rowName, entry.me && styles.rowNameMine]}>{entry.nickname}</Text>
-                {entry.me && <View testID="ranking-mine-chip-box" style={styles.rowChip}><Chip text="나" testID="ranking-mine-chip" /></View>}
+                {entry.me && <View testID="ranking-mine-chip-box" style={styles.rowChip}><Chip text="나" backgroundColor={colors.surface.card} testID="ranking-mine-chip" /></View>}
             </View>
             <Text style={styles.rowTime}>{rankingTimeLabel(entry.seconds)}</Text>
         </View>)}

@@ -219,6 +219,8 @@ const expectMineRow = (mineLabel: string, otherLabel: string) => {
     expect(nickname.props.testID).toBeUndefined();
     expect(chipBox.props.testID).toBe('ranking-mine-chip-box');
     expect(within(name).getByText('나')).toBeOnTheScreen();
+    // 강조 배경 위 "나" 칩은 흰 바탕에 muted 글자다.
+    expect(styleOf(within(name).getByTestId('ranking-mine-chip'))).toMatchObject({ backgroundColor: colors.surface.card, color: colors.text.muted });
     expect(styleOf(within(mine).getByTestId('ranking-row-avatar', hidden))).toMatchObject({ backgroundColor: colors.surface.card });
     const other = screen.getByLabelText(otherLabel);
     expect(styleOf(within(other).getByTestId('ranking-row-avatar', hidden))).toMatchObject({ backgroundColor: colors.surface.chip });
