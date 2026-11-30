@@ -128,7 +128,7 @@ export function BookSearchField({ value, onChangeText, onSelectBook, ref }: {
     return (
         <View style={styles.searchBox}>
             <View>
-                <TextInput ref={input} accessibilityRole="search" accessibilityLabel="책 이름" placeholder="책 이름을 입력해 주세요" placeholderTextColor={colors.text.muted}
+                <TextInput ref={input} accessibilityRole="search" accessibilityLabel="책 이름" placeholder="책 이름으로 찾기" placeholderTextColor={colors.text.muted}
                     value={value} onChangeText={change} onSubmitEditing={showHint} submitBehavior="submit" returnKeyType="search"
                     style={[styles.input, { paddingLeft: spacing.md + iconSize + spacing.sm, paddingRight: value.length > 0 ? clearSize : spacing.md }]}
                     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />

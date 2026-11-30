@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); onlineManager.setOnline(true); });
 
-test('FR-15 S-70 #124 독서왕 랭킹은 제목 "라운지" 오른쪽의 [트로피 랭킹] 알약 버튼(44dp 이상)으로 열어요', async () => {
+test('FR-15 S-70 #124 #156 독서왕 랭킹은 제목 "라운지" 오른쪽의 [트로피 랭킹] 칩(높이 40dp, 누르는 영역 44dp 이상)으로 열어요', async () => {
     jest.mocked(feedList).mockResolvedValue([]);
     await renderRouter(routes, { initialUrl: '/lounge' });
     const title = await screen.findByRole('header', { name: '라운지' });
@@ -61,17 +61,21 @@ test('FR-15 S-70 #124 독서왕 랭킹은 제목 "라운지" 오른쪽의 [트�
     expect(ranking).toHaveProp('testID', 'lounge-ranking');
     expect(screen.getAllByRole('button', { name: '독서왕 랭킹' })).toHaveLength(1);
     expect(screen.queryByText('독서왕 랭킹')).toBeNull();
-    // 트로피 아이콘과 "랭킹"을 가로로 나란히 둔 알약 모양이고, 보조 버튼·정렬 칩과 같은 배경·테두리다.
-    expect(StyleSheet.flatten(ranking.props.style)).toMatchObject({
-        flexDirection: 'row', alignItems: 'center', minWidth: 44, minHeight: 44,
-        backgroundColor: colors.surface.chip, borderWidth: 1, borderColor: colors.line.border, borderRadius: radii.pill,
-    });
+    // 트로피 아이콘과 "랭킹"을 가로로 나란히 둔 chip 바탕의 알약 칩(높이 40dp, 좌우 spacing.md, 테두리 없음)이다.
+    const style = StyleSheet.flatten(ranking.props.style);
+    expect(style).toMatchObject({ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingHorizontal: 12, backgroundColor: colors.surface.chip, borderRadius: radii.pill });
+    expect(style.borderWidth).toBeUndefined();
+    // 보이는 칩은 40dp이고 위아래 hitSlop을 더해 누르는 높이가 44dp다.
+    expect(style.minHeight + ranking.props.hitSlop.top + ranking.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+    // 제목 줄 높이는 다른 화면과 같은 44dp다.
+    expect(StyleSheet.flatten(screen.getByTestId('screen-header').props.style)).toMatchObject({ height: 44 });
     const [glyph, label] = within(ranking).getAllByText(/./);
-    // 아이콘은 앱의 MaterialCommunityIcons 글꼴로 그린 꾸밈이다.
+    // 아이콘은 앱의 MaterialCommunityIcons 글꼴로 그린 camel 색 꾸밈이다.
     expect(glyph).toHaveProp('accessible', false);
-    expect(StyleSheet.flatten(glyph.props.style)).toMatchObject({ fontFamily: 'material-community', color: colors.brand.espresso });
+    expect(StyleSheet.flatten(glyph.props.style)).toMatchObject({ fontFamily: 'material-community', color: colors.brand.camel });
     expect(label).toHaveTextContent('랭킹');
-    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: colors.brand.espresso });
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: colors.brand.espresso, fontSize: 16, fontFamily: 'NotoSansKR_500Medium' });
+    expect(StyleSheet.flatten(glyph.props.style)).toMatchObject({ fontSize: Math.round(20 * Dimensions.get('window').fontScale) });
     await fireEvent.press(ranking);
     expect(await screen.findByText('독서왕 랭킹 화면')).toBeOnTheScreen();
     expect(screen).toHavePathname('/ranking');
@@ -80,7 +84,7 @@ test('FR-15 S-70 #124 독서왕 랭킹은 제목 "라운지" 오른쪽의 [트�
 test('FR-15 S-70 #124 큰 글씨 설정에서도 [랭킹] 버튼 글자가 잘리지 않고 아이콘도 함께 커져요', async () => {
     jest.mocked(feedList).mockResolvedValue([]);
     const window = Dimensions.get('window');
-    const iconSize = (scale: number) => Math.round(24 * 0.75 * scale);
+    const iconSize = (scale: number) => Math.round(20 * scale);
     try {
         await renderRouter(routes, { initialUrl: '/lounge' });
         const ranking = await screen.findByRole('button', { name: '독서왕 랭킹' });
@@ -92,13 +96,26 @@ test('FR-15 S-70 #124 큰 글씨 설정에서도 [랭킹] 버튼 글자가 잘�
         expect(label.props.allowFontScaling).not.toBe(false);
         // 버튼은 줄지 않고 높이가 고정되지 않아(최소 높이만 있음) 글씨가 커지면 늘어난다. 좁으면 제목이 줄바꿈된다.
         const style = StyleSheet.flatten(screen.getByTestId('lounge-ranking').props.style);
-        expect(style).toMatchObject({ flexShrink: 0, minHeight: 44 });
+        expect(style).toMatchObject({ flexShrink: 0, minHeight: 40 });
         expect(style.height).toBeUndefined();
         expect(StyleSheet.flatten(screen.getByRole('header', { name: '라운지' }).props.style)).toMatchObject({ flex: 1 });
         expect(ranking).toBeOnTheScreen();
     } finally {
         await act(async () => { Dimensions.set({ window }); });
     }
+});
+
+test('#156 S-70 제목 아래 설명은 작게 muted로 마침표 없이 두고, 검색창은 테두리 없는 sandSoft 알약(44dp 이상)이에요', async () => {
+    await renderRouter(routes, { initialUrl: '/lounge' });
+    const intro = await screen.findByText('같은 책을 읽은 사람들의 감상을 찾아보세요');
+    expect(StyleSheet.flatten(intro.props.style)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
+    const input = screen.getByLabelText('책 이름');
+    expect(input).toHaveProp('placeholder', '책 이름으로 찾기');
+    const style = StyleSheet.flatten(input.props.style);
+    expect(style).toMatchObject({ backgroundColor: colors.surface.sandSoft, borderRadius: radii.pill, minHeight: 44 });
+    expect(style.borderWidth).toBeUndefined();
+    // 높이를 고정하지 않아 큰 글씨에서는 늘어난다.
+    expect(style.height).toBeUndefined();
 });
 
 test('FR-16 FR-08 FR-09 S-70~72 #124 자동완성으로 책 고르기→책 묶음→상세→좋아요·취소가 이어져요', async () => {
@@ -109,7 +126,7 @@ test('FR-16 FR-08 FR-09 S-70~72 #124 자동완성으로 책 고르기→책 묶�
     await fireEvent(screen.getByLabelText('책 이름'), 'focus');
     await fireEvent.changeText(screen.getByLabelText('책 이름'), ' 데미안 ');
     await fireEvent.press(await screen.findByRole('button', { name: '데미안, 헤르만 헤세, 1명의 감상' }));
-    expect(await screen.findByText('헤르만 헤세 · ISBN 9788937460449')).toBeOnTheScreen();
+    expect(within(await screen.findByTestId('book-group-header')).getByText('헤르만 헤세')).toBeOnTheScreen();
     // 고른 책 묶음 하나만 보여 준다.
     expect(screen.queryByText('다른 저자')).toBeNull();
     expect(searchBookReviews).toHaveBeenCalledWith('데미안', expect.anything());
@@ -166,7 +183,7 @@ test('NFR-06 S-71 연결 조회가 멈춰도 1초 이내 안내하고 재시도�
     expect(searchBookReviews).not.toHaveBeenCalled();
     jest.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: true } as NetInfoState);
     await fireEvent.press(screen.getByRole('button', { name: '다시 시도해 주세요' }));
-    expect(await screen.findByText('헤르만 헤세 · ISBN 9788937460449')).toBeOnTheScreen();
+    expect(within(await screen.findByTestId('book-group-header')).getByText('헤르만 헤세')).toBeOnTheScreen();
 });
 
 test('NFR-06 FR-09 S-72 상세를 읽던 중 오프라인이면 좋아요 요청 없이 안내해요', async () => {
@@ -239,7 +256,7 @@ test('FR-08 S-70 조회 오류는 재시도하면 최근 감상을 표시해요'
     await renderRouter(routes, { initialUrl: '/lounge' });
     expect(await screen.findByRole('alert')).toHaveTextContent('서버에 연결하지 못했어요.');
     await fireEvent.press(screen.getByRole('button', { name: '다시 시도해 주세요' }));
-    expect(await screen.findByRole('button', { name: '『데미안』, 독자, 각자의 길을 찾는 이야기가 오래 남았어요.' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: '독자, 각자의 길을 찾는 이야기가 오래 남았어요., 『데미안』' })).toBeOnTheScreen();
 });
 
 test('FR-08 FR-09 S-70 S-72 좋아요 전에 취소한 최초 목록 조회는 다시 시작해요', async () => {
@@ -260,7 +277,7 @@ test('FR-08 FR-09 S-70 S-72 좋아요 전에 취소한 최초 목록 조회는 �
 
 describe('#91 라운지 새로고침', () => {
     const removed = { ...item, id: 'review-removed', nickname: '지운 독자' };
-    const removedRow = { name: '『데미안』, 지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요.' };
+    const removedRow = { name: '지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요., 『데미안』' };
     const tabRoutes = {
         '(tabs)/_layout': () => <QueryClientProvider client={client}><Tabs>
             <Tabs.Screen name="lounge" /><Tabs.Screen name="shelf" />
@@ -280,7 +297,7 @@ describe('#91 라운지 새로고침', () => {
         await act(async () => router.navigate('/lounge'));
         await waitFor(() => expect(screen.queryByRole('button', removedRow)).toBeNull());
         expect(feedList).toHaveBeenCalledTimes(2);
-        expect(screen.getByRole('button', { name: '『데미안』, 독자, 각자의 길을 찾는 이야기가 오래 남았어요.' })).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: '독자, 각자의 길을 찾는 이야기가 오래 남았어요., 『데미안』' })).toBeOnTheScreen();
     });
 
     test('S-70 목록을 아래로 당기면 서버에서 다시 받아요', async () => {
@@ -327,7 +344,7 @@ test('#91 S-70 다시 받는 중에 아래로 당겨도 진행 중인 요청을 
     jest.mocked(feedList).mockResolvedValueOnce([item, removed])
         .mockImplementationOnce(() => new Promise<FeedItem[]>(done => { resolve = done; }));
     await renderRouter(routes, { initialUrl: '/lounge' });
-    expect(await screen.findByRole('button', { name: '『데미안』, 지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요.' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: '지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요., 『데미안』' })).toBeOnTheScreen();
     // 목록이 있는 상태에서 다시 받는 중(탭 복귀·동기화 후 등)에 당긴다. TanStack Query는 데이터가 있을 때만 진행 중인 요청을 취소한다.
     await act(async () => { void client.refetchQueries({ queryKey: loungeKeys.feed }); });
     await waitFor(() => expect(feedList).toHaveBeenCalledTimes(2));
@@ -336,7 +353,7 @@ test('#91 S-70 다시 받는 중에 아래로 당겨도 진행 중인 요청을 
     expect(pull().refreshing).toBe(true);
     expect(feedList).toHaveBeenCalledTimes(2);
     await act(async () => resolve([item]));
-    await waitFor(() => expect(screen.queryByRole('button', { name: '『데미안』, 지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요.' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: '지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요., 『데미안』' })).toBeNull());
     await waitFor(() => expect(pull().refreshing).toBe(false));
     expect(feedList).toHaveBeenCalledTimes(2);
 });

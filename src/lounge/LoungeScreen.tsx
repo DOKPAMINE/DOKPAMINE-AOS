@@ -4,12 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Screen, StateView } from '../components';
-import { colors, sizes } from '../theme';
+import { colors } from '../theme';
 import { BookSearchField, SearchDismissArea, type BookSearchFieldHandle, type SelectedBook } from './BookSearchField';
 import { refetchFeed, useFeed, useRelativeTimeBase } from './queries';
 import { QueryError } from './QueryState';
-import { LoungeBox } from './LoungeBox';
-import { styles } from './styles';
+import { FeedCard } from './FeedCard';
+import { rankingHitSlop, rankingIconSize, styles } from './styles';
 
 export function LoungeScreen() {
     const [query, setQuery] = useState('');
@@ -32,20 +32,21 @@ export function LoungeScreen() {
         // #113: 라운지 탭은 화면이 남아 있으므로, 결과 화면으로 넘어가면 다음 검색을 위해 검색창을 비운다.
         setQuery('');
     };
-    // #124 S-73 독서왕 랭킹은 제목 오른쪽의 [트로피 랭킹] 알약 버튼으로 연다. 보조 버튼과 같은 배경·테두리이고 누르는 영역은 44dp 이상이다.
-    // 스크린리더는 "독서왕 랭킹"으로 읽는다. 큰 글씨에서는 아이콘도 함께 커지고, 버튼은 줄지 않으며 높이가 늘어 글자가 잘리지 않는다.
+    // #124 S-73 독서왕 랭킹은 제목 오른쪽의 [트로피 랭킹] 버튼으로 연다. #156 chip 바탕의 칩(높이 40dp, camel 트로피 20dp, 본문 크기 medium 글자)이고
+    // 누르는 영역은 hitSlop으로 44dp 이상이다. 제목 줄 높이는 다른 화면과 같다(Screen 제목 줄 44dp).
+    // 스크린리더는 "독서왕 랭킹"으로 읽는다. 큰 글씨에서는 아이콘도 함께 커지고, 칩은 줄지 않으며 높이가 늘어 글자가 잘리지 않는다.
     const { fontScale } = useWindowDimensions();
     const ranking = (
         <Pressable testID="lounge-ranking" accessibilityRole="button" accessibilityLabel="독서왕 랭킹" onPress={() => router.push('/ranking')}
-            style={({ pressed }) => [styles.rankingButton, pressed && styles.rankingPressed]}>
-            <MaterialCommunityIcons name="trophy-outline" size={Math.round(sizes.icon * 0.75 * fontScale)} color={colors.brand.espresso} accessible={false} />
-            <Text style={styles.likeText}>랭킹</Text>
+            hitSlop={rankingHitSlop} style={({ pressed }) => [styles.rankingButton, pressed && styles.rankingPressed]}>
+            <MaterialCommunityIcons name="trophy-outline" size={Math.round(rankingIconSize * fontScale)} color={colors.brand.camel} accessible={false} />
+            <Text style={styles.rankingText}>랭킹</Text>
         </Pressable>
     );
     return (
         <Screen title="라운지" action={ranking} refreshing={refreshing} onRefresh={refresh} keyboardShouldPersistTaps="handled">
-            <View style={styles.section}>
-                <Text style={styles.body}>같은 책을 읽은 사람들의 감상을 찾아보세요.</Text>
+            <View style={styles.intro}>
+                <Text style={styles.muted}>같은 책을 읽은 사람들의 감상을 찾아보세요</Text>
                 <BookSearchField ref={search} value={query} onChangeText={setQuery} onSelectBook={selectBook} />
             </View>
             {/* #124 검색창 밖을 누르면 키보드와 자동완성을 닫는다. */}
@@ -54,8 +55,10 @@ export function LoungeScreen() {
                 {feed.isError ? <QueryError error={feed.error} retry={() => { void feed.refetch(); }} />
                     : feed.isPending ? <StateView kind="loading" />
                         : feed.data.length === 0 ? <StateView kind="empty" message="아직 공개된 감상이 없어요" />
-                            // #113: 박스는 사람의 책 하나다. 순서는 서버가 준 그대로 둔다.
-                            : feed.data.map(item => <LoungeBox key={item.userBookId ?? item.id} item={item} now={now} />)}
+                            // #113: 카드는 사람의 책 하나다. 순서는 서버가 준 그대로 둔다.
+                            : <View style={styles.feedList}>
+                                {feed.data.map(item => <FeedCard key={item.userBookId ?? item.id} item={item} now={now} />)}
+                            </View>}
             </SearchDismissArea>
         </Screen>
     );
