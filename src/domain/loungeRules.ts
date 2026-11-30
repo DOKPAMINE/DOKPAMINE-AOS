@@ -171,8 +171,8 @@ export function previewText(text: string, max = 80): string {
 
 /**
  * #113 S-70·S-71: 박스의 스크린리더 문구. 화면 순서와 같게 읽는다.
- * S-70: 『제목』 → 닉네임 → (내 감상 칩) → 쓴 때(#148 닉네임 줄 끝의 상대 시간) → 감상 앞부분.
- *   예: "『데미안』, 독자, 내 감상, 3분 전에 쓴 독후감, 각자의 길을 찾는 이야기"
+ * S-70(#156 카드): 닉네임 → (내 감상 칩) → 쓴 때(#148 닉네임 줄 끝의 상대 시간) → 감상 앞부분 → 아래 책 띠의 『제목』.
+ *   예: "독자, 내 감상, 3분 전에 쓴 독후감, 각자의 길을 찾는 이야기, 『데미안』"
  * S-71: 책 제목은 묶음 제목에서 보여 주므로 bookTitle 없이 닉네임 → (내 감상 칩) → 쓴 때 → 감상 앞부분 → (#148 오른쪽 하트) 좋아요 합계.
  *   예: "독자, 내 감상, 어제 쓴 독후감, 각자의 길을 찾는 이야기, 좋아요 3개"
  */
@@ -182,10 +182,10 @@ export function loungeBoxLabel({ nickname, bookTitle, mine, text, date, likes }:
     const written = date ? writtenPhrase(date.label) : '';
     const who = [nickname, mine ? '내 감상' : ''];
     return [
-        bookTitle === undefined ? '' : bookTitleLabel(bookTitle),
         ...who,
         written,
         previewText(text),
+        bookTitle === undefined ? '' : bookTitleLabel(bookTitle),
         likes === undefined ? '' : likeTotalLabel(likes),
     ].filter(Boolean).join(', ');
 }

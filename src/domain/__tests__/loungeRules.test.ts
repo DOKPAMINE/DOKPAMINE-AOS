@@ -111,12 +111,12 @@ test('#113 S-70 S-71 스크린리더용 감상 앞부분은 공백을 한 칸으
     expect(previewText('📚'.repeat(81))).toBe(`${'📚'.repeat(80)}…`);
 });
 
-test('#113 #148 S-70 박스는 『제목』 → 닉네임 → 쓴 때 → 감상 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
+test('#113 #148 #156 S-70 카드는 닉네임 → 쓴 때 → 감상 → 『제목』 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: '오래 남았어요.', date: { label: '2026년 11월 25일' } }))
-        .toBe('『데미안』, 독자, 2026년 11월 25일에 쓴 독후감, 오래 남았어요.');
+        .toBe('독자, 2026년 11월 25일에 쓴 독후감, 오래 남았어요., 『데미안』');
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: true, text: '한줄평', date: null }))
-        .toBe('『데미안』, 독자, 내 감상, 한줄평');
-    expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: ' ', date: null })).toBe('『데미안』, 독자');
+        .toBe('독자, 내 감상, 한줄평, 『데미안』');
+    expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: ' ', date: null })).toBe('독자, 『데미안』');
 });
 
 test('#113 #148 S-71 박스는 책 제목 없이 닉네임 → 쓴 때 → 감상 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
@@ -238,5 +238,5 @@ test('#148 FR-09 S-71 사람 줄 하트 숫자는 그 사람이 이 책에 쓴 �
 test('#148 FR-09 S-71 박스는 문구 끝에 좋아요 합계를 읽고, S-70 박스는 합계를 읽지 않아요', () => {
     expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null, likes: 3 })).toBe('독자, 한줄평, 좋아요 3개');
     expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null, likes: 0 })).toBe('독자, 한줄평, 좋아요 0개');
-    expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: '한줄평', date: null })).toBe('『데미안』, 독자, 한줄평');
+    expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: '한줄평', date: null })).toBe('독자, 한줄평, 『데미안』');
 });

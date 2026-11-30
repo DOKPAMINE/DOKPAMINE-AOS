@@ -1,5 +1,5 @@
 import { router, Slot, Stack } from 'expo-router';
-import { Dimensions, RefreshControl, StyleSheet, type RefreshControlProps } from 'react-native';
+import { RefreshControl, StyleSheet, type RefreshControlProps } from 'react-native';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
@@ -13,7 +13,7 @@ import { ApiError } from '../../api/errors';
 import type { BookReviewSearchResponse, FeedItem } from '../../api/types';
 import { colors, radii } from '../../theme';
 import { connectLoungeSyncRefresh, loungeKeys } from '../queries';
-import { openingBracketIndent, previewText } from '../../domain/loungeRules';
+import { previewText } from '../../domain/loungeRules';
 import { reviewStyles } from '../../reviews/styles';
 
 jest.mock('../../api/endpoints', () => ({
@@ -32,8 +32,8 @@ const legacy: FeedItem = { ...base, id: 'review-legacy', userBookId: 'user-book-
 const otherBox: FeedItem = { ...base, id: 'review-other', userBookId: 'user-book-2', nickname: '산책', bookTitle: '어린 왕자',
     bookAuthor: '생텍쥐페리', oneLine: '어른이 되어 다시 읽은 책', body: '여우의 말이 오래 남았어요.', bodyWrittenAt: '2026-11-20T01:00:00Z', likeCount: 9 };
 
-// S-70 박스는 『제목』 → 닉네임 → 쓴 때(#148 상대 시간) → 감상 순서로 읽는다. 테스트의 지금은 KST 2026년 12월 10일이다.
-const boxName = '『데미안』, 독자, 11월 25일에 쓴 독후감, 두 번째로 읽으니 싱클레어가 다르게 보였어요.';
+// #156 S-70 카드는 닉네임 → 쓴 때(#148 상대 시간) → 감상 → 아래 책 띠의 『제목』 순서로 읽는다. 테스트의 지금은 KST 2026년 12월 10일이다.
+const boxName = '독자, 11월 25일에 쓴 독후감, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 『데미안』';
 const testNow = Date.parse('2026-12-10T12:00:00+09:00');
 const hidden = { includeHiddenElements: true };
 const openBox = '감상 모음을 열어요';
@@ -93,10 +93,12 @@ afterEach(() => { client.clear(); onlineManager.setOnline(true); });
 test('#113 FR-08 S-70 최근 공개 감상은 서버 순서대로 사람의 책 박스로 보이고 제목·닉네임·독후감 앞부분·쓴 날짜를 보여 줘요', async () => {
     await renderRouter(routes, { initialUrl: '/lounge' });
     const boxes = await screen.findAllByHintText(openBox);
-    expect(boxes.map(labelOf)).toEqual([boxName, '『어린 왕자』, 산책, 11월 20일에 쓴 독후감, 여우의 말이 오래 남았어요.']);
+    expect(boxes.map(labelOf)).toEqual([boxName, '산책, 11월 20일에 쓴 독후감, 여우의 말이 오래 남았어요., 『어린 왕자』']);
     // #148 날짜 줄은 없고 닉네임 줄 끝에 쓴 때를 붙인다(올해면 "M. D.").
-    expect(texts(within(boxes[0]).getByTestId('lounge-box-text')).map(text => text.props.children))
-        .toEqual(['『', '데미안', '』', '독자', '· 11. 25.', reportNew.body]);
+    expect(texts(within(boxes[0]).getByTestId('lounge-box-nickname')).map(text => text.props.children)).toEqual(['독자', '· 11. 25.']);
+    expect(within(boxes[0]).getByTestId('lounge-feed-text')).toHaveTextContent(reportNew.body!);
+    // #156 책 제목은 카드 아래 책 띠에 『』 없이 둔다.
+    expect(within(boxes[0]).getByTestId('lounge-feed-book-title')).toHaveTextContent(/^데미안$/);
     // 대표 감상에 한줄평이 있어도 박스에는 독후감을 보여 주고, 박스 전체로 오해할 좋아요 수는 보여 주지 않는다.
     expect(screen.getByText(otherBox.body!)).toBeOnTheScreen();
     expect(screen.queryByText(otherBox.oneLine!)).toBeNull();
@@ -118,7 +120,7 @@ test('#148 FR-08 S-70 박스 날짜 줄 대신 닉네임(+내 감상 칩) 줄 �
     const time = within(row).getByTestId('lounge-box-time');
     expect(styleOf(time)).toMatchObject({ color: colors.text.muted });
     expect(time.props.numberOfLines).toBeUndefined();
-    expect(labelOf(mine)).toBe(`『데미안』, 독자, 내 감상, 3분 전에 쓴 독후감, ${reportNew.body}`);
+    expect(labelOf(mine)).toBe(`독자, 내 감상, 3분 전에 쓴 독후감, ${reportNew.body}, 『데미안』`);
     expect(within(now).getByTestId('lounge-box-time')).toHaveTextContent('· 방금');
     expect(labelOf(now)).toContain('산책, 방금 쓴 독후감,');
     expect(within(lastYear).getByTestId('lounge-box-time')).toHaveTextContent('· 2025. 11. 20.');
@@ -170,7 +172,7 @@ test('#113 FR-08 S-70 userBookId를 주지 않는 구버전 서버의 박스는 
     jest.mocked(feedList).mockResolvedValue([{ ...reportNew, userBookId: undefined, bodyWrittenAt: undefined }]);
     await renderRouter(routes, { initialUrl: '/lounge' });
     const box = await screen.findByHintText('감상 상세를 열어요');
-    expect(labelOf(box)).toBe('『데미안』, 독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요.');
+    expect(labelOf(box)).toBe('독자, 두 번째로 읽으니 싱클레어가 다르게 보였어요., 『데미안』');
     await fireEvent.press(box);
     // #148 감상 모음이 없어 번호 없이 "독후감"이다.
     expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
@@ -566,23 +568,25 @@ test('#113 #124 FR-16 S-70 책을 골라 결과 화면으로 넘어가면 라운
 describe('#113 S-70 S-76 책 표지', () => {
     const coverUrl = 'https://image.example.com/demian.jpg';
 
-    test('S-70 박스 왼쪽에 책 표지를 보여 주고, 표지가 없으면 책장의 기본 표지를 보여 줘요', async () => {
+    test('#156 S-70 카드 책 띠에 작은 표지(22×30)를 보여 주고, 표지가 없으면 같은 크기의 책 아이콘 칸을 보여 줘요', async () => {
         jest.mocked(feedList).mockResolvedValue([{ ...reportNew, coverUrl }, { ...otherBox, coverUrl: null }]);
         await renderRouter(routes, { initialUrl: '/lounge' });
         const [withCover, withoutCover] = await screen.findAllByHintText(openBox);
-        expect(within(withCover).getByTestId('book-cover-image')).toHaveProp('source', { uri: coverUrl });
-        expect(within(withCover).queryByTestId('book-cover-default')).toBeNull();
-        expect(within(withoutCover).queryByTestId('book-cover-image')).toBeNull();
-        expect(within(withoutCover).getByTestId('book-cover-default')).toHaveTextContent(otherBox.genre);
+        const image = within(within(withCover).getByTestId('lounge-feed-book')).getByTestId('liked-cover-image', hidden);
+        expect(image).toHaveProp('source', { uri: coverUrl });
+        expect(styleOf(image)).toMatchObject({ width: 22, height: 30 });
+        expect(within(withCover).queryByTestId('liked-cover-default', hidden)).toBeNull();
+        expect(within(withoutCover).queryByTestId('liked-cover-image', hidden)).toBeNull();
+        expect(styleOf(within(withoutCover).getByTestId('liked-cover-default', hidden))).toMatchObject({ width: 22, height: 30 });
     });
 
-    test('S-70 표지를 불러오지 못하면 기본 표지로 바꿔요', async () => {
+    test('#156 S-70 표지를 불러오지 못하면 책 아이콘 칸으로 바꿔요', async () => {
         jest.mocked(feedList).mockResolvedValue([{ ...reportNew, coverUrl }]);
         await renderRouter(routes, { initialUrl: '/lounge' });
         const box = await screen.findByRole('button', { name: boxName });
-        await fireEvent(within(box).getByTestId('book-cover-image'), 'error');
-        expect(within(box).queryByTestId('book-cover-image')).toBeNull();
-        expect(within(box).getByTestId('book-cover-default')).toBeOnTheScreen();
+        await fireEvent(within(box).getByTestId('liked-cover-image', hidden), 'error');
+        expect(within(box).queryByTestId('liked-cover-image', hidden)).toBeNull();
+        expect(within(box).getByTestId('liked-cover-default', hidden)).toBeOnTheScreen();
     });
 
     test('S-76 위쪽 책 정보 줄에 책 표지를 한 번 보여 줘요', async () => {
@@ -613,30 +617,48 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         }
     };
 
-    test('S-70 박스는 왼쪽 작은 표지(책장 2:3 비율), 오른쪽 칸에 『제목』, 닉네임 · 쓴 때, 감상을 세로로 두고 긴 글도 칸 안에서 줄바꿈해요', async () => {
+    test('#156 S-70 카드는 흰 카드 안에 닉네임 · 쓴 때 / 감상 2줄 / sandSoft 책 띠(표지·제목 1줄·›)를 세로로 두고, 큰 글씨를 막지 않아요', async () => {
         jest.mocked(feedList).mockResolvedValue([longItem]);
         await renderRouter(routes, { initialUrl: '/lounge' });
         const box = await screen.findByHintText(openBox);
-        expect(styleOf(box)).toMatchObject({ flexDirection: 'row' });
-        expect(styleOf(within(box).getByTestId('book-cover-default'))).toMatchObject({ width: 44, height: 66 });
-        const column = within(box).getByTestId('lounge-box-text');
-        expectScalableWrapping(column);
-        const [open, title, close, nickname, date, preview] = texts(column);
-        expect([open, title, close].map(text => text.props.children)).toEqual(['『', longTitle, '』']);
+        // 감상 화면 독후감 카드와 같은 흰 카드(얇은 테두리, radii.card, 안쪽 spacing.md)다. 프로필 사진·동그라미는 없다.
+        expect(styleOf(box)).toMatchObject({ backgroundColor: colors.surface.card, borderRadius: radii.card, padding: 12, gap: 8 });
+        expect(styleOf(box).flexDirection).toBeUndefined();
+        const [nickname, date] = texts(within(box).getByTestId('lounge-box-nickname'));
         expect(nickname).toHaveTextContent('아주긴닉네임을가진독자님');
-        // 닉네임·날짜는 줄 수를 제한하지 않아 잘리지 않고, 감상은 앞부분 3줄로 줄인다.
+        expect(styleOf(nickname)).toMatchObject({ fontFamily: 'NotoSansKR_500Medium', color: colors.brand.espresso });
+        // 닉네임·쓴 때는 줄 수를 제한하지 않아 잘리지 않는다.
         for (const text of [nickname, date]) expect(text.props.numberOfLines).toBeUndefined();
-        expect(preview.props.numberOfLines).toBe(3);
         expect(date).toHaveTextContent('· 11. 25.');
+        expect(styleOf(date)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
+        // 감상은 본문 크기로 최대 2줄, 넘치면 말줄임이다.
+        const preview = within(box).getByTestId('lounge-feed-text');
+        expect(preview.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail' });
+        expect(styleOf(preview)).toMatchObject({ fontSize: 16 });
+        // 책 띠: sandSoft 둥근 띠, 제목은 『』 없이 작게 muted 1줄 말줄임이고 남은 너비만 쓴다.
+        const strip = within(box).getByTestId('lounge-feed-book');
+        expect(styleOf(strip)).toMatchObject({ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface.sandSoft, borderRadius: radii.button });
+        const title = within(strip).getByTestId('lounge-feed-book-title');
+        expect(title).toHaveTextContent(longTitle);
+        expect(title.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+        expect(styleOf(title)).toMatchObject({ flex: 1, minWidth: 0, color: colors.text.muted, fontSize: 13 });
+        expect(within(strip).getByTestId('lounge-feed-book-chevron', hidden)).toHaveProp('accessible', false);
+        expect(within(box).queryByTestId('bracket-open')).toBeNull();
+        for (const text of [nickname, date, preview, title]) {
+            expect(text.props.allowFontScaling).not.toBe(false);
+            expect(text.props.maxFontSizeMultiplier).toBeUndefined();
+        }
+        // 피드 카드에는 좋아요 수를 두지 않는다.
+        expect(within(box).queryByTestId('lounge-box-likes', hidden)).toBeNull();
     });
 
     test('S-70 스크린리더는 『제목』 → 닉네임 → 쓴 때 → 감상 순서로 읽고, 긴 감상은 앞부분만 읽어요', async () => {
         jest.mocked(feedList).mockResolvedValue([longItem, { ...reportNew, userBookId: undefined, mine: true }]);
         await renderRouter(routes, { initialUrl: '/lounge' });
         const box = await screen.findByHintText(openBox);
-        expect(labelOf(box)).toBe(`『${longTitle}』, 아주긴닉네임을가진독자님, 11월 25일에 쓴 독후감, ${previewText(longItem.body!)}`);
+        expect(labelOf(box)).toBe(`아주긴닉네임을가진독자님, 11월 25일에 쓴 독후감, ${previewText(longItem.body!)}, 『${longTitle}』`);
         const mineBox = screen.getByHintText('감상 상세를 열어요');
-        expect(labelOf(mineBox)).toBe(`『데미안』, 독자, 내 감상, 11월 25일에 쓴 독후감, ${reportNew.body}`);
+        expect(labelOf(mineBox)).toBe(`독자, 내 감상, 11월 25일에 쓴 독후감, ${reportNew.body}, 『데미안』`);
         // #148 제목 옆 "(내 감상)" 글자 대신 닉네임 오른쪽에 "내 감상" 칩을 둔다.
         expect(within(mineBox).queryByText(/\(내 감상\)/)).toBeNull();
         expect(within(within(mineBox).getByTestId('lounge-box-nickname')).getByTestId('mine-chip')).toHaveTextContent('내 감상');
@@ -678,51 +700,13 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
     });
 });
 
-describe('#113 S-70 S-76 『제목』 줄(BracketTitle)', () => {
-    const longTitle = '데미안: 에밀 싱클레어의 젊은 날 이야기 완역 개정판';
-    const indentFor = (fontSize: number) => openingBracketIndent(fontSize, Dimensions.get('window').fontScale, true);
-    const pieces = (root: Node) => ({
-        row: root,
-        open: within(root).getByTestId('bracket-open'),
-        title: within(root).getByTestId('bracket-title'),
-        close: within(root).getByTestId('bracket-close'),
-    });
-
-    test('S-70 박스는 한 줄 안에 『, 제목, 』을 두고 『만 당기며, 제목만 1줄로 줄여요', async () => {
-        jest.mocked(feedList).mockResolvedValue([{ ...reportNew, bookTitle: longTitle, mine: true }]);
-        await renderRouter(routes, { initialUrl: '/lounge' });
-        const box = await screen.findByHintText(openBox);
-        const { row, open, title, close } = pieces(within(box).getByLabelText(`『${longTitle}』`));
-        expect(styleOf(row)).toMatchObject({ flexDirection: 'row' });
-        // 『만 Noto Sans KR의 빈 공간만큼 왼쪽으로 당기고, 나머지는 당기지 않는다.
-        expect(styleOf(open).marginLeft).toBe(-indentFor(16));
-        for (const text of [title, close]) expect(styleOf(text).marginLeft).toBeUndefined();
-        // 제목만 줄어들고 1줄을 넘으면 …으로 줄인다. 』는 줄지 않아 항상 보인다.
-        expect(styleOf(title)).toMatchObject({ flexShrink: 1 });
-        expect(title.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
-        for (const text of [open, close]) {
-            expect(styleOf(text)).toMatchObject({ flexShrink: 0 });
-            expect(text.props.numberOfLines).toBeUndefined();
-        }
-        // #148 "(내 감상)" 글자는 제목 줄에 두지 않는다.
-        expect(within(row).queryByText(/내 감상/)).toBeNull();
-    });
-
+describe('#113 S-76 책 제목 줄', () => {
     test('#148 S-76 위쪽은 『』 없이 제목만 머리글로 읽고, 내 감상이 아니면 "내 감상" 칩을 두지 않아요', async () => {
         await renderRouter(routes, { initialUrl: '/lounge/user-books/user-book-1' });
         expect(await screen.findByRole('header', { name: '데미안' })).toBeOnTheScreen();
         expect(screen.queryByTestId('bracket-open')).toBeNull();
         expect(screen.getByTestId('review-book-byline')).toHaveTextContent('독자');
         expect(screen.queryByText(/내 감상/)).toBeNull();
-    });
-
-    test('Noto Sans KR을 불러오지 못했으면 『를 당기지 않아요', async () => {
-        jest.mocked(isLoaded).mockReturnValue(false);
-        await renderRouter(routes, { initialUrl: '/lounge' });
-        const [box] = await screen.findAllByHintText(openBox);
-        expect(styleOf(within(box).getByTestId('bracket-open')).marginLeft).toBe(0);
-        // 박스 제목(16sp Medium) 글꼴로 확인한다.
-        expect(isLoaded).toHaveBeenCalledWith('NotoSansKR_500Medium');
     });
 });
 

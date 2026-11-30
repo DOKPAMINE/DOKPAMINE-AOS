@@ -94,7 +94,7 @@ function BookGroup({ group, order, onOrderChange, now }: {
                 </View>
             </View>
             {boxes.map(box => box.userBookId
-                ? <LoungeBox key={box.key} item={box.representative} showBook={false} now={now} likes={boxLikeTotal(box)} />
+                ? <LoungeBox key={box.key} item={box.representative} now={now} likes={boxLikeTotal(box)} />
                 : <ReviewRow key={box.key} item={box.representative} />)}
         </View>
     );

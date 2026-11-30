@@ -4,32 +4,38 @@ import { colors, radii, sizes, spacing, typography } from '../theme';
 /** #148 추천(좋아요) 하트 크기. 보이는 버튼은 이만큼이고 누르는 영역은 hitSlop으로 44dp 이상이다. */
 export const likeIconSize = sizes.icon * 0.75;
 
+/** #156 S-70 랭킹 칩 높이(32dp). 누르는 영역은 위아래 hitSlop을 더해 44dp다. */
+export const rankingChipHeight = sizes.minTouch - spacing.md;
+export const rankingHitSlop = { top: spacing.md / 2, bottom: spacing.md / 2, left: 0, right: 0 } as const;
+
 export const styles = StyleSheet.create({
     section: { gap: spacing.lg },
     heading: { ...typography.title, color: colors.brand.espresso },
     titleSmall: { ...typography.titleSmall, color: colors.brand.espresso },
     body: { ...typography.body, color: colors.brand.espresso },
     muted: { ...typography.bodySmall, color: colors.text.muted },
+    // #156 S-70·S-71 검색창: 테두리 없이 sandSoft로 채운 알약(높이 44dp 이상). 큰 글씨에서는 높이가 늘어난다.
     input: {
-        ...typography.body, color: colors.brand.espresso, backgroundColor: colors.surface.card,
-        borderWidth: 1, borderColor: colors.line.border, borderRadius: radii.button,
-        minHeight: sizes.button, padding: spacing.md,
+        ...typography.body, color: colors.brand.espresso, backgroundColor: colors.surface.sandSoft,
+        borderRadius: radii.pill, minHeight: sizes.minTouch, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
     },
+    // #156 S-70 제목 아래 설명(작게 muted)과 검색창 묶음.
+    intro: { gap: spacing.md },
     // #124 검색창 아래에 안내와 자동완성 목록을 붙여 둔다.
     searchBox: { gap: spacing.xs },
-    // #124 S-70 제목 오른쪽 독서왕 랭킹(트로피) 버튼.
-    // 보조 버튼·정렬 칩과 같은 배경(surface.chip)·테두리(line.border)의 알약 모양. 제목이 길거나 글씨가 커지면 제목이 줄바꿈되고 버튼은 줄지 않는다.
+    // #124 S-70 제목 오른쪽 독서왕 랭킹(트로피) 버튼. #156 chip 바탕의 작은 알약 칩(높이 32dp)이고, 누르는 영역은 hitSlop으로 44dp 이상이다.
+    // 제목이 길거나 글씨가 커지면 제목이 줄바꿈되고 칩은 줄지 않으며, 높이를 고정하지 않아 큰 글씨에서는 칩이 늘어난다.
     rankingButton: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, flexShrink: 0,
-        minWidth: sizes.minTouch, minHeight: sizes.minTouch, paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-        backgroundColor: colors.surface.chip, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.line.border,
+        minHeight: rankingChipHeight, paddingHorizontal: spacing.md, backgroundColor: colors.surface.chip, borderRadius: radii.pill,
     },
+    rankingText: { ...typography.caption, color: colors.brand.espresso },
     rankingPressed: { opacity: 0.6 },
     searchIcon: { position: 'absolute', top: 0, bottom: 0, left: spacing.md, justifyContent: 'center' },
     // #124 지우기 버튼은 입력칸 오른쪽 안쪽에서 입력칸 높이만큼(52dp 이상) 차지하고 아이콘을 가운데에 둔다. 너비는 화면에서 44dp 이상으로 준다.
     searchClear: {
         position: 'absolute', top: 0, bottom: 0, right: 0, minHeight: sizes.minTouch,
-        justifyContent: 'center', alignItems: 'center', borderRadius: radii.button,
+        justifyContent: 'center', alignItems: 'center', borderRadius: radii.pill,
     },
     suggestions: {
         backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border,
@@ -49,6 +55,16 @@ export const styles = StyleSheet.create({
     recentRow: { flexDirection: 'row', alignItems: 'stretch' },
     recentBook: { flex: 1, minWidth: 0 },
     recentRemove: { minWidth: sizes.minTouch, minHeight: sizes.minTouch, justifyContent: 'center', alignItems: 'center' },
+    // #156 S-70 최근 공개 감상 카드 목록(카드 사이 spacing.md)과 카드 안 줄 간격(spacing.sm).
+    feedList: { gap: spacing.md },
+    feedCard: { gap: spacing.sm },
+    nickname: { ...typography.label, color: colors.brand.espresso },
+    // #156 카드 아래 책 띠: sandSoft 둥근 띠 안에 작은 표지 + 제목(남은 너비, 1줄) + ›.
+    feedBook: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch',
+        backgroundColor: colors.surface.sandSoft, borderRadius: radii.button, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm,
+    },
+    feedBookTitle: { flex: 1, minWidth: 0 },
     // #113 표지 왼쪽·글 오른쪽. 글 칸은 남은 너비만 차지하고 그 안에서 줄바꿈한다.
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
     rowText: { flex: 1, minWidth: 0, gap: spacing.sm },
