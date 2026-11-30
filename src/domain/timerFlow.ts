@@ -27,3 +27,13 @@ export function timerTimeLabel(milliseconds: number): string {
     return [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60]
         .map(value => String(value).padStart(2, '0')).join(':');
 }
+
+/**
+ * FR-02 / S-41·S-42: 쉬기·다시 읽기 같은 상태 변경 전에 90분 확인 경계를 먼저 적용한다.
+ * 타이머 화면과 진행 중 타이머 미니 바·홈 카드(#150)가 같은 계산을 쓴다.
+ */
+export function applyTimerChange(
+    timer: TimerState, confirmedChecks: number, change: (timer: TimerState, now: number) => TimerState, now: number,
+): TimerState {
+    return change(stopAtReadingCheck(timer, confirmedChecks, now), now);
+}

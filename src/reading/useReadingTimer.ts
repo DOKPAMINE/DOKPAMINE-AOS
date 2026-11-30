@@ -5,7 +5,7 @@ import { tokenStorage } from '../api/tokenStorage';
 import { initializeDatabase } from '../db/client';
 import { suggestedStartPage } from '../domain/pageRules';
 import { SyncValidationError } from '../domain/syncValidation';
-import { parseStartPage, stopAtReadingCheck } from '../domain/timerFlow';
+import { applyTimerChange, parseStartPage, stopAtReadingCheck } from '../domain/timerFlow';
 import { finishTimer, pauseTimer, resumeTimer, startTimer, type TimerState } from '../domain/timerState';
 import { requestReadingPermission } from './notifications';
 import { saveReading } from './saveReading';
@@ -106,7 +106,7 @@ export function useReadingTimer(bookId: string | undefined) {
     const transition = (change: (timer: TimerState, timestamp: number) => TimerState) => {
         if (!draft) return;
         const timestamp = Date.now();
-        commit({ ...draft, timer: change(stopAtReadingCheck(draft.timer, draft.confirmedChecks, timestamp), timestamp) });
+        commit({ ...draft, timer: applyTimerChange(draft.timer, draft.confirmedChecks, change, timestamp) });
     };
     return {
         ready: prepared !== null, book, draft, now, startPage, setStartPage, error, setError, loadError, notice, saved, saving,
