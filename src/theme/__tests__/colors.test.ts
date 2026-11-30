@@ -22,7 +22,7 @@ test('WCAG 2.x · 대비 계산은 알려진 기준값과 같아요', () => {
 });
 
 test('Figma v1.0 · 색상 토큰은 브라운 밝은안의 11개 역할과 값만 포함해요', () => {
-    const { rank: _rank, ...roles } = colors;
+    const { rank: _rank, reading: _reading, ...roles } = colors;
     expect(roles).toEqual({
         brand: { espresso: '#3B2A28', camel: '#C8A86B', sand: '#E6D8BF' },
         surface: { paper: '#FDFBF7', card: '#FFFFFF', sandSoft: '#F4EDE1', chip: '#F6F0E6' },
@@ -46,6 +46,11 @@ test.each(Object.entries(colors.rank).flatMap(([name, background]) => [
     [`보조 글자/${name}`, colors.text.muted, background],
 ]))('S-73 · 랭킹 %s의 명도 대비는 4.5:1 이상이에요', (_usage, foreground, background) => {
     expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('#150 S-10 · 홈 타이머 카드 읽는 중 칩 보조 토큰은 글자와 배경 2개만 포함하고 대비가 4.5:1 이상이에요', () => {
+    expect(colors.reading).toEqual({ text: '#276B43', bg: '#E4F2E8' });
+    expect(contrast(colors.reading.text, colors.reading.bg)).toBeGreaterThanOrEqual(4.5);
 });
 
 test.each([

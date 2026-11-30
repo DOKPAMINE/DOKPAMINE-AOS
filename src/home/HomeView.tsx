@@ -48,9 +48,12 @@ export function HomeView() {
             </View>
 
             <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.heading}>읽는 중인 책</Text>
-                {/* #150: 타이머가 진행 중이면 읽는 중인 책 카드와 "독서 시작하기" 대신 진행 중 타이머 카드를 보인다. */}
-                {activeReading ? <ActiveTimerCard reading={activeReading} /> : records.kind === 'ready' && (
+                <Text accessibilityRole="header" style={styles.heading}>{activeReading ? '지금 읽는 중' : '읽는 중인 책'}</Text>
+                {/* #150: 타이머가 진행 중이면 읽는 중인 책 카드와 "독서 시작하기" 대신 진행 중 타이머 카드와 "이어서 읽기"를 보인다. */}
+                {activeReading ? <>
+                    <ActiveTimerCard reading={activeReading} />
+                    <PrimaryButton label={activeReading.status === 'finished' ? '기록 저장하기' : '이어서 읽기'} onPress={activeReading.open} />
+                </> : records.kind === 'ready' && (
                     readingBooks.length === 0 ? (
                         <StateView kind="empty" message={records.books.length === 0 ? '아직 등록한 책이 없어요. 첫 책을 등록해 주세요.' : '읽는 중인 책이 없어요. 읽을 책을 등록해 주세요.'} />
                     ) : (

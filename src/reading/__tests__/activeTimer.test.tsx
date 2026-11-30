@@ -128,9 +128,12 @@ describe('홈 진행 중 타이머 카드', () => {
         await open('/');
         const card = await screen.findByTestId('active-timer-card');
         expect(card).toHaveTextContent(/데미안/);
+        expect(screen.getByRole('header', { name: '지금 읽는 중' })).toBeOnTheScreen();
+        expect(screen.getByText('오늘 읽은 시간')).toBeOnTheScreen();
+        expect(screen.getByRole('progressbar', { name: '독서 진행' })).toHaveAccessibilityValue({ text: '84 / 240쪽' });
         expect(screen.getByLabelText('독서 시간 00:01:05')).toBeOnTheScreen();
         expect(screen.getByLabelText('상태 읽는 중')).toBeOnTheScreen();
-        expect(screen.getByRole('button', { name: '이어서 읽기' })).toBeOnTheScreen();
+        expect(screen.getAllByRole('button', { name: '이어서 읽기' })).toHaveLength(1);
         expect(screen.queryByRole('button', { name: /독서 시작하기/ })).toBeNull();
         expect(screen.getByRole('button', { name: '책 등록하기' })).toBeOnTheScreen();
         await fireEvent.press(screen.getByRole('button', { name: '쉬기' }));
@@ -146,6 +149,7 @@ describe('홈 진행 중 타이머 카드', () => {
         expect(await screen.findByTestId('active-timer-card')).toBeOnTheScreen();
         await act(async () => { store().clear(); });
         await waitFor(() => expect(screen.queryByTestId('active-timer-card')).toBeNull());
+        expect(screen.getByRole('header', { name: '읽는 중인 책' })).toBeOnTheScreen();
         expect(screen.getByRole('button', { name: /독서 시작하기/ })).toBeOnTheScreen();
     });
 });
