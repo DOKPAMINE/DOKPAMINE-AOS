@@ -33,12 +33,25 @@ test('Figma v1.0 · 색상 토큰은 브라운 밝은안의 11개 역할과 값�
     expect(Object.values(roles).flatMap(Object.values)).toHaveLength(11);
 });
 
-test('S-73 · #159 랭킹 시상대 보조 토큰은 금·은·동 3개만 포함하고 서로 달라요', () => {
-    expect(colors.rank).toEqual({ gold: '#D4A62A', silver: '#A7ADB4', bronze: '#C58B57' });
-    expect(new Set(Object.values(colors.rank)).size).toBe(3);
+test('S-73 · #159 랭킹 시상대 보조 토큰은 금·은·동과 2·3위 받침 5개만 포함하고 서로 달라요', () => {
+    expect(colors.rank).toEqual({ gold: '#D4A62A', silver: '#A7ADB4', bronze: '#C58B57', standSilver: '#EBDFCA', standBronze: '#F0E6D5' });
+    expect(new Set(Object.values(colors.rank)).size).toBe(5);
 });
 
-test.each(Object.entries(colors.rank))('S-73 · #159 순위 배지 %s 위 espresso 숫자의 명도 대비는 4.5:1 이상이에요', (_name, background) => {
+test.each([['sand', colors.brand.sand], ['standSilver', colors.rank.standSilver], ['standBronze', colors.rank.standBronze]])(
+    'S-73 · #159 받침 %s 위 닉네임·시간 글자의 명도 대비는 4.5:1 이상이에요', (_name, background) => {
+        expect(contrast(colors.brand.espresso, background)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors.text.muted, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+test('S-73 · #159 받침은 1위가 가장 진하고 시상대 카드(sandSoft)와 구분돼요', () => {
+    const stands = [colors.brand.sand, colors.rank.standSilver, colors.rank.standBronze].map(luminance);
+    expect(stands[0]).toBeLessThan(stands[1]);
+    expect(stands[1]).toBeLessThan(stands[2]);
+    expect(stands[2]).toBeLessThan(luminance(colors.surface.sandSoft));
+});
+
+test.each([['gold', colors.rank.gold], ['silver', colors.rank.silver], ['bronze', colors.rank.bronze]])('S-73 · #159 순위 배지 %s 위 espresso 숫자의 명도 대비는 4.5:1 이상이에요', (_name, background) => {
     expect(contrast(colors.brand.espresso, background)).toBeGreaterThanOrEqual(4.5);
 });
 

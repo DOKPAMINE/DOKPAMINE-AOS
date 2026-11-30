@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import type { RankingEntry, WeeklyRankingResponse } from '../api/types';
 import { Avatar, Screen, StateView } from '../components';
 import { rankingTimeLabel } from '../domain/rankingTime';
@@ -12,7 +12,7 @@ import { Chip } from '../reviews/Chip';
 import { colors, sizes } from '../theme';
 import { useWeeklyRanking } from './queries';
 import { RankingError } from './RankingError';
-import { crownSize, medalColors, pedestalMinHeight, podiumAvatarSize, styles } from './styles';
+import { crownSize, medalColors, pedestalColors, pedestalMinHeight, podiumAvatarSize, ringWidth, styles } from './styles';
 
 type Tab = 'top' | 'around';
 const tabs: { value: Tab; label: string }[] = [{ value: 'top', label: 'Top 30' }, { value: 'around', label: '내 주변' }];
@@ -110,14 +110,14 @@ function AroundList({ entries }: { entries: RankingEntry[] | null }) {
 
 /**
  * Top 30 앞 3명의 시상대. 왼쪽부터 2위·1위·3위 순서로 놓으며, 스크린리더도 화면 순서대로 읽되 각 자리 라벨이 순위로 시작한다.
- * 3명보다 적으면 빈 자리를 비워 둔다.
+ * 3명보다 적으면 빈 자리에도 받침과 흐린 빈 원을 두고 "아직 없어요"를 보여 준다.
  */
 function Podium({ entries }: { entries: RankingEntry[] }) {
     const order = [1, 0, 2];
     return <View testID="ranking-podium" style={styles.podium}>
         {order.map(position => {
             const entry = entries[position];
-            if (!entry) return <View key={position} testID="ranking-podium-empty" style={styles.place} />;
+            if (!entry) return <EmptyPlace key={position} position={position} />;
             return <PodiumPlace key={entry.userId} entry={entry} position={position} />;
         })}
     </View>;
@@ -131,15 +131,30 @@ function PodiumPlace({ entry, position }: { entry: RankingEntry; position: numbe
         {first && <MaterialCommunityIcons testID="ranking-crown" name="crown" size={crownSize} color={color} style={styles.crown} accessible={false} />}
         <View>
             <View testID="ranking-podium-ring" style={[styles.ring, { borderColor: color }]}>
-                <Avatar name={entry.nickname} size={first ? podiumAvatarSize.first : podiumAvatarSize.other} testID="ranking-podium-avatar" />
+                <Avatar name={entry.nickname} size={first ? podiumAvatarSize.first : podiumAvatarSize.other}
+                    backgroundColor={colors.surface.card} testID="ranking-podium-avatar" />
             </View>
             <View style={[styles.badge, { backgroundColor: color }]}>
                 <Text style={styles.badgeText}>{entry.rank}</Text>
             </View>
         </View>
-        <View testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal] }]}>
+        <View testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal], backgroundColor: pedestalColors[medal] }]}>
             <Text style={styles.podiumName}>{entry.nickname}</Text>
             <Text style={styles.podiumTime}>{rankingTimeLabel(entry.seconds)}</Text>
+        </View>
+    </View>;
+}
+
+/** 아직 아무도 오르지 않은 시상대 자리. 스크린리더는 "2위 비어 있음"처럼 읽는다. */
+function EmptyPlace({ position }: { position: number }) {
+    const medal = podiumMedal(position) ?? 'bronze';
+    const { fontScale } = useWindowDimensions();
+    // 링이 있는 아바타와 같은 바깥 크기
+    const size = Math.round((position === 0 ? podiumAvatarSize.first : podiumAvatarSize.other) * Math.max(1, fontScale)) + ringWidth * 2;
+    return <View testID="ranking-podium-empty" accessible accessibilityLabel={`${position + 1}위 비어 있음`} style={styles.place}>
+        <View testID="ranking-podium-empty-avatar" style={[styles.emptyAvatar, { width: size, height: size, borderRadius: size / 2 }]} />
+        <View testID="ranking-pedestal" style={[styles.pedestal, { minHeight: pedestalMinHeight[medal], backgroundColor: pedestalColors[medal] }]}>
+            <Text style={styles.emptyText}>아직 없어요</Text>
         </View>
     </View>;
 }

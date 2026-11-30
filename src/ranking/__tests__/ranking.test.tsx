@@ -10,7 +10,7 @@ import Lounge from '../../../app/(tabs)/lounge';
 import { feedList, patchMe, weeklyRanking } from '../../api/endpoints';
 import { ApiError } from '../../api/errors';
 import type { MeResponse, RankingEntry, WeeklyRankingResponse } from '../../api/types';
-import { colors } from '../../theme';
+import { colors, radii, spacing } from '../../theme';
 import { rankingKeys } from '../queries';
 
 jest.mock('../../api/endpoints', () => ({ weeklyRanking: jest.fn(), patchMe: jest.fn(), feedList: jest.fn() }));
@@ -100,14 +100,60 @@ test('FR-15 S-73 #159 3명 이상이면 시상대에 2위·1위·3위 순서로 
     expect(styleOf(screen.getByTestId('ranking-podium'))).toMatchObject({ backgroundColor: colors.surface.sandSoft });
 });
 
-test('FR-15 S-73 #159 2명이면 시상대에 1·2위만 오르고 3위 자리는 비워 두며 아래 행은 없어요', async () => {
+test('FR-15 S-73 #159 받침은 순위별 베이지(1위 sand가 가장 진함)에 네 모서리가 둥글고 1위 74·2위 58·3위 48 높이예요', async () => {
+    await renderRouter(routes, { initialUrl: '/ranking' });
+    await screen.findByLabelText(myBarLabel);
+    const pedestal = (medal: string) => styleOf(within(screen.getByTestId(`ranking-podium-${medal}`)).getByTestId('ranking-pedestal'));
+    expect(pedestal('gold')).toMatchObject({ backgroundColor: colors.brand.sand, minHeight: 74, borderRadius: radii.button });
+    expect(pedestal('silver')).toMatchObject({ backgroundColor: colors.rank.standSilver, minHeight: 58, borderRadius: radii.button });
+    expect(pedestal('bronze')).toMatchObject({ backgroundColor: colors.rank.standBronze, minHeight: 48, borderRadius: radii.button });
+    // 받침 아래와 카드 아래 사이에 spacing.lg 여백이 있다.
+    expect(styleOf(screen.getByTestId('ranking-podium'))).toMatchObject({ paddingBottom: spacing.lg });
+    // 아바타 안쪽은 흰색(card)이라 금·은·동 링이 또렷하다.
+    for (const medal of ['gold', 'silver', 'bronze']) {
+        const avatar = within(screen.getByTestId(`ranking-podium-${medal}`)).getByTestId('ranking-podium-avatar', hidden);
+        expect(styleOf(avatar)).toMatchObject({ backgroundColor: colors.surface.card });
+    }
+});
+
+test('FR-15 S-73 #159 2명이면 1·2위만 오르고 3위 빈 자리에 받침·흐린 빈 원·"아직 없어요"를 두며 "3위 비어 있음"으로 읽어요', async () => {
     jest.mocked(weeklyRanking).mockResolvedValue({ ...data, top: [entry(1), entry(2)] });
     await renderRouter(routes, { initialUrl: '/ranking' });
     expect(await screen.findByLabelText('1위, 독서가 1, 4시간 59분')).toBeOnTheScreen();
     expect(screen.getByLabelText('2위, 독서가 2, 4시간 58분')).toBeOnTheScreen();
     expect(screen.queryByTestId('ranking-podium-bronze')).toBeNull();
-    expect(within(screen.getByTestId('ranking-podium')).getAllByTestId('ranking-podium-empty')).toHaveLength(1);
+    const empty = screen.getByLabelText('3위 비어 있음');
+    expect(empty).toHaveProp('testID', 'ranking-podium-empty');
+    expect(within(empty).getByText('아직 없어요')).toBeOnTheScreen();
+    expect(styleOf(within(empty).getByTestId('ranking-pedestal'))).toMatchObject({ backgroundColor: colors.rank.standBronze, minHeight: 48 });
+    const circle = within(empty).getByTestId('ranking-podium-empty-avatar');
+    expect(styleOf(circle)).toMatchObject({ borderStyle: 'dashed' });
+    expect(within(circle).queryByText(/./)).toBeNull();
     expect(screen.queryByTestId('ranking-rows')).toBeNull();
+});
+
+test('FR-15 S-73 #159 1명이면 2위·3위 자리 모두 "비어 있음"으로 받침을 둬요', async () => {
+    jest.mocked(weeklyRanking).mockResolvedValue({ ...data, top: [entry(1)] });
+    await renderRouter(routes, { initialUrl: '/ranking' });
+    expect(await screen.findByLabelText('1위, 독서가 1, 4시간 59분')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2위 비어 있음')).toBeOnTheScreen();
+    expect(screen.getByLabelText('3위 비어 있음')).toBeOnTheScreen();
+    expect(screen.getAllByText('아직 없어요')).toHaveLength(2);
+});
+
+test('FR-15 S-73 #159 시간은 시상대·목록·내 순위 바 모두 1시간 미만은 분만, 0분이면 시간만 보여 줘요', async () => {
+    const at = (rank: number, seconds: number, me = false): RankingEntry => ({ ...entry(rank, me), seconds });
+    jest.mocked(weeklyRanking).mockResolvedValue({ ...data,
+        top: [at(1, 7200), at(2, 3660), at(3, 2400), at(4, 3600), at(5, 1500, true)], around: [] });
+    await renderRouter(routes, { initialUrl: '/ranking' });
+    expect(await screen.findByLabelText('내 순위, 5위, 책산책, 25분')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-podium-gold')).getByText('2시간')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-podium-silver')).getByText('1시간 1분')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-podium-bronze')).getByText('40분')).toBeOnTheScreen();
+    expect(screen.getByLabelText('4위, 독서가 4, 1시간')).toBeOnTheScreen();
+    expect(within(screen.getByLabelText('5위, 책산책, 25분, 나')).getByText('25분')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('ranking-my-bar')).getByText('25분')).toBeOnTheScreen();
+    expect(screen.queryByText(/0시간|시간 0분/)).toBeNull();
 });
 
 test('FR-15 S-73 #159 0명이면 시상대 없이 기존 빈 안내와 기록 없음 안내를 보여 줘요', async () => {

@@ -4,14 +4,14 @@ import { colors, fontFamilies, radii, sizes, spacing, typography } from '../them
 
 // S-73 · #159 시상대 치수. 아바타 지름은 공통 Avatar가 큰 글씨 배율만큼 함께 키운다.
 export const podiumAvatarSize = { first: sizes.button + spacing.sm, other: sizes.minTouch + spacing.xs } as const; // 60 · 48
-const ringWidth = 3; // 금·은·동 테두리 링 두께
+export const ringWidth = 3; // 금·은·동 테두리 링 두께
 const badgeSize = spacing.xl - spacing.xs; // 순위 숫자 배지 최소 지름(20)
 export const crownSize = sizes.icon;
 // 받침 최소 높이: 가운데 1위가 가장 높고, 2위·3위 순이다. 큰 글씨에서는 글자에 맞춰 더 늘어난다.
 export const pedestalMinHeight: Record<PodiumMedal, number> = {
-    gold: sizes.button * 2, // 104
-    silver: sizes.button + sizes.minTouch, // 96 → 2위
-    bronze: sizes.button + spacing.xxl, // 84 → 3위
+    gold: sizes.button + spacing.xl - spacing.xs / 2, // 74
+    silver: sizes.button + spacing.sm - spacing.xs / 2, // 58
+    bronze: sizes.minTouch + spacing.xs, // 48
 };
 
 export const styles = StyleSheet.create({
@@ -32,18 +32,21 @@ export const styles = StyleSheet.create({
     // 목록 맨 아래가 내 순위 바에 붙지 않도록 아래 여백을 둔다.
     list: { flexGrow: 1, gap: spacing.md, paddingBottom: spacing.lg },
     // 시상대: sandSoft 카드 안에 2위·1위·3위 받침을 아래로 맞춰 세운다.
-    podium: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingTop: spacing.lg, paddingHorizontal: spacing.md,
+    // 받침 아래와 카드 아래 사이에 spacing.lg를 둬서 받침이 카드 끝에 잘려 보이지 않는다.
+    podium: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.lg, paddingHorizontal: spacing.md,
         borderRadius: radii.card, backgroundColor: colors.surface.sandSoft },
     place: { flex: 1, flexBasis: 0, alignItems: 'center' },
     crown: { marginBottom: -spacing.xs },
     ring: { borderWidth: ringWidth, borderRadius: radii.pill * 4 },
+    // 빈 자리: 글자 없는 흐린 원(연한 점선 테두리)
+    emptyAvatar: { borderWidth: ringWidth, borderStyle: 'dashed', borderColor: colors.brand.sand, backgroundColor: colors.surface.chip },
+    emptyText: { ...typography.caption, fontFamily: fontFamilies.regular, color: colors.text.muted, textAlign: 'center' },
     badge: { position: 'absolute', right: -spacing.xs, bottom: -spacing.xs, minWidth: badgeSize, minHeight: badgeSize,
         paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill,
         borderWidth: 2, borderColor: colors.surface.sandSoft },
     badgeText: { ...typography.caption, fontFamily: fontFamilies.bold, color: colors.brand.espresso, fontVariant: ['tabular-nums'] },
-    pedestal: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-start', gap: spacing.xs, marginTop: spacing.sm,
-        paddingTop: spacing.md, paddingBottom: spacing.sm, paddingHorizontal: spacing.xs,
-        borderTopLeftRadius: radii.button, borderTopRightRadius: radii.button, backgroundColor: colors.surface.card },
+    pedestal: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: spacing.xs / 2, marginTop: spacing.sm,
+        paddingVertical: spacing.xs, paddingHorizontal: spacing.xs, borderRadius: radii.button },
     podiumName: { ...typography.label, color: colors.brand.espresso, textAlign: 'center' },
     podiumTime: { ...typography.caption, fontFamily: fontFamilies.regular, color: colors.text.muted, textAlign: 'center', fontVariant: ['tabular-nums'] },
     // 4위부터: 흰 카드 하나 안의 행들. 행 사이는 얇은 구분선이다.
@@ -68,6 +71,13 @@ export const styles = StyleSheet.create({
         borderRadius: radii.button, borderWidth: 1, borderColor: colors.line.border, backgroundColor: colors.surface.sandSoft },
     noticeText: { ...typography.bodySmall, color: colors.brand.espresso },
 });
+
+// 받침 베이지: 1위가 가장 진하다.
+export const pedestalColors: Record<PodiumMedal, string> = {
+    gold: colors.brand.sand,
+    silver: colors.rank.standSilver,
+    bronze: colors.rank.standBronze,
+};
 
 export const medalColors: Record<PodiumMedal, string> = {
     gold: colors.rank.gold,
