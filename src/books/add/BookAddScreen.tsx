@@ -7,6 +7,7 @@ import { ApiError } from '../../api/errors';
 import { PrimaryButton, Screen, SecondaryButton, StateView } from '../../components';
 import type { BookRecord } from '../../db/schema';
 import { normalizeIsbn } from '../../domain/bookAddRules';
+import { openReadingStart } from '../../reading/activeReading';
 import { colors, radii, spacing, typography } from '../../theme';
 import { BookForm, type IsbnLookupResult } from './BookForm';
 import { bookAddError, findExistingBook, getBookRepository, lookupBook, saveNewBook } from './service';
@@ -118,8 +119,10 @@ export function BookAddScreen() {
             clientId.current ??= uuid.v4();
             const result = saveNewBook(books, input, status, clientId.current, values.isbn, lookedUpIsbn);
             if (result.kind === 'duplicate') { showDuplicate(result.book); return; }
-            // S-40은 6단계에서 구현하며 진입 경로만 계약에 맞춘다.
-            router.replace((status === 'READING' ? `/reading-start?bookId=${result.book.id}` : `/book/${result.book.id}`) as Href);
+            // #150: 읽는 중으로 등록하면 독서 시작 함수로 간다. 다른 책 타이머가 진행 중이라 취소하면 등록한 책 상세로 간다.
+            const detail = `/book/${result.book.id}` as Href;
+            if (status === 'READING') await openReadingStart(result.book.id, { replace: true, onCancel: () => router.replace(detail) });
+            else router.replace(detail);
         } finally { saveLocked.current = false; setSaving(false); }
     };
     const saveConfirmed = async (status: 'READING' | 'WANT') => {

@@ -24,6 +24,8 @@ jest.mock('expo-camera', () => {
 jest.mock('../../../db/client', () => ({ initializeDatabase: jest.fn() }));
 jest.mock('../../../api/endpoints', () => ({ catalogIsbn: jest.fn() }));
 jest.mock('../../../api/connectivity', () => ({ isOnline: jest.fn() }));
+// #150 독서 시작 함수는 진행 중 타이머를 계정별로 읽는다. 로그인 정보가 없으면 바로 타이머 화면으로 간다.
+jest.mock('../../../api/tokenStorage', () => ({ tokenStorage: { getSession: jest.fn(async () => null) } }));
 
 // 첫 render의 RN 컴포넌트 지연 로딩이 5초 제한을 넘지 않도록 파일 로딩 단계에서 미리 불러온다(#103). 지우면 안 된다.
 preloadReactNative();

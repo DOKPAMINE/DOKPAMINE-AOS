@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { Alert, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PrimaryButton, Screen, SecondaryButton, StateView } from '../components';
@@ -10,6 +9,7 @@ import { readingCheckDue, timerTimeLabel } from '../domain/timerFlow';
 import { elapsedMs } from '../domain/timerState';
 import { LikedCover } from '../my/LikedCover';
 import { colors, radii, sizes, spacing, typography } from '../theme';
+import { StatusChip } from './StatusChip';
 import { useReadingTimer } from './useReadingTimer';
 
 // #142 S-41 표지 너비. 높이는 LikedCover가 1.5배로 맞춘다.
@@ -77,7 +77,7 @@ export default function ReadingScreen() {
             <Text style={styles.secondary}>오늘 독서한 시간</Text>
             {/* 글자를 크게 설정해도 한 줄 안에서 줄어들어 잘리지 않는다. */}
             <Text accessibilityLabel={`독서 시간 ${time}`} numberOfLines={1} adjustsFontSizeToFit style={styles.time}>{time}</Text>
-            {!finished && <StatusChip paused={paused} />}
+            {!finished && <StatusChip status={paused ? 'paused' : 'reading'} />}
         </View>}
         <View style={styles.progress}>
             <View accessible accessibilityRole="progressbar" accessibilityLabel="독서 진행"
@@ -123,15 +123,6 @@ export default function ReadingScreen() {
     </Screen>;
 }
 
-/** #142 S-41·42 읽는 중/쉬는 중 상태 칩. 색만이 아니라 아이콘 모양과 글자로 구분한다. */
-function StatusChip({ paused }: { paused: boolean }) {
-    const label = paused ? '쉬는 중' : '읽는 중';
-    return <View accessible accessibilityLabel={`상태 ${label}`} style={styles.chip}>
-        <Ionicons name={paused ? 'pause' : 'play'} size={typography.caption.fontSize} color={colors.text.muted} accessible={false} />
-        <Text style={styles.chipLabel}>{label}</Text>
-    </View>;
-}
-
 /** 쪽 입력 한 줄. 글자를 크게 설정해 한 줄에 들어가지 않으면 입력칸이 아래 줄로 내려간다. */
 function PageField({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) {
     return <View style={styles.field}><Text style={[styles.body, styles.fieldLabel]}>{label}</Text><TextInput accessibilityRole="none" accessibilityLabel={label} keyboardType="number-pad" value={value} onChangeText={onChange} style={styles.input} /></View>;
@@ -152,9 +143,6 @@ const styles = StyleSheet.create({
     caption: { ...typography.caption, color: colors.text.muted, fontVariant: ['tabular-nums'] },
     timerBlock: { alignItems: 'center', gap: spacing.xs },
     time: { ...typography.display, color: colors.brand.espresso, fontVariant: ['tabular-nums'], textAlign: 'center' },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-        borderRadius: radii.pill, backgroundColor: colors.surface.chip },
-    chipLabel: { ...typography.caption, color: colors.text.muted },
     progress: { gap: spacing.sm },
     track: { height: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.brand.sand, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.text.muted },

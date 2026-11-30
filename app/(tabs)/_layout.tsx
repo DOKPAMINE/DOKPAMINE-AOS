@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
+import { BottomTabBar } from 'expo-router/tabs';
 import type { ComponentProps } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tabBarFrame } from '../../src/domain/tabBarLayout';
+import { TimerMiniBar } from '../../src/reading/TimerMiniBar';
 import { colors, fontFamilies, sizes, spacing, typography } from '../../src/theme';
 
 export const unstable_settings = { initialRouteName: 'index' };
@@ -26,6 +28,8 @@ export default function TabLayout() {
 
     return (
         <Tabs
+            // #150 진행 중 타이머 미니 바를 탭 바 바로 위에 둔다. 탭 바와 같은 영역이라 탭 화면 높이가 그만큼 줄어든다.
+            tabBar={props => <><TimerMiniBar /><BottomTabBar {...props} /></>}
             screenOptions={{
                 headerShown: false,
                 tabBarActiveTintColor: colors.brand.camel,

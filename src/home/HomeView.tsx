@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,11 +7,14 @@ import { colors, radii, sizes, spacing, typography } from '../theme';
 import { clampHomePage, homePageBooks, homePageCount, homePageOf, readingPercent } from '../domain/homeBooks';
 import { formatWeekTime } from '../domain/homeTime';
 import { BookCover } from '../shelf/BookCover';
+import { openReadingStart, useFocusedActiveReading } from '../reading/activeReading';
+import { ActiveTimerCard } from '../reading/ActiveTimerCard';
 import { useHomeRecords } from './useHomeRecords';
 
 export function HomeView() {
     const router = useRouter();
     const { records, streak, weekSeconds, retry } = useHomeRecords();
+    const activeReading = useFocusedActiveReading();
     const [selectedId, setSelectedId] = useState<string>();
     const [page, setPage] = useState<number>();
     const readingBooks = records.kind === 'ready' ? records.books.filter(book => book.status === 'READING') : [];
@@ -45,8 +48,12 @@ export function HomeView() {
             </View>
 
             <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.heading}>읽는 중인 책</Text>
-                {records.kind === 'ready' && (
+                <Text accessibilityRole="header" style={styles.heading}>{activeReading ? '지금 읽는 중' : '읽는 중인 책'}</Text>
+                {/* #150: 타이머가 진행 중이면 읽는 중인 책 카드와 "독서 시작하기" 대신 진행 중 타이머 카드와 "이어서 읽기"를 보인다. */}
+                {activeReading ? <>
+                    <ActiveTimerCard reading={activeReading} />
+                    <PrimaryButton label={activeReading.status === 'finished' ? '기록 저장하기' : '이어서 읽기'} onPress={activeReading.open} />
+                </> : records.kind === 'ready' && (
                     readingBooks.length === 0 ? (
                         <StateView kind="empty" message={records.books.length === 0 ? '아직 등록한 책이 없어요. 첫 책을 등록해 주세요.' : '읽는 중인 책이 없어요. 읽을 책을 등록해 주세요.'} />
                     ) : (
@@ -113,7 +120,7 @@ export function HomeView() {
                                 </View>
                             )}
                             <PrimaryButton label="독서 시작하기" accessibilityLabel={`${selected?.title} 독서 시작하기`} onPress={() => {
-                                if (selected) router.push(`/reading-start?bookId=${selected.id}` as Href);
+                                if (selected) void openReadingStart(selected.id);
                             }} />
                         </>
                     )

@@ -11,6 +11,7 @@ import { BookCover } from './BookCover';
 import { BookStatus } from './BookStatus';
 import { ReviewVisibilityCard } from './ReviewVisibilityCard';
 import { useShelfRepository } from './useShelfRepository';
+import { openReadingStart } from '../reading/activeReading';
 import { shelfStyles as styles } from './styles';
 import { colors, sizes, spacing, typography } from '../theme';
 
@@ -29,8 +30,8 @@ function BookDetail({ book, repository }: { book: BookRecord; repository: Record
     const review = bookOneLine(repository.reviews.list({ bookId: book.id }).filter(row => !row.conflict));
     const timeLabel = readingTimeLabel(sessions);
     const reviewLabel = review?.oneLine ?? '아직 남긴 한줄평이 없어요.';
-    // 타이머 화면은 후속 단계 소유이며 bookId 계약만 연결한다.
-    const read = () => router.push({ pathname: '/reading-start', params: { bookId: book.id } } as Href);
+    // #150: 진행 중 타이머가 다른 책이면 한 번에 한 권만 잴 수 있다고 알린다.
+    const read = () => { void openReadingStart(book.id); };
     const openRecords = () => router.push({ pathname: '/book/[id]/records', params: { id: book.id } });
     const openReview = () => router.push({ pathname: '/book/[id]/review', params: { id: book.id } } as Href);
     const openEdit = () => router.push({ pathname: '/book/[id]/edit', params: { id: book.id } });
