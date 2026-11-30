@@ -330,35 +330,61 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
     });
     beforeEach(() => { jest.mocked(searchBookReviews).mockResolvedValue(groups); });
 
-    test('고른 책 묶음 하나만 책 정보(표지·제목·저자·ISBN), 구분선, "N명의 감상", 카드 모양 박스 순서로 보여 줘요', async () => {
+    test('#156 고른 책 묶음 하나만 sandSoft 책 정보 카드(큰 표지·제목·저자·"감상 N명"·좋아요 합계, ISBN 없음), "감상" 제목, 카드 모양 박스 순서로 보여 줘요', async () => {
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const group = await screen.findByTestId('book-group');
         expect(screen.getAllByTestId('book-group')).toHaveLength(1);
-        // #148 감상 화면과 같은 책 정보 줄(BookHeader)이다.
         const header = within(group).getByTestId('book-group-header');
-        expect(styleOf(header)).toMatchObject({ flexDirection: 'row' });
-        // 묶음 표지는 coverUrl이 있는 첫 감상(산책)의 것이다.
+        expect(styleOf(header)).toMatchObject({ flexDirection: 'row', backgroundColor: colors.surface.sandSoft, borderRadius: radii.card, padding: 16 });
+        // 묶음 표지는 coverUrl이 있는 첫 감상(산책)의 것이고, 약 76×110 크기에 옅은 그림자를 둔다.
         expect(within(header).getByTestId('liked-cover-image')).toHaveProp('source', { uri: coverUrl });
-        expect(styleOf(within(header).getByTestId('liked-cover-image'))).toMatchObject({ width: 44, height: 66 });
-        expect(texts(within(group).getByTestId('book-group-header-text')).map(text => text.props.children))
-            .toEqual(['데미안', '헤르만 헤세 · ISBN 9788937460449']);
-        expect(styleOf(within(group).getByTestId('book-group-divider'))).toMatchObject({ height: 1, backgroundColor: colors.line.border });
+        expect(styleOf(within(header).getByTestId('liked-cover-image'))).toMatchObject({ width: 76, height: 110 });
+        expect(styleOf(within(header).getByTestId('book-group-cover'))).toMatchObject({ borderRadius: radii.small, shadowColor: colors.brand.espresso });
+        // 하트 아이콘도 글꼴 글자(Text)라 합계 숫자는 그 다음이다.
+        const [title, author, readers, , likeTotal] = texts(within(group).getByTestId('book-group-header-text'));
+        expect(title).toHaveTextContent('데미안');
+        expect(title.props).toMatchObject({ accessibilityRole: 'header', numberOfLines: 2 });
+        expect(styleOf(title)).toMatchObject({ fontFamily: 'NotoSansKR_500Medium' });
+        expect(author).toHaveTextContent(/^헤르만 헤세$/);
+        expect(styleOf(author)).toMatchObject({ color: colors.text.muted, fontSize: 13 });
+        expect(screen.queryByText(/ISBN/)).toBeNull();
         // N은 박스 수(사람 수)다. 독자의 감상 3개는 한 박스, 산책 1개, 예전 응답 1개 → 3명.
-        expect(within(group).getByRole('header', { name: '3명의 감상' })).toBeOnTheScreen();
+        expect(readers).toHaveTextContent('감상 3명');
+        expect(styleOf(readers)).toMatchObject({ backgroundColor: colors.surface.card, color: colors.text.muted });
+        // 좋아요 합계는 화면의 사람 줄 합계(독자 6 + 산책 9 + 옛 독자 0)를 더한 15다. 하트는 error 색, 숫자는 muted다.
+        const likes = within(group).getByTestId('book-group-likes');
+        expect(likeTotal).toHaveTextContent('15');
+        expect(likes).toHaveProp('accessibilityLabel', '좋아요 합계 15개');
+        expect(styleOf(likes)).toMatchObject({ backgroundColor: colors.surface.card });
+        expect(styleOf(within(likes).getByTestId('book-group-likes-icon'))).toMatchObject({ color: colors.state.error });
+        expect(styleOf(likeTotal)).toMatchObject({ color: colors.text.muted });
+        // "N명의 감상" 문구 대신 굵은 "감상" 섹션 제목이다.
+        expect(within(group).getByRole('header', { name: '감상' })).toBeOnTheScreen();
+        expect(screen.queryByText(/명의 감상/)).toBeNull();
         // 같은 검색어 결과의 다른 책 묶음은 보여 주지 않는다.
         expect(searchRows().map(labelOf)).toEqual([readerBox, walkBox, oldRow]);
         expect(screen.queryByText('다른 저자')).toBeNull();
         // 검색 결과 문구는 두지 않는다.
         expect(screen.queryByText(/검색 결과/)).toBeNull();
-        // 박스에는 표지와 책 제목이 없고, 박스와 예전 응답의 감상은 #148 감상 화면의 독후감 카드와 같은 흰 카드다.
+        // 박스에는 표지와 책 제목이 없고, 박스와 예전 응답의 감상은 #156 라운지 카드와 같은 흰 카드다.
         const cardStyle = { borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.brand.sand, backgroundColor: colors.surface.card };
         for (const row of searchRows()) {
             expect(styleOf(row)).toMatchObject(cardStyle);
             expect(within(row).queryByTestId('book-cover-image')).toBeNull();
             expect(within(row).queryByTestId('book-cover-default')).toBeNull();
         }
-        const readerText = within(screen.getByRole('button', { name: readerBox })).getByTestId('lounge-box-text');
-        expect(texts(readerText).map(text => text.props.children)).toEqual(['독자', '· 11. 25.', r1.body]);
+        // #156 1줄은 닉네임(medium) · 쓴 때, 2줄은 감상 1줄 말줄임 + 오른쪽 하트·합계다.
+        const reader = screen.getByRole('button', { name: readerBox });
+        const [nickname, time] = texts(within(reader).getByTestId('lounge-box-nickname'));
+        expect([nickname, time].map(text => text.props.children)).toEqual(['독자', '· 11. 25.']);
+        expect(styleOf(nickname)).toMatchObject({ fontFamily: 'NotoSansKR_500Medium' });
+        const body = within(reader).getByTestId('lounge-box-text');
+        expect(body).toHaveTextContent(r1.body!);
+        expect(body.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+        expect(styleOf(body)).toMatchObject({ flex: 1, minWidth: 0 });
+        const bodyRow = within(reader).getByTestId('lounge-box-body-row');
+        expect(styleOf(bodyRow)).toMatchObject({ flexDirection: 'row' });
+        expect(within(bodyRow).getByTestId('lounge-box-likes', hidden)).toBeOnTheScreen();
         // 대표는 가장 최근에 쓴 독후감이고, 산책은 독후감이 없어 한줄평이다.
         expect(screen.queryByText(r3.body!)).toBeNull();
         expect(screen.queryByText(r5.oneLine!)).toBeNull();
@@ -368,15 +394,27 @@ describe('#113 #124 FR-16 S-71 고른 책 묶음', () => {
         await renderRouter(routes, { initialUrl: s71('text:other') });
         const group = await screen.findByTestId('book-group');
         expect(within(group).getByTestId('liked-cover-default', hidden)).toBeOnTheScreen();
-        expect(within(group).getByRole('header', { name: '1명의 감상' })).toBeOnTheScreen();
+        expect(within(group).getByText('감상 1명')).toBeOnTheScreen();
         expect(searchRows().map(labelOf)).toEqual([otherBookBox]);
     });
 
-    test('정렬 버튼은 "N명의 감상" 옆에 있고 기본은 최신순이에요', async () => {
+    test('#156 정렬은 "감상" 제목 오른쪽의 작은 세그먼트(선택 쪽 espresso 바탕 + camel 글자, 누르는 높이 44dp)이고 기본은 최신순이에요', async () => {
         await renderRouter(routes, { initialUrl: s71(demianKey) });
         const row = within(await screen.findByTestId('book-group')).getByTestId('book-group-count-row');
-        // 좁은 화면이나 큰 글씨에서는 버튼이 제목 아래 줄로 내려간다.
+        // 좁은 화면이나 큰 글씨에서는 세그먼트가 제목 아래 줄로 내려간다.
         expect(styleOf(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+        expect(styleOf(within(row).getByRole('header', { name: '감상' }))).toMatchObject({ fontFamily: 'NotoSansKR_700Bold' });
+        expect(styleOf(screen.getByLabelText('감상 정렬'))).toMatchObject({ flexDirection: 'row', backgroundColor: colors.surface.chip, borderRadius: radii.pill, padding: 2 });
+        const latest = within(row).getByRole('radio', { name: '최신순' });
+        const likes = within(row).getByRole('radio', { name: '좋아요 많은 순' });
+        expect(styleOf(latest)).toMatchObject({ backgroundColor: colors.brand.espresso, minHeight: 28 });
+        expect(styleOf(likes).backgroundColor).toBeUndefined();
+        expect(styleOf(within(latest).getByText('최신순'))).toMatchObject({ color: colors.brand.camel });
+        expect(styleOf(within(likes).getByText('좋아요 많은 순'))).toMatchObject({ color: colors.text.muted });
+        for (const radio of [latest, likes]) {
+            expect(styleOf(radio).minHeight + radio.props.hitSlop.top + radio.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+            expect(styleOf(radio).height).toBeUndefined();
+        }
         expect(within(row).getByRole('radio', { name: '최신순' })).toBeOnTheScreen();
         expect(within(row).getByRole('radio', { name: '좋아요 많은 순' })).toBeOnTheScreen();
         expect(screen.getByLabelText('감상 정렬')).toBeOnTheScreen();
@@ -501,7 +539,7 @@ describe('#113 #124 FR-16 S-71 맨 위 검색창', () => {
             { ...oneLine, id: 'review-revised-popular', userBookId: 'user-book-r2', nickname: '인기 독자', publishedAt: '2026-09-01T00:00:00Z', likeCount: 7 },
         ] },
     ];
-    const boxOrder = () => screen.getAllByHintText(openBox).map(box => texts(within(box).getByTestId('lounge-box-text'))[0].props.children);
+    const boxOrder = () => screen.getAllByHintText(openBox).map(box => texts(within(box).getByTestId('lounge-box-nickname'))[0].props.children);
     const latestSelected = () => screen.getByRole('radio', { name: '최신순' }).props.accessibilityState?.selected;
 
     test('라운지에서 책을 고르면 S-71 검색창이 그 책의 제목으로 채워지고, 여기서 다른 책을 고르면 같은 화면에서 바뀌며 뒤로 가기는 라운지로 가요', async () => {
@@ -509,7 +547,7 @@ describe('#113 #124 FR-16 S-71 맨 위 검색창', () => {
         await renderRouter(stackRoutes, { initialUrl: '/lounge' });
         await typeInto(await screen.findByLabelText('책 이름'), '데미');
         await fireEvent.press(await screen.findByRole('button', { name: '데미안, 헤르만 헤세, 2명의 감상' }));
-        expect(await screen.findByText('2명의 감상')).toBeOnTheScreen();
+        expect(await screen.findByText('감상 2명')).toBeOnTheScreen();
         expect(s71Input()).toHaveProp('value', '데미안');
         expect(screen.getByRole('header', { name: '데미안' })).toBeOnTheScreen();
         await typeInto(s71Input(), '데미');
@@ -527,12 +565,12 @@ describe('#113 #124 FR-16 S-71 맨 위 검색창', () => {
         jest.mocked(searchBookReviews).mockResolvedValueOnce(sortGroups)
             .mockResolvedValue([{ ...sortGroups[0], reviews: [sortGroups[0].reviews[1]] }]);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
-        await screen.findByText('2명의 감상');
+        await screen.findByText('감상 2명');
         expect(searchBookReviews).toHaveBeenCalledTimes(1);
         await fireEvent.press(screen.getByRole('radio', { name: '좋아요 많은 순' }));
         await typeInto(s71Input(), '데미안');
         await fireEvent.press(await screen.findByRole('button', { name: '데미안, 헤르만 헤세, 1명의 감상' }));
-        expect(await screen.findByText('1명의 감상')).toBeOnTheScreen();
+        expect(await screen.findByText('감상 1명')).toBeOnTheScreen();
         expect(s71Input()).toHaveProp('value', '데미안');
         expect(latestSelected()).toBe(false);
     });
@@ -540,7 +578,7 @@ describe('#113 #124 FR-16 S-71 맨 위 검색창', () => {
     test('다른 책을 고르면 정렬을 최신순으로 되돌려요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue(sortGroups);
         await renderRouter(routes, { initialUrl: s71(demianKey) });
-        await screen.findByText('2명의 감상');
+        await screen.findByText('감상 2명');
         expect(boxOrder()).toEqual(['최근 독자', '인기 독자']);
         await fireEvent.press(screen.getByRole('radio', { name: '좋아요 많은 순' }));
         expect(boxOrder()).toEqual(['인기 독자', '최근 독자']);
@@ -559,7 +597,7 @@ test('#113 #124 FR-16 S-70 책을 골라 결과 화면으로 넘어가면 라운
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, '데미안');
     await fireEvent.press(await screen.findByRole('button', { name: '데미안, 헤르만 헤세, 1명의 감상' }));
-    expect(await screen.findByText('1명의 감상')).toBeOnTheScreen();
+    expect(await screen.findByText('감상 1명')).toBeOnTheScreen();
     await act(async () => router.back());
     expect(await screen.findByLabelText('책 이름')).toHaveProp('value', '');
     expect(screen.queryByRole('button', { name: '책 감상 검색' })).toBeNull();
@@ -665,21 +703,32 @@ describe('#113 S-70 S-71 S-76 표지 왼쪽·글 오른쪽 배치', () => {
         expect(within(screen.getByHintText(openBox)).queryByTestId('mine-chip')).toBeNull();
     });
 
-    test('S-71 검색 박스는 표지 없이 글 칸만 두고 칸 안에서 줄바꿈하며, 묶음 제목은 잘리지 않고 줄바꿈해요', async () => {
+    test('#156 S-71 사람 카드는 표지 없이 닉네임 줄과 감상 1줄로 두고, 책 정보 제목은 2줄까지이며 큰 글씨를 막지 않아요', async () => {
         jest.mocked(searchBookReviews).mockResolvedValue([{ bookKey: 'text:long', bookTitle: longTitle, bookAuthor: '헤르만 헤세', reviews: [longItem] }]);
         await renderRouter(routes, { initialUrl: s71('text:long', longTitle) });
         const box = await screen.findByHintText(openBox);
-        expect(styleOf(box)).toMatchObject({ flexDirection: 'row' });
-        const column = within(box).getByTestId('lounge-box-text');
-        expectScalableWrapping(column);
-        expect(texts(column)[0]).toHaveTextContent('아주긴닉네임을가진독자님');
+        expect(styleOf(box).flexDirection).toBeUndefined();
+        expect(within(box).queryByTestId('liked-cover-image')).toBeNull();
+        expect(texts(within(box).getByTestId('lounge-box-nickname'))[0]).toHaveTextContent('아주긴닉네임을가진독자님');
+        // 닉네임 줄은 줄바꿈되어 잘리지 않는다.
+        expect(styleOf(within(box).getByTestId('lounge-box-nickname'))).toMatchObject({ flexWrap: 'wrap' });
         const header = screen.getByTestId('book-group-header-text');
-        expectScalableWrapping(header);
-        // #148 묶음 제목은 감상 화면 책 정보 줄과 같이 줄이지 않고 여러 줄로 늘어난다.
-        const [groupTitle] = texts(header);
+        // 글 칸은 표지 옆 남은 너비만 쓴다. 하트 아이콘(글꼴 글자)을 뺀 글자는 큰 글씨 설정을 막지 않는다.
+        expect(styleOf(header)).toMatchObject({ flex: 1, minWidth: 0 });
+        const [groupTitle, author, readers, , total] = texts(header);
+        for (const text of [groupTitle, author, readers, total]) {
+            expect(text.props.allowFontScaling).not.toBe(false);
+            expect(text.props.maxFontSizeMultiplier).toBeUndefined();
+        }
         expect(groupTitle).toHaveTextContent(longTitle);
-        expect(groupTitle.props.numberOfLines).toBeUndefined();
+        expect(groupTitle.props.numberOfLines).toBe(2);
         expect(groupTitle.props.accessibilityRole).toBe('header');
+        for (const text of [...texts(within(box).getByTestId('lounge-box-nickname')), within(box).getByTestId('lounge-box-text')]) {
+            expect(text.props.allowFontScaling).not.toBe(false);
+            expect(text.props.maxFontSizeMultiplier).toBeUndefined();
+        }
+        // 칩은 넘치면 다음 줄로 내려간다.
+        expect(styleOf(within(header).getByTestId('book-group-likes').parent!)).toMatchObject({ flexWrap: 'wrap' });
     });
 
     test('S-76 위쪽은 #148 감상 화면과 같은 책 정보 줄: 왼쪽 표지, 오른쪽 칸에 제목, 저자, 작성자 닉네임과 "내 감상" 칩을 두고 줄바꿈해요', async () => {

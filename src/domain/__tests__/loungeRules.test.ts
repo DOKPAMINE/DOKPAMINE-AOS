@@ -235,6 +235,17 @@ test('#148 FR-09 S-71 사람 줄 하트 숫자는 그 사람이 이 책에 쓴 �
     expect(likeTotalLabel(7)).toBe('좋아요 7개');
 });
 
+test('#156 FR-09 S-71 책 정보 좋아요 합계는 화면의 모든 사람 줄 합계를 더한 값과 같아요', () => {
+    const reviews = [
+        { id: 'a', userBookId: 'ub-1', likeCount: 2 }, { id: 'b', userBookId: 'ub-1', likeCount: 4 },
+        { id: 'c', userBookId: 'ub-2', likeCount: 9 }, { id: 'd', likeCount: 0 }, { id: 'e', userBookId: 'ub-3', likeCount: -1 },
+    ];
+    const rows = groupReviewBoxes(reviews).map(boxLikeTotal);
+    expect(rows).toEqual([6, 9, 0, 0]);
+    expect(boxLikeTotal({ reviews })).toBe(15);
+    expect(boxLikeTotal({ reviews })).toBe(rows.reduce((sum, value) => sum + value, 0));
+});
+
 test('#148 FR-09 S-71 박스는 문구 끝에 좋아요 합계를 읽고, S-70 박스는 합계를 읽지 않아요', () => {
     expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null, likes: 3 })).toBe('독자, 한줄평, 좋아요 3개');
     expect(loungeBoxLabel({ nickname: '독자', mine: false, text: '한줄평', date: null, likes: 0 })).toBe('독자, 한줄평, 좋아요 0개');

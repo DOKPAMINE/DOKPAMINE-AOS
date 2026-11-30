@@ -126,7 +126,7 @@ test('FR-16 FR-08 FR-09 S-70~72 #124 자동완성으로 책 고르기→책 묶�
     await fireEvent(screen.getByLabelText('책 이름'), 'focus');
     await fireEvent.changeText(screen.getByLabelText('책 이름'), ' 데미안 ');
     await fireEvent.press(await screen.findByRole('button', { name: '데미안, 헤르만 헤세, 1명의 감상' }));
-    expect(await screen.findByText('헤르만 헤세 · ISBN 9788937460449')).toBeOnTheScreen();
+    expect(within(await screen.findByTestId('book-group-header')).getByText('헤르만 헤세')).toBeOnTheScreen();
     // 고른 책 묶음 하나만 보여 준다.
     expect(screen.queryByText('다른 저자')).toBeNull();
     expect(searchBookReviews).toHaveBeenCalledWith('데미안', expect.anything());
@@ -183,7 +183,7 @@ test('NFR-06 S-71 연결 조회가 멈춰도 1초 이내 안내하고 재시도�
     expect(searchBookReviews).not.toHaveBeenCalled();
     jest.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: true } as NetInfoState);
     await fireEvent.press(screen.getByRole('button', { name: '다시 시도해 주세요' }));
-    expect(await screen.findByText('헤르만 헤세 · ISBN 9788937460449')).toBeOnTheScreen();
+    expect(within(await screen.findByTestId('book-group-header')).getByText('헤르만 헤세')).toBeOnTheScreen();
 });
 
 test('NFR-06 FR-09 S-72 상세를 읽던 중 오프라인이면 좋아요 요청 없이 안내해요', async () => {

@@ -1,16 +1,18 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRef, useState, type Ref } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import type { BookReviewGroup } from '../api/types';
 import { Screen, StateView } from '../components';
 import { boxLikeTotal, findBookGroup, groupCover, groupReviewBoxes, sortReviewBoxes, type ReviewBoxOrder } from '../domain/loungeRules';
-import { BookHeader } from '../reviews/BookHeader';
+import { LikedCover } from '../my/LikedCover';
+import { colors } from '../theme';
 import { BookSearchField, SearchDismissArea, pickBookHint, type BookSearchFieldHandle, type SelectedBook } from './BookSearchField';
 import { LoungeBox } from './LoungeBox';
 import { useBookReviews, useRelativeTimeBase } from './queries';
 import { QueryError } from './QueryState';
 import { ReviewRow } from './ReviewRow';
-import { styles } from './styles';
+import { likeIconSize, segmentHitSlop, styles } from './styles';
 
 const orders: { value: ReviewBoxOrder; label: string }[] = [
     { value: 'latest', label: '최신순' },
@@ -21,9 +23,9 @@ const orders: { value: ReviewBoxOrder; label: string }[] = [
  * S-71 · FR-16 책별 감상. #124 라운지나 이 화면 위쪽 검색창의 자동완성에서 고른 책 묶음 하나를 보여 준다.
  * query는 그 목록을 만든 검색어, bookKey는 고른 책 묶음이다. 그 검색어의 서버 결과에서 bookKey 묶음을 찾고,
  * 그 사이 감상이 지워지는 등으로 묶음이 없어졌으면 빈 안내를, 고른 책 없이 들어왔으면 책을 골라 달라는 안내를 보여 준다.
- * 위에 책 정보(#148 감상 화면과 같은 BookHeader. 표지: coverUrl이 있는 첫 감상의 표지, 없으면 책 아이콘 칸 / 오른쪽 제목·저자·ISBN)를 두고,
- * 구분선 아래에 #113 "N명의 감상"(N은 사람의 책 박스 수)과 그 옆 정렬 버튼(좁으면 아래 줄), 그 아래 카드 모양의 박스를 둔다.
- * 박스에는 표지와 책 제목 없이 닉네임, 대표 감상 앞부분, 날짜만 둔다. 박스는 S-76, userBookId가 없는 예전 응답의 감상은 S-72로 간다.
+ * 위에 #156 책 정보 카드(BookInfoCard. 표지: coverUrl이 있는 첫 감상의 표지, 없으면 책 아이콘 칸 / 제목·저자·"감상 N명"·좋아요 합계 칩)를 두고,
+ * 그 아래 "감상" 제목과 오른쪽 작은 정렬 세그먼트(좁으면 아래 줄), 그 아래 라운지 카드 모양의 사람 카드를 둔다. N은 사람의 책 박스 수다.
+ * 사람 카드에는 표지와 책 제목 없이 닉네임·쓴 때, 대표 감상 1줄, 좋아요 합계만 둔다. 박스는 S-76, userBookId가 없는 예전 응답의 감상은 S-72로 간다.
  * [최신순]·[좋아요 많은 순]은 박스 순서에만 적용한다. 기본은 최신순이고, 다른 책을 고르면 최신순으로 되돌린다.
  * 맨 위에 라운지와 같은 검색창을 두고 고른 책의 제목으로 채운다. 여기서 다른 책을 고르면 새 화면을 쌓지 않고
  * 이 화면의 파라미터만 바꿔 결과를 다시 받는다. 그래서 뒤로 가기는 언제나 라운지로 간다.
@@ -72,22 +74,21 @@ function BookGroup({ group, order, onOrderChange, now }: {
     const cover = groupCover(group.reviews);
     // 사람의 책 하나가 박스 하나이므로 박스 수가 감상을 남긴 사람 수다.
     const boxes = sortReviewBoxes(groupReviewBoxes(group.reviews), order);
+    // #156 사람 줄 합계(boxLikeTotal)를 모두 더한 값은 묶음 감상 전체의 좋아요 합계와 같다.
+    const likes = boxLikeTotal(group);
     return (
         <View testID="book-group" style={styles.section}>
-            {/* #148 감상 화면(S-50)과 같은 책 정보 줄(작은 표지 + 굵은 제목·저자 · ISBN). 표지가 없으면 책 아이콘 칸이다. */}
-            <BookHeader testID="book-group-header" header title={group.bookTitle} coverUrl={cover.uri}
-                author={`${group.bookAuthor}${group.isbn ? ` · ISBN ${group.isbn}` : ''}`} />
-            <View testID="book-group-divider" accessible={false} importantForAccessibility="no" style={styles.divider} />
+            <BookInfoCard title={group.bookTitle} author={group.bookAuthor} coverUrl={cover.uri} readers={boxes.length} likes={likes} />
             <View testID="book-group-count-row" style={styles.countRow}>
-                <Text accessibilityRole="header" style={styles.titleSmall}>{boxes.length}명의 감상</Text>
-                <View accessibilityRole="radiogroup" accessibilityLabel="감상 정렬" style={styles.chips}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>감상</Text>
+                <View accessibilityRole="radiogroup" accessibilityLabel="감상 정렬" style={styles.segment}>
                     {orders.map(option => {
                         const selected = option.value === order;
                         return (
-                            <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.label}
+                            <Pressable key={option.value} testID={`sort-${option.value}`} accessibilityRole="radio" accessibilityLabel={option.label}
                                 accessibilityState={{ selected, checked: selected }} onPress={() => onOrderChange(option.value)}
-                                style={[styles.chip, selected && styles.chipSelected]}>
-                                <Text style={[styles.likeText, selected && styles.likeSelectedText]}>{option.label}</Text>
+                                hitSlop={segmentHitSlop} style={[styles.segmentItem, selected && styles.segmentSelected]}>
+                                <Text style={[styles.segmentText, selected && styles.segmentSelectedText]}>{option.label}</Text>
                             </Pressable>
                         );
                     })}
@@ -96,6 +97,37 @@ function BookGroup({ group, order, onOrderChange, now }: {
             {boxes.map(box => box.userBookId
                 ? <LoungeBox key={box.key} item={box.representative} now={now} likes={boxLikeTotal(box)} />
                 : <ReviewRow key={box.key} item={box.representative} />)}
+        </View>
+    );
+}
+
+/** #156 S-71 책 정보 표지 크기. */
+export const BOOK_INFO_COVER = { width: 76, height: 110 } as const;
+
+/**
+ * #156 S-71 책 정보 카드: sandSoft 카드 안 왼쪽에 큰 표지(옅은 그림자), 오른쪽에 제목(medium, 2줄까지) / 저자(작게 muted) /
+ * 흰 칩 "감상 N명"과 "♥ 합계"(하트 error, 숫자 muted)를 둔다. 칩은 넘치면 다음 줄로 내려간다. ISBN은 보여 주지 않는다.
+ * 스크린리더는 제목을 머리글로, 칩을 "감상 N명", "좋아요 합계 N개"로 읽는다.
+ */
+function BookInfoCard({ title, author, coverUrl, readers, likes }: {
+    title: string; author: string; coverUrl: string | null; readers: number; likes: number;
+}) {
+    return (
+        <View testID="book-group-header" style={styles.bookInfo}>
+            <View testID="book-group-cover" style={styles.bookInfoCover}>
+                <LikedCover key={coverUrl ?? 'none'} uri={coverUrl} width={BOOK_INFO_COVER.width} height={BOOK_INFO_COVER.height} />
+            </View>
+            <View testID="book-group-header-text" style={styles.bookInfoText}>
+                <Text accessibilityRole="header" style={styles.bookInfoTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text>
+                {author.trim() ? <Text style={styles.muted}>{author}</Text> : null}
+                <View style={styles.bookInfoChips}>
+                    <Text testID="book-group-readers" accessibilityLabel={`감상 ${readers}명`} style={[styles.infoChip, styles.muted]}>{`감상 ${readers}명`}</Text>
+                    <View testID="book-group-likes" accessible accessibilityLabel={`좋아요 합계 ${likes}개`} style={[styles.infoChip, styles.like]}>
+                        <MaterialCommunityIcons testID="book-group-likes-icon" name="heart" size={likeIconSize} color={colors.state.error} accessible={false} />
+                        <Text style={styles.likeCount}>{likes}</Text>
+                    </View>
+                </View>
+            </View>
         </View>
     );
 }
