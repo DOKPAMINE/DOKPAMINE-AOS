@@ -62,6 +62,8 @@ const textStyle = (
 export const typography = {
     // #142 S-41 독서 측정 중 큰 타이머 숫자 전용이다.
     display: textStyle(40, 'bold', 50),
+    // S-80 마이 "나의 독서" 총 독서시간 큰 숫자 전용이다.
+    stat: textStyle(34, 'medium', 42),
     heading: textStyle(21, 'bold'),
     titleLarge: textStyle(20, 'regular'),
     title: textStyle(18, 'medium'),

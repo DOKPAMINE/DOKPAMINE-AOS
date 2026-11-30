@@ -26,10 +26,15 @@ export function likedPreviewText(group: Pick<Group, 'bookTitle' | 'people'>): st
     return people ? `${group.bookTitle} · ${people}` : group.bookTitle;
 }
 
-/** 미리보기 한 줄의 스크린리더 라벨. 누르면 전체 목록을 여는 것까지 읽는다. */
+/** 미리보기 한 줄 오른쪽 하트 옆 개수: 그 책에서 내가 좋아요한 감상 수(사람별 likedCount의 합)다. */
+export function likedTotalCount(people: readonly Pick<Person, 'likedCount'>[]): number {
+    return people.reduce((sum, person) => sum + person.likedCount, 0);
+}
+
+/** 미리보기 한 줄의 스크린리더 라벨 "어린 왕자, 하늘님 외 1명, 좋아요 3개, 좋아요한 감상 전체 보기". 누르면 전체 목록을 여는 것까지 읽는다. */
 export function likedPreviewLabel(group: Pick<Group, 'bookTitle' | 'people'>): string {
     const people = likedPeopleSummary(group.people);
-    return [group.bookTitle, people, '좋아요한 감상 전체 보기'].filter(Boolean).join(', ');
+    return [group.bookTitle, people, `좋아요 ${likedTotalCount(group.people)}개`, '좋아요한 감상 전체 보기'].filter(Boolean).join(', ');
 }
 
 /** 묶음 안에서 보여 줄 사람. 펼치지 않았으면 앞에서부터 VISIBLE_PEOPLE명까지다(서버 순서 유지). */

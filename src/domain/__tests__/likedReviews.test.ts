@@ -1,5 +1,5 @@
 import {
-    hiddenPeopleCount, LIKED_PAGE_SIZE, LIKED_PREVIEW_SIZE, likedPeopleSummary, likedPersonLabel, likedPreviewLabel, likedPreviewText,
+    hiddenPeopleCount, LIKED_PAGE_SIZE, LIKED_PREVIEW_SIZE, likedPeopleSummary, likedPersonLabel, likedPreviewLabel, likedPreviewText, likedTotalCount,
     mergeLikedPages, morePeopleText, nextLikedCursor, VISIBLE_PEOPLE, visiblePeople,
 } from '../likedReviews';
 
@@ -17,18 +17,23 @@ test('FR-09 S-80 어린 왕자에 하늘님과 별님에게 좋아요했으면 "
     const group = { bookTitle: '어린 왕자', people: [sky, star] };
     expect(likedPeopleSummary(group.people)).toBe('하늘님 외 1명');
     expect(likedPreviewText(group)).toBe('어린 왕자 · 하늘님 외 1명');
-    expect(likedPreviewLabel(group)).toBe('어린 왕자, 하늘님 외 1명, 좋아요한 감상 전체 보기');
+    expect(likedPreviewLabel(group)).toBe('어린 왕자, 하늘님 외 1명, 좋아요 3개, 좋아요한 감상 전체 보기');
+});
+
+test('FR-09 S-80 하늘님 감상 2개와 별님 감상 1개에 좋아요했으면 하트 옆 개수는 3이고 사람이 없으면 0이에요', () => {
+    expect(likedTotalCount([sky, star])).toBe(3);
+    expect(likedTotalCount([])).toBe(0);
 });
 
 test('FR-09 S-80 한 명이면 "외 N명" 없이 닉네임만 보여 줘요', () => {
     expect(likedPreviewText({ bookTitle: '어린 왕자', people: [sky] })).toBe('어린 왕자 · 하늘님');
-    expect(likedPreviewLabel({ bookTitle: '어린 왕자', people: [sky] })).toBe('어린 왕자, 하늘님, 좋아요한 감상 전체 보기');
+    expect(likedPreviewLabel({ bookTitle: '어린 왕자', people: [sky] })).toBe('어린 왕자, 하늘님, 좋아요 2개, 좋아요한 감상 전체 보기');
 });
 
 test('FR-09 S-80 사람이 없는 묶음은 제목만 보여 줘요', () => {
     expect(likedPeopleSummary([])).toBe('');
     expect(likedPreviewText({ bookTitle: '어린 왕자', people: [] })).toBe('어린 왕자');
-    expect(likedPreviewLabel({ bookTitle: '어린 왕자', people: [] })).toBe('어린 왕자, 좋아요한 감상 전체 보기');
+    expect(likedPreviewLabel({ bookTitle: '어린 왕자', people: [] })).toBe('어린 왕자, 좋아요 0개, 좋아요한 감상 전체 보기');
 });
 
 test.each([
