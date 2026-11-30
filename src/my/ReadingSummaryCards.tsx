@@ -51,7 +51,7 @@ function SummaryTile({ icon, label, value, grow }: {
 
 /**
  * S-80 "나의 독서" 카드: 안쪽 칸 없이 흰 카드 하나에
- * 지금까지 총 독서시간(큰 숫자 + "읽었어요" + camel 밑줄) → 읽은 책·완독 타일 2개 → 구분선 → 전체 장르별 그래프를 차례로 둔다.
+ * 지금까지 총 독서시간(큰 숫자 + 숫자 폭 camel 밑줄 + "읽었어요") → 읽은 책·완독 타일 2개 → 구분선 → 전체 장르별 그래프를 차례로 둔다.
  * 읽은 책이 없으면 장르 그래프 대신 빈 안내를 보여 준다.
  */
 export function MyReadingCard({ totals }: { totals: ReadingTotals }) {
@@ -65,10 +65,13 @@ export function MyReadingCard({ totals }: { totals: ReadingTotals }) {
                 <View accessible accessibilityRole="text" accessibilityLabel={`총 독서시간 ${total}`} style={styles.totalBlock}>
                     <Text style={styles.small}>지금까지</Text>
                     <View testID="total-line" style={[styles.totalLine, stacked && styles.totalLineStacked]}>
-                        <Text style={styles.totalValue}>{total}</Text>
+                        {/* 밑줄은 숫자를 감싼 칸의 폭(=숫자 글자 폭)을 따라가고 "읽었어요"는 포함하지 않는다. */}
+                        <View testID="total-value" style={styles.totalValueWrap}>
+                            <Text style={styles.totalValue}>{total}</Text>
+                            <View testID="total-underline" {...hidden} style={styles.totalUnderline} />
+                        </View>
                         <Text style={styles.small}>읽었어요</Text>
                     </View>
-                    <View testID="total-underline" {...hidden} style={styles.totalUnderline} />
                 </View>
                 <View testID="summary-tiles" style={[styles.tiles, !stacked && styles.tilesRow]}>
                     <SummaryTile icon="book-open-outline" label="읽은 책" value={`${totals.booksReadCount}권`} grow={!stacked} />

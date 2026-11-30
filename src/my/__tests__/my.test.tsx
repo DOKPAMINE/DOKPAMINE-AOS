@@ -213,7 +213,7 @@ describe('FR-10 S-80 "나의 독서" 카드 배치', () => {
     const setFontScale = async (fontScale: number) => { await act(async () => { Dimensions.set({ window: { ...window, fontScale } }); }); };
     afterEach(async () => { await setFontScale(window.fontScale); });
 
-    test('FR-10 S-80 "지금까지" 아래 총 독서시간은 큰 숫자와 "읽었어요"가 한 줄(기준선 맞춤)이고 camel 밑줄이 있어요', async () => {
+    test('FR-10 S-80 "지금까지" 아래 총 독서시간은 큰 숫자와 "읽었어요"가 한 줄(기준선 맞춤)이고 camel 밑줄은 숫자 폭만큼이에요', async () => {
         await setFontScale(1);
         await renderRouter(routes, { initialUrl: '/my' });
         const totals = await screen.findByTestId('my-section-totals');
@@ -222,7 +222,14 @@ describe('FR-10 S-80 "나의 독서" 카드 배치', () => {
         expect(within(total).getByText('읽었어요')).toBeOnTheScreen();
         expect(StyleSheet.flatten(within(total).getByText('1시간 30분').props.style)).toMatchObject(typography.stat);
         expect(StyleSheet.flatten(within(total).getByTestId('total-line').props.style)).toMatchObject({ flexDirection: 'row', alignItems: 'baseline' });
-        expect(StyleSheet.flatten(within(total).getByTestId('total-underline', hidden).props.style)).toMatchObject({ backgroundColor: colors.brand.camel, height: 4, width: 40 });
+        // 밑줄은 숫자 칸 안에서 그 폭만큼 늘어나고 "읽었어요"는 숫자 칸 밖이다.
+        const value = within(total).getByTestId('total-value');
+        expect(within(value).getByText('1시간 30분')).toBeOnTheScreen();
+        expect(within(value).queryByText('읽었어요')).toBeNull();
+        const underline = StyleSheet.flatten(within(value).getByTestId('total-underline', hidden).props.style);
+        expect(underline).toMatchObject({ backgroundColor: colors.brand.camel, height: 4, borderRadius: 2, alignSelf: 'stretch' });
+        expect(underline.width).toBeUndefined();
+        expect(StyleSheet.flatten(value.props.style).alignSelf).toBe('flex-start');
         // 안쪽 베이지 칸과 세로 구분선 3칸 모양은 없다.
         expect(screen.queryAllByTestId('summary-divider', hidden)).toHaveLength(0);
     });
@@ -246,6 +253,8 @@ describe('FR-10 S-80 "나의 독서" 카드 배치', () => {
         const tiles = await screen.findByTestId('summary-tiles');
         expect(StyleSheet.flatten(tiles.props.style).flexDirection).not.toBe('row');
         expect(StyleSheet.flatten(screen.getByTestId('total-line').props.style).flexDirection).toBe('column');
+        // 줄이 바뀌어도 밑줄은 숫자 칸 안에 있어 숫자 폭을 따른다.
+        expect(within(screen.getByTestId('total-value')).getByTestId('total-underline', hidden)).toBeOnTheScreen();
         expect(within(tiles).getAllByTestId('summary-tile').map(item => StyleSheet.flatten(item.props.style).flex)).toEqual([undefined, undefined]);
     });
 });
