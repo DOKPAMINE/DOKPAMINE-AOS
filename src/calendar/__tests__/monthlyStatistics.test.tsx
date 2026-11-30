@@ -77,19 +77,30 @@ afterEach(() => jest.restoreAllMocks());
 test('FR-06 S-62 11월에 3일 동안 2권을 1시간 30분 읽고 1권을 완독하면 요약에 1시간 30분·1권·3일·2권이 보여요', async () => {
     await renderStats('/calendar');
     const stats = statistics();
-    expect(stats.getByRole('header', { name: '2026년 11월 월간 통계' })).toBeOnTheScreen();
+    expect(stats.getByRole('header', { name: '11월 독서 통계' })).toBeOnTheScreen();
     expect(stats.getByLabelText('총 독서시간 1시간 30분')).toHaveTextContent('1시간 30분총 독서시간');
     expect(stats.getByLabelText('완독 1권')).toHaveTextContent('1권완독');
     expect(stats.getByLabelText('읽은 일수 3일')).toHaveTextContent('3일읽은 일수');
     expect(stats.getByLabelText('읽은 책 2권')).toHaveTextContent('2권읽은 책');
 });
 
-test('FR-06 S-62 월간 통계는 제목 그대로 "M월 통계" 전환 버튼을 누르면 흰 카드에 보여요', async () => {
+test('FR-06 S-62 "M월 통계" 전환 버튼을 누르면 굵은 "M월 독서 통계" 제목과 2×2 sandSoft 칸이 흰 카드에 보여요', async () => {
     await renderStats('/calendar');
     expect(screen.getByRole('tab', { name: '11월 통계' })).toBeSelected();
-    expect(statistics().getByRole('header', { name: '2026년 11월 월간 통계' })).toBeOnTheScreen();
+    expect(statistics().getByRole('header', { name: '11월 독서 통계' })).toBeOnTheScreen();
     expect(StyleSheet.flatten(screen.getByTestId('monthly-statistics').props.style))
         .toMatchObject({ backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border, borderRadius: 18 });
+    expect(StyleSheet.flatten(statistics().getByRole('header', { name: '11월 독서 통계' }).props.style))
+        .toMatchObject({ fontSize: 21, fontFamily: 'NotoSansKR_700Bold' });
+    for (const label of ['총 독서시간 1시간 30분', '완독 1권', '읽은 일수 3일', '읽은 책 2권']) {
+        const item = statistics().getByLabelText(label);
+        expect(StyleSheet.flatten(item.props.style)).toMatchObject({ backgroundColor: colors.surface.sandSoft, borderRadius: 14, flexBasis: '40%' });
+        const [value, name] = within(item).getAllByText(/.+/);
+        expect(StyleSheet.flatten(value.props.style)).toMatchObject({ fontSize: 21, fontFamily: 'NotoSansKR_700Bold' });
+        expect(StyleSheet.flatten(name.props.style)).toMatchObject({ fontSize: 13, color: colors.text.muted });
+    }
+    expect(StyleSheet.flatten(statistics().getByRole('header', { name: '장르별' }).props.style)).toMatchObject({ fontFamily: 'NotoSansKR_700Bold' });
+    expect(StyleSheet.flatten(genreRows()[0].parent?.props.style)).toMatchObject({ gap: 8 });
 });
 
 test('FR-06 S-62 소설 1시간, 에세이 30분이면 소설 막대가 먼저이고 에세이 막대의 2배 길이예요', async () => {
@@ -115,7 +126,7 @@ test('FR-06 S-62 쪽수와 작가별 통계는 표시하지 않아요', async ()
 test('FR-06 S-62 기록이 없는 달은 숫자가 0(총 독서시간 0분)이고 장르별 자리에만 "이 달에는 독서 기록이 없어요."가 한 번 보여요', async () => {
     await renderStats('/calendar?date=2026-12-01');
     const stats = statistics();
-    expect(stats.getByRole('header', { name: '2026년 12월 월간 통계' })).toBeOnTheScreen();
+    expect(stats.getByRole('header', { name: '12월 독서 통계' })).toBeOnTheScreen();
     expect(stats.getByLabelText('총 독서시간 0분')).toHaveTextContent('0분총 독서시간');
     expect(stats.queryByText('0초')).toBeNull();
     expect(stats.getByLabelText('완독 0권')).toBeOnTheScreen();

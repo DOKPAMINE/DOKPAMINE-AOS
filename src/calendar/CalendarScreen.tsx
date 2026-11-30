@@ -17,9 +17,10 @@ import { useCalendarRecords } from './useCalendarRecords';
 
 /** #152 S-61 기록 카드의 작은 표지 폭. BookCover가 2:3이라 40×60이다. */
 const DAY_BOOK_COVER_WIDTH = sizes.minTouch - spacing.xs;
-/** #152 달 이동 동그란 버튼 지름(약 40)과 chevron 아이콘 크기(약 22). 터치 영역은 sizes.minTouch(44)다. */
-const MONTH_BUTTON_SIZE = sizes.minTouch - spacing.xs;
-const MONTH_ICON_SIZE = sizes.icon - 2;
+/** #152 달 이동 동그란 버튼 지름(32)과 chevron 아이콘 크기(18). 터치 영역은 hitSlop으로 sizes.minTouch(44)까지 넓힌다. */
+const MONTH_BUTTON_SIZE = sizes.minTouch - spacing.md;
+const MONTH_BUTTON_HIT_SLOP = (sizes.minTouch - MONTH_BUTTON_SIZE) / 2;
+const MONTH_ICON_SIZE = sizes.icon - 6;
 /** 달을 넘길 때 새 달이 미끄러져 들어오는 시간(ms) */
 const SLIDE_DURATION = 220;
 const FIRST_MONTH = '0000-01';
@@ -45,16 +46,14 @@ export function CalendarScreen() {
     return <CalendarContent key={routeDate ?? ''} initialDate={routeDate} records={records} />;
 }
 
-/** #152 "YYYY년 M월" 양옆의 동그란 달 이동 버튼. 보이는 원은 약 40, 터치 영역은 44 이상이다. */
+/** #152 "YYYY년 M월" 양옆의 작은 동그란 달 이동 버튼. 보이는 원은 32, 터치 영역은 hitSlop으로 44다. */
 function MonthButton({ direction, disabled, onPress }: { direction: -1 | 1; disabled: boolean; onPress: () => void }) {
     return (
         <Pressable accessibilityRole="button" accessibilityLabel={direction < 0 ? '이전 달' : '다음 달'}
-            accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+            accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={MONTH_BUTTON_HIT_SLOP}
             style={({ pressed }) => [styles.monthButton, (pressed || disabled) && styles.pressed]}>
-            <View testID="month-button-circle" style={styles.monthButtonCircle}>
-                <Ionicons name={direction < 0 ? 'chevron-back' : 'chevron-forward'} size={MONTH_ICON_SIZE}
-                    color={colors.brand.espresso} accessible={false} />
-            </View>
+            <Ionicons name={direction < 0 ? 'chevron-back' : 'chevron-forward'} size={MONTH_ICON_SIZE}
+                color={colors.text.muted} accessible={false} />
         </Pressable>
     );
 }
@@ -184,7 +183,7 @@ function CalendarContent({ initialDate, records }: {
                                 </View>
                                 <View style={styles.dayBookText}>
                                     <Text style={styles.subheading}>{title}</Text>
-                                    <Text style={styles.muted}>그날 읽은 시간</Text>
+                                    {book && <Text numberOfLines={1} ellipsizeMode="tail" style={styles.muted}>{book.author}</Text>}
                                 </View>
                                 <Text style={styles.dayBookDuration}>{duration}</Text>
                             </Pressable>
@@ -192,21 +191,21 @@ function CalendarContent({ initialDate, records }: {
                     })}
                 </View>
             ) : (
-                <MonthlyStatistics title={`${monthLabel} 월간 통계`} stats={stats} />
+                <MonthlyStatistics title={`${monthNumber}월 독서 통계`} stats={stats} />
             )}
         </Screen>
     );
 }
 
 const styles = StyleSheet.create({
-    // #152 달력 카드. 좁은 폰(360dp)에서도 날짜 칸 7개(최소 44)가 들어가도록 좌우 안쪽 여백 없이 둔다.
-    // 미끄러지는 달력이 카드 밖으로 보이지 않게 자른다.
-    calendarCard: { gap: spacing.sm, paddingVertical: spacing.md, backgroundColor: colors.surface.card, borderWidth: 1,
+    // #152 달력 카드. 이 카드만 화면 좌우 여백을 spacing.xl에서 spacing.sm으로 줄여 가로로 넓히고, 안쪽 좌우 여백 없이
+    // 날짜 칸 폭을 넓힌다. 미끄러지는 달력이 카드 밖으로 보이지 않게 자른다.
+    calendarCard: { marginHorizontal: spacing.sm - spacing.xl, gap: spacing.sm, paddingVertical: spacing.md, backgroundColor: colors.surface.card, borderWidth: 1,
         borderColor: colors.line.border, borderRadius: radii.card, overflow: 'hidden' },
-    monthNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
+    // 버튼 hitSlop(위아래 6)까지 줄 안에 들어가도록 줄 높이를 최소 44로 둔다.
+    monthNavigation: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.sm },
     monthHeading: { ...typography.title, color: colors.brand.espresso, flexShrink: 1, textAlign: 'center' },
-    monthButton: { minWidth: sizes.minTouch, minHeight: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },
-    monthButtonCircle: { width: MONTH_BUTTON_SIZE, height: MONTH_BUTTON_SIZE, borderRadius: MONTH_BUTTON_SIZE / 2,
+    monthButton: { width: MONTH_BUTTON_SIZE, height: MONTH_BUTTON_SIZE, borderRadius: MONTH_BUTTON_SIZE / 2,
         alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface.chip },
     subheading: { ...typography.titleSmall, color: colors.brand.espresso },
     muted: { ...typography.bodySmall, color: colors.text.muted },

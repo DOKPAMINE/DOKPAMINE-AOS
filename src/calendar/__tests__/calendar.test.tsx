@@ -114,14 +114,17 @@ test('FR-05 S-60 로딩을 표시하고 빈 달에도 달력과 0 통계, 빈 �
     expect(screen.getByLabelText('읽은 책 0권')).toBeOnTheScreen();
 });
 
-test('FR-05 S-60 달력은 가로 스크롤 없이 흰 카드 안에서 폭을 채우고 날짜 칸은 최소 44를 유지해요', async () => {
+test('FR-05 S-60 달력은 가로 스크롤 없이 화면 여백을 spacing.sm으로 줄인 흰 카드 안에서 폭을 채우고 날짜 칸은 최소 44를 유지해요', async () => {
     await renderRouter(routes, { initialUrl: '/calendar' });
     const grid = screen.getByLabelText('2026년 11월 독서 달력');
     expect(grid.props.horizontal).toBeUndefined();
     const card = screen.getByTestId('calendar-card');
     expect(StyleSheet.flatten(card.props.style)).toMatchObject({
         backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border, borderRadius: 18, overflow: 'hidden',
+        // 화면 좌우 여백 24 중 16을 당겨 카드만 8 여백으로 넓힌다. 다른 섹션은 그대로 24다.
+        marginHorizontal: -16,
     });
+    expect(StyleSheet.flatten(screen.getByTestId('day-records').props.style).marginHorizontal).toBeUndefined();
     // 월 제목·요일·날짜 칸이 모두 카드 안에 있다.
     expect(within(card).getByRole('header', { name: '2026년 11월' })).toBeOnTheScreen();
     expect(within(card).getByText('일')).toBeOnTheScreen();
@@ -273,7 +276,7 @@ test('FR-05 S-60 하루에 1권 읽은 날은 날짜 숫자 아래에 그 책의
     const cell = dayCell(name);
     expect(cell.getByText('3')).toBeOnTheScreen();
     expect(coverUris(name)).toEqual(['https://cover.test/a.jpg']);
-    expect(StyleSheet.flatten(cell.getByTestId('calendar-cover-area', hidden).props.style)).toMatchObject({ width: '100%', aspectRatio: 2 / 3 });
+    expect(StyleSheet.flatten(cell.getByTestId('calendar-cover-area', hidden).props.style)).toMatchObject({ width: '72%', aspectRatio: 2 / 3 });
     const image = cell.getByTestId('calendar-cover-image', hidden);
     expect(StyleSheet.flatten(image.props.style)).toMatchObject({ flex: 1, alignSelf: 'stretch' });
     expect(image.props.resizeMode).toBe('cover');
@@ -349,7 +352,7 @@ test('FR-05 S-60 기록이 없는 날과 삭제된 기록만 있는 날은 날�
         const cell = dayCell(`11월 ${day}일, 독서 기록 없음`);
         expect(cell.getByText(String(day))).toBeOnTheScreen();
         const area = cell.getByTestId('calendar-cover-area', hidden);
-        expect(StyleSheet.flatten(area.props.style)).toMatchObject({ width: '100%', aspectRatio: 2 / 3 });
+        expect(StyleSheet.flatten(area.props.style)).toMatchObject({ width: '72%', aspectRatio: 2 / 3 });
         expect(cell.queryByTestId('calendar-cover-image', hidden)).toBeNull();
         expect(cell.queryByTestId('calendar-cover-default', hidden)).toBeNull();
     }
@@ -442,7 +445,7 @@ test('FR-05 S-60 기본 표지 제목은 표지를 채우는 absolute 레이어�
         expect(StyleSheet.flatten(button.props.style)).toMatchObject({ flex: 1, flexBasis: 0, minWidth: 44 });
         expect(button.props.onLayout).toBeUndefined();
         const area = within(button).getByTestId('calendar-cover-area', hidden);
-        expect(StyleSheet.flatten(area.props.style)).toMatchObject({ width: '100%', aspectRatio: 2 / 3, overflow: 'hidden' });
+        expect(StyleSheet.flatten(area.props.style)).toMatchObject({ width: '72%', aspectRatio: 2 / 3, overflow: 'hidden' });
         expect(area.props.onLayout).toBeUndefined();
     }
     const cell = dayCell('11월 23일, 1권 읽음: 기본 표지 책');
@@ -585,14 +588,16 @@ test('FR-05 S-61 기록이 없는 날은 "N월 N일 기록" 전환 버튼과 카
     expect(dayBookRows()).toHaveLength(0);
 });
 
-test('FR-05 S-60 달 이동 버튼은 월 제목 양옆의 지름 40 chip 동그라미이고 터치 영역은 44 이상이에요', async () => {
+test('FR-05 S-60 달 이동 버튼은 월 제목 양옆의 지름 32 chip 동그라미이고 hitSlop으로 터치 영역 44예요', async () => {
     await renderRouter(routes, { initialUrl: '/calendar' });
     for (const name of ['이전 달', '다음 달']) {
         const button = screen.getByRole('button', { name });
-        expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 });
-        const circle = within(button).getByTestId('month-button-circle');
-        expect(StyleSheet.flatten(circle.props.style)).toMatchObject({ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface.chip });
+        const style = StyleSheet.flatten(button.props.style);
+        expect(style).toMatchObject({ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface.chip });
+        // 32 + 위아래·좌우 6 = 44
+        expect(button.props.hitSlop).toBe(6);
     }
+    expect(StyleSheet.flatten(screen.getByRole('header', { name: '2026년 11월' }).props.style)).toMatchObject({ fontSize: 18 });
     const header = screen.getByRole('header', { name: '2026년 11월' });
     const row = hostParent(header);
     expect(row.children.map(child => typeof child === 'string' ? child : child.props.accessibilityLabel ?? null))
@@ -610,7 +615,7 @@ test('FR-05 FR-06 S-61 S-62 기록/통계 전환은 처음 기록 쪽이고 한 
     expect(tab('11월 통계')).toBeSelected();
     expect(tab('11월 2일 기록')).not.toBeSelected();
     expect(screen.queryByTestId('day-records')).toBeNull();
-    expect(within(screen.getByTestId('monthly-statistics')).getByRole('header', { name: '2026년 11월 월간 통계' })).toBeOnTheScreen();
+    expect(within(screen.getByTestId('monthly-statistics')).getByRole('header', { name: '11월 독서 통계' })).toBeOnTheScreen();
     await fireEvent.press(tab('11월 2일 기록'));
     expect(screen.getByRole('button', { name: '데미안, 10분, 책 상세 보기' })).toBeOnTheScreen();
     expect(screen.queryByTestId('monthly-statistics')).toBeNull();
@@ -639,7 +644,7 @@ test('FR-05 S-60 전환 버튼은 선택된 쪽을 espresso 배경·camel 굵은
     expect(StyleSheet.flatten(hostParent(selected).props.style)).toMatchObject({ backgroundColor: colors.surface.chip, borderRadius: 24 });
 });
 
-test('FR-05 S-61 기록 카드는 줄마다 표지·제목·"그날 읽은 시간"·오른쪽 큰 시간이 있고 줄 사이에 구분선이 있어요', async () => {
+test('FR-05 S-61 기록 카드는 줄마다 표지·제목·저자(1줄 말줄임)·오른쪽 큰 시간이 있고 줄 사이에 구분선이 있어요', async () => {
     repository.books.list.mockReturnValue([coverBook('a', '첫 책', null), coverBook('b', '둘째 책', null)]);
     repository.sessions.list.mockReturnValue([
         session('a1', '2026-11-02', 1200, { bookId: 'a' }),
@@ -649,7 +654,10 @@ test('FR-05 S-61 기록 카드는 줄마다 표지·제목·"그날 읽은 시�
     const records = screen.getByTestId('day-records');
     expect(StyleSheet.flatten(records.props.style)).toMatchObject({ backgroundColor: colors.surface.card, borderColor: colors.line.border, borderRadius: 18 });
     const [first, second] = within(records).getAllByRole('button');
-    expect(within(first).getByText('그날 읽은 시간')).toBeOnTheScreen();
+    expect(screen.queryByText('그날 읽은 시간')).toBeNull();
+    const author = within(first).getByText('헤르만 헤세');
+    expect(author.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+    expect(StyleSheet.flatten(author.props.style)).toMatchObject({ color: colors.text.muted });
     const duration = within(first).getByText('20분');
     expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ fontSize: 18, textAlign: 'right' });
     expect(first.children[first.children.length - 1]).toBe(duration);
