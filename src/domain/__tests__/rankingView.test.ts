@@ -1,15 +1,34 @@
 import type { RankingEntry, WeeklyRankingResponse } from '../../api/types';
-import { aroundEntries, myRankingEntry, myRankingLabel, podiumTone, rankingRowLabel } from '../rankingView';
+import { aroundEntries, myRankingEntry, myRankingLabel, podiumMedal, rankingRowLabel, rankingWeekRange, splitPodium } from '../rankingView';
 
 const entry = (rank: number, me = false): RankingEntry => ({ rank, userId: `u-${rank}`, nickname: `독서가 ${rank}`, seconds: 12000, me });
 const top = (myRank?: number) => Array.from({ length: 30 }, (_, i) => entry(i + 1, i + 1 === myRank));
 const response = (patch: Partial<WeeklyRankingResponse>): WeeklyRankingResponse =>
     ({ weekStart: '2026-11-23', participating: true, top: top(), around: [], ...patch });
 
-test.each([[1, 'gold'], [2, 'sky'], [3, 'orange'], [4, null], [30, null]] as const)(
-    'S-73 AOS#126 %i위의 줄 색은 %s예요', (rank, tone) => {
-        expect(podiumTone(rank)).toBe(tone);
+test.each([[0, 'gold'], [1, 'silver'], [2, 'bronze'], [3, null], [29, null]] as const)(
+    'FR-15 S-73 시상대 %i번째 자리의 메달은 %s예요', (position, medal) => {
+        expect(podiumMedal(position)).toBe(medal);
     });
+
+test.each([[30, 3, 27], [3, 3, 0], [2, 2, 0], [0, 0, 0]])(
+    'FR-15 S-73 Top %i명이면 시상대 %i명과 나머지 %i줄로 순서를 바꾸지 않고 나눠요', (count, podium, rest) => {
+        const entries = top().slice(0, count);
+        const split = splitPodium(entries);
+        expect(split.podium).toHaveLength(podium);
+        expect(split.rest).toHaveLength(rest);
+        expect([...split.podium, ...split.rest]).toEqual(entries);
+    });
+
+test.each([
+    ['2026-11-02', '11월 2일 ~ 11월 8일'],
+    ['2026-11-30', '11월 30일 ~ 12월 6일'],
+    ['2026-12-28', '12월 28일 ~ 1월 3일'],
+    ['2028-02-28', '2월 28일 ~ 3월 5일'],
+    ['잘못된 값', ''],
+])('FR-15 S-73 집계 주 %s는 "%s"로 보여 줘요', (weekStart, label) => {
+    expect(rankingWeekRange(weekStart)).toBe(label);
+});
 
 test('S-73 AOS#126 참여하지 않았으면 내 순위와 내 주변 목록이 없어요', () => {
     const data = response({ participating: false });

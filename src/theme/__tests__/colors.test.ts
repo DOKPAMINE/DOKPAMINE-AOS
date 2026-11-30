@@ -33,19 +33,13 @@ test('Figma v1.0 · 색상 토큰은 브라운 밝은안의 11개 역할과 값�
     expect(Object.values(roles).flatMap(Object.values)).toHaveLength(11);
 });
 
-test('S-73 · AOS#126 랭킹 1~3위 보조 토큰은 줄 배경과 순위 칸 6개만 포함해요', () => {
-    expect(colors.rank).toEqual({
-        gold: '#FBEFC4', goldStrong: '#F3DC8E',
-        sky: '#DDEDF7', skyStrong: '#BFDCEE',
-        orange: '#FBE1CB', orangeStrong: '#F4C49B',
-    });
+test('S-73 · #159 랭킹 시상대 보조 토큰은 금·은·동 3개만 포함하고 서로 달라요', () => {
+    expect(colors.rank).toEqual({ gold: '#D4A62A', silver: '#A7ADB4', bronze: '#C58B57' });
+    expect(new Set(Object.values(colors.rank)).size).toBe(3);
 });
 
-test.each(Object.entries(colors.rank).flatMap(([name, background]) => [
-    [`본문/${name}`, colors.brand.espresso, background],
-    [`보조 글자/${name}`, colors.text.muted, background],
-]))('S-73 · 랭킹 %s의 명도 대비는 4.5:1 이상이에요', (_usage, foreground, background) => {
-    expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
+test.each(Object.entries(colors.rank))('S-73 · #159 순위 배지 %s 위 espresso 숫자의 명도 대비는 4.5:1 이상이에요', (_name, background) => {
+    expect(contrast(colors.brand.espresso, background)).toBeGreaterThanOrEqual(4.5);
 });
 
 test('#150 S-10 · 홈 타이머 카드 읽는 중 칩 보조 토큰은 글자와 배경 2개만 포함하고 대비가 4.5:1 이상이에요', () => {

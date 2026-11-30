@@ -40,14 +40,11 @@ export const colors = {
         fourth: '#C9A196', // 연한 분홍 갈색
         fifth: '#A9B4C2', // 연한 푸른 회색
     },
-    // S-73 · AOS#126: 독서왕 랭킹 1~3위 줄 전용 보조 토큰(11개 역할 토큰 밖). 줄 배경과 조금 진한 순위 칸 색이다.
+    // S-73 · #159: 독서왕 랭킹 시상대 1~3위 전용 보조 토큰(11개 역할 토큰 밖). 아바타 링·순위 배지 바탕·1위 왕관 색이다.
     rank: {
-        gold: '#FBEFC4', // 1위 줄 배경
-        goldStrong: '#F3DC8E', // 1위 순위 칸
-        sky: '#DDEDF7', // 2위 줄 배경
-        skyStrong: '#BFDCEE', // 2위 순위 칸
-        orange: '#FBE1CB', // 3위 줄 배경
-        orangeStrong: '#F4C49B', // 3위 순위 칸
+        gold: '#D4A62A', // 1위 금
+        silver: '#A7ADB4', // 2위 은
+        bronze: '#C58B57', // 3위 동
     },
 } as const;
 
