@@ -1,9 +1,9 @@
 import { Fragment, type PropsWithChildren } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text, View, useWindowDimensions } from 'react-native';
-import { Card, StateView } from '../components';
+import { Card, GenreChart, StateView } from '../components';
 import { monthlyTotalDuration } from '../domain/calendarRules';
-import type { GenreBookCount, ReadingStreak, ReadingTotals } from '../domain/readingSummary';
+import type { ReadingStreak, ReadingTotals } from '../domain/readingSummary';
 import { colors, sizes } from '../theme';
 import { MySection } from './MySection';
 import { styles } from './styles';
@@ -52,31 +52,11 @@ function TotalsSummary({ totals }: { totals: ReadingTotals }) {
 }
 
 /**
- * S-80 장르별 한 줄: 장르 이름 / 막대 / 권수. "소설, 8권"처럼 한 요소로 읽고 막대는 보조 기술에서 숨긴다.
- * 이름 칸과 권수 칸은 모든 줄에서 같은 폭이라 막대의 시작과 끝이 같은 세로선에 맞는다.
- * 권수 칸은 글자 크기 배율만큼 넓혀 큰 글자에서도 잘리지 않는다(글자 폭을 재지 않는다).
- */
-function GenreRow({ genre, countWidth }: { genre: GenreBookCount; countWidth: number }) {
-    const count = `${genre.books}권`;
-    return <View testID="my-genre-row" accessible accessibilityRole="text" accessibilityLabel={`${genre.label}, ${count}`} style={styles.genreRow}>
-        <Text testID="my-genre-label" numberOfLines={1} ellipsizeMode="tail" style={styles.genreLabel}>{genre.label}</Text>
-        <View testID="my-genre-bar-track" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-            style={styles.barTrack}>
-            <View testID="my-genre-bar-fill" style={[styles.barFill, { width: `${genre.ratio * 100}%` }]} />
-        </View>
-        <Text testID="my-genre-count" numberOfLines={1} style={[styles.genreValue, { width: countWidth }]}>{count}</Text>
-    </View>;
-}
-
-/**
  * S-80 "나의 독서" 카드: 안쪽 칸(MySection) "지금까지"와 "장르별"을 위아래로 둔다.
  * 읽은 책이 없으면 "지금까지" 칸과 빈 안내만 보여 주고 장르별 칸은 두지 않는다.
  * children은 그 아래에 이어 둘 칸이다(#132 "좋아요한 감상" MySection).
  */
 export function MyReadingCard({ totals, children }: PropsWithChildren<{ totals: ReadingTotals }>) {
-    const { fontScale } = useWindowDimensions();
-    // 권수 칸: 기본 글자(typography.label 14)에서 "999권"까지 들어가는 sizes.minTouch(44)를 글자 배율만큼 키운다.
-    const countWidth = Math.ceil(sizes.minTouch * fontScale);
     return <Card>
         <View testID="my-reading" style={styles.readingCard}>
             <Text accessibilityRole="header" style={styles.heading}>나의 독서</Text>
@@ -86,9 +66,9 @@ export function MyReadingCard({ totals, children }: PropsWithChildren<{ totals: 
             {totals.byGenre.length === 0
                 ? <StateView kind="empty" message="아직 독서 기록이 없어요." />
                 : <MySection testID="my-section-genres" title="장르별">
-                    <View style={styles.genres}>
-                        {totals.byGenre.map(genre => <GenreRow key={genre.label} genre={genre} countWidth={countWidth} />)}
-                    </View>
+                    {/* #152 캘린더 월간 통계와 같은 공통 장르 그래프(비율 막대 하나 + 범례) */}
+                    <GenreChart items={totals.byGenre.map(genre => ({ label: genre.label, weight: genre.books }))}
+                        formatValue={books => `${books}권`} />
                 </MySection>}
             {children}
         </View>
