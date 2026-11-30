@@ -6,7 +6,7 @@ import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import Lounge from '../../../app/(tabs)/lounge';
 import Search from '../../../app/lounge/search';
 import Detail from '../../../app/lounge/[id]';
-import { feedItem, feedList, likeReview, searchBookReviews, unlikeReview } from '../../api/endpoints';
+import { feedItem, feedList, feedUserBook, likeReview, searchBookReviews, unlikeReview } from '../../api/endpoints';
 import { ApiError } from '../../api/errors';
 import type { BookReviewSearchResponse, FeedItem, ReviewLikeResponse } from '../../api/types';
 import { colors, radii } from '../../theme';
@@ -113,16 +113,16 @@ test('FR-16 FR-08 FR-09 S-70~72 #124 자동완성으로 책 고르기→책 묶�
     // 고른 책 묶음 하나만 보여 준다.
     expect(screen.queryByText('다른 저자')).toBeNull();
     expect(searchBookReviews).toHaveBeenCalledWith('데미안', expect.anything());
-    await fireEvent.press(screen.getByRole('button', { name: '데미안 · 독자님의 감상 보기' }));
+    await fireEvent.press(screen.getByRole('button', { name: '데미안 · 독자님의 감상 보기, 좋아요 2개' }));
     expect(await screen.findByText(item.body!)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: '좋아요' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '좋아요 취소' })).not.toBeDisabled());
-    expect(screen.getByText('좋아요 누름 · 3개')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^추천하기,/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^추천 취소,/ })).not.toBeDisabled());
+    expect(screen.getByRole('button', { name: /추천 취소, 추천 3개$/ })).toBeOnTheScreen();
     expect(client.getQueryData(loungeKeys.feed)).toEqual([expect.objectContaining({ likedByMe: true, likeCount: 3 })]);
     expect(client.getQueryData<BookReviewSearchResponse>(loungeKeys.books('데미안'))?.[0].reviews[0].likedByMe).toBe(true);
-    await fireEvent.press(screen.getByRole('button', { name: '좋아요 취소' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '좋아요' })).not.toBeDisabled());
-    expect(screen.getByText('좋아요 · 2개')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^추천 취소,/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^추천하기,/ })).not.toBeDisabled());
+    expect(screen.getByRole('button', { name: /추천하기, 추천 2개$/ })).toBeOnTheScreen();
     expect(likeReview).toHaveBeenCalledTimes(1);
     expect(unlikeReview).toHaveBeenCalledTimes(1);
 });
@@ -133,17 +133,17 @@ test('FR-09 S-72 낙관적 좋아요는 연속 탭에도 한 번 요청하고 �
     client.setQueryData(loungeKeys.feed, [item]);
     client.setQueryData(loungeKeys.books('데미안'), groups);
     await renderRouter(routes, { initialUrl: '/lounge/review-1' });
-    const button = await screen.findByRole('button', { name: '좋아요' });
+    const button = await screen.findByRole('button', { name: /^추천하기,/ });
     await fireEvent.press(button);
     await fireEvent.press(button);
     await waitFor(() => expect(likeReview).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('좋아요 누름 · 3개 · 반영 중')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '좋아요 취소' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: /추천 취소, 추천 3개$/, busy: true })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^추천 취소,/ })).toBeDisabled();
     await act(async () => reject(new ApiError('http', 'FAIL', '좋아요를 반영하지 못했어요.', 500)));
-    await waitFor(() => expect(screen.getByRole('button', { name: '좋아요' })).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^추천하기,/ })).not.toBeDisabled());
     expect(client.getQueryData(loungeKeys.feed)).toEqual([item]);
     expect(client.getQueryData(loungeKeys.books('데미안'))).toEqual(groups);
-    expect(screen.getByText('좋아요 · 2개')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /추천하기, 추천 2개$/ })).toBeOnTheScreen();
     expect(screen.getByRole('alert')).toBeOnTheScreen();
 });
 
@@ -171,12 +171,12 @@ test('NFR-06 S-71 연결 조회가 멈춰도 1초 이내 안내하고 재시도�
 
 test('NFR-06 FR-09 S-72 상세를 읽던 중 오프라인이면 좋아요 요청 없이 안내해요', async () => {
     await renderRouter(routes, { initialUrl: '/lounge/review-1' });
-    const button = await screen.findByRole('button', { name: '좋아요' });
+    const button = await screen.findByRole('button', { name: /^추천하기,/ });
     jest.mocked(NetInfo.fetch).mockResolvedValue({ isConnected: false } as NetInfoState);
     await fireEvent.press(button);
     expect(await screen.findByText(offlineMessage)).toBeOnTheScreen();
     expect(likeReview).not.toHaveBeenCalled();
-    expect(screen.getByText('좋아요 · 2개')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /추천하기, 추천 2개$/ })).toBeOnTheScreen();
 });
 
 test.each(['detail', 'like'])('#91 FR-08 S-72 %s 응답이 404면 감상과 좋아요를 숨기고 삭제됐거나 비공개로 바뀐 감상이라고 알려요', async mode => {
@@ -184,11 +184,11 @@ test.each(['detail', 'like'])('#91 FR-08 S-72 %s 응답이 404면 감상과 좋�
     if (mode === 'detail') jest.mocked(feedItem).mockRejectedValue(missing);
     else jest.mocked(likeReview).mockRejectedValue(missing);
     await renderRouter(routes, { initialUrl: '/lounge/review-1' });
-    if (mode === 'like') await fireEvent.press(await screen.findByRole('button', { name: '좋아요' }));
+    if (mode === 'like') await fireEvent.press(await screen.findByRole('button', { name: /^추천하기,/ }));
     expect(await screen.findByText('삭제됐거나 비공개로 바뀐 감상이에요.')).toBeOnTheScreen();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(item.body!)).toBeNull();
-    expect(screen.queryByRole('button', { name: '좋아요' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^추천하기,/ })).toBeNull();
 });
 
 test('FR-16 S-71 #124 고른 책에 이제 공개 감상이 없으면 빈 상태를 안내해요', async () => {
@@ -209,12 +209,12 @@ test('FR-09 S-72 좋아요 취소가 실패하면 선택 상태와 개수를 되
     jest.mocked(feedItem).mockResolvedValue(liked);
     jest.mocked(unlikeReview).mockRejectedValueOnce(new ApiError('http', 'FAIL', '좋아요를 반영하지 못했어요.', 500));
     await renderRouter(routes, { initialUrl: '/lounge/review-1' });
-    await fireEvent.press(await screen.findByRole('button', { name: '좋아요 취소' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^추천 취소,/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('좋아요를 반영하지 못했어요.');
-    expect(screen.getByText('좋아요 누름 · 3개')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '좋아요 취소' })).toBeSelected();
-    await fireEvent.press(screen.getByRole('button', { name: '좋아요 취소' }));
-    expect(await screen.findByText('좋아요 · 2개')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /추천 취소, 추천 3개$/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^추천 취소,/ })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: /^추천 취소,/ }));
+    expect(await screen.findByRole('button', { name: /추천하기, 추천 2개$/ })).toBeOnTheScreen();
     expect(unlikeReview).toHaveBeenCalledTimes(2);
 });
 
@@ -222,7 +222,7 @@ test('FR-09 S-72 계정 전환으로 캐시를 비운 뒤 도착한 좋아요는
     let resolve!: (value: ReviewLikeResponse) => void;
     jest.mocked(likeReview).mockImplementation(() => new Promise<ReviewLikeResponse>(done => { resolve = done; }));
     await renderRouter(routes, { initialUrl: '/lounge/review-1' });
-    await fireEvent.press(await screen.findByRole('button', { name: '좋아요' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^추천하기,/ }));
     await waitFor(() => expect(likeReview).toHaveBeenCalledTimes(1));
     await act(async () => {
         client.clear();
@@ -252,7 +252,7 @@ test('FR-08 FR-09 S-70 S-72 좋아요 전에 취소한 최초 목록 조회는 �
     await renderRouter({ ...routes,
         _layout: () => <QueryClientProvider client={client}><RecentFeedState /><Slot /></QueryClientProvider>,
     }, { initialUrl: '/lounge/review-1' });
-    await fireEvent.press(await screen.findByRole('button', { name: '좋아요' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^추천하기,/ }));
     expect(await screen.findByText('최근 목록 조회 완료')).toBeOnTheScreen();
     expect(feedList).toHaveBeenCalledTimes(2);
     expect(client.getQueryData(loungeKeys.feed)).toEqual([expect.objectContaining({ likeCount: 3, likedByMe: true })]);
@@ -339,4 +339,78 @@ test('#91 S-70 다시 받는 중에 아래로 당겨도 진행 중인 요청을 
     await waitFor(() => expect(screen.queryByRole('button', { name: '『데미안』, 지운 독자, 각자의 길을 찾는 이야기가 오래 남았어요.' })).toBeNull());
     await waitFor(() => expect(pull().refreshing).toBe(false));
     expect(feedList).toHaveBeenCalledTimes(2);
+});
+
+describe('#148 S-72 감상 상세·추천 하트', () => {
+    const hidden = { includeHiddenElements: true };
+    const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten((typeof node.props.style === 'function'
+        ? (node.props.style as (state: { pressed: boolean }) => unknown)({ pressed: false }) : node.props.style) as never) as Record<string, unknown>;
+
+    test('추천 버튼은 테두리·바탕 없이 하트와 작은 개수만 보이고, 누르면 빈 하트(muted)가 채운 하트(error)로 바뀌어요', async () => {
+        await renderRouter(routes, { initialUrl: '/lounge/review-1' });
+        const button = await screen.findByRole('button', { name: '추천하기, 추천 2개' });
+        expect(button).not.toBeSelected();
+        const style = flat(button);
+        expect(style.backgroundColor).toBeUndefined();
+        expect(style.borderWidth).toBeUndefined();
+        // 보이는 하트는 작고 누르는 영역은 hitSlop으로 가로·세로 44dp 이상이다.
+        const icon = within(button).getByTestId('like-icon', hidden);
+        const iconSize = flat(icon).fontSize as number;
+        expect(iconSize + button.props.hitSlop * 2).toBeGreaterThanOrEqual(44);
+        expect(flat(icon).color).toBe(colors.text.muted);
+        const outlineGlyph = String(icon.props.children);
+        expect(within(button).getByTestId('like-count')).toHaveTextContent('2');
+        expect(flat(within(button).getByTestId('like-count')).color).toBe(colors.text.muted);
+        await fireEvent.press(button);
+        const liked = await screen.findByRole('button', { name: '추천 취소, 추천 3개' });
+        await waitFor(() => expect(liked).not.toBeDisabled());
+        expect(liked).toBeSelected();
+        expect(flat(within(liked).getByTestId('like-icon', hidden)).color).toBe(colors.state.error);
+        // 채운 하트와 빈 하트는 글리프(모양)도 다르다.
+        expect(String(within(liked).getByTestId('like-icon', hidden).props.children)).not.toBe(outlineGlyph);
+    });
+
+    test('다른 사람 독후감은 제목 줄 "독후감", 책 정보 줄(작성자 닉네임), 쓴 때(상대 시간), 노트 종이 본문, 한줄평 인용 카드 순서이고 수정·삭제가 없어요', async () => {
+        // #148 감상을 받은 시각이 쓴 지 3시간 뒤면 "3시간 전"이다.
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-24T18:30:00Z'));
+        jest.mocked(feedItem).mockResolvedValue({ ...item, coverUrl: null, bodyWrittenAt: '2026-11-24T15:30:00Z' });
+        await renderRouter(routes, { initialUrl: '/lounge/review-1' });
+        // 감상 모음을 받아 둔 적이 없으면 번호 없이 "독후감"이다.
+        expect(await screen.findByRole('header', { name: '독후감' })).toBeOnTheScreen();
+        expect(within(screen.getByTestId('screen-header')).getByRole('button', { name: '추천하기, 추천 2개' })).toBeOnTheScreen();
+        expect(within(screen.getByTestId('review-detail-book')).getByText('데미안')).toBeOnTheScreen();
+        expect(screen.getByTestId('review-book-byline')).toHaveTextContent('독자');
+        expect(screen.getByLabelText('3시간 전')).toHaveTextContent('3시간 전');
+        expect(screen.queryByText('2026. 11. 25.')).toBeNull();
+        expect(within(screen.getByTestId('note-paper')).getByText(item.body!)).toBeOnTheScreen();
+        expect(within(screen.getByTestId('review-detail-one-line')).getByText(item.oneLine!)).toBeOnTheScreen();
+        expect(screen.queryByRole('button', { name: /수정|삭제/ })).toBeNull();
+        expect(screen.queryByTestId('mine-chip')).toBeNull();
+    });
+
+    test('내 독후감이면 작성자 닉네임 오른쪽에 "(내 감상)" 글자 대신 "내 감상" 칩을 붙여요', async () => {
+        jest.mocked(feedItem).mockResolvedValue({ ...item, mine: true });
+        await renderRouter(routes, { initialUrl: '/lounge/review-1' });
+        expect(await screen.findByTestId('review-book-byline')).toHaveTextContent(/^독자$/);
+        expect(screen.getByTestId('mine-chip')).toHaveTextContent('내 감상');
+        expect(screen.queryByText(/\(내 감상\)/)).toBeNull();
+    });
+
+    test('S-76에서 받아 둔 감상 모음이 있으면 제목 줄에 그 사람이 그 책에 쓴 순서 번호를 붙이고, 새로 요청하지 않아요', async () => {
+        const first = { ...item, id: 'review-0', userBookId: 'ub-1', body: '처음 쓴 독후감', bodyWrittenAt: '2026-10-01T00:00:00Z' };
+        const second = { ...item, userBookId: 'ub-1', bodyWrittenAt: '2026-11-24T15:30:00Z' };
+        client.setQueryData(loungeKeys.userBook('ub-1'), [second, first]);
+        jest.mocked(feedItem).mockResolvedValue(second);
+        await renderRouter(routes, { initialUrl: '/lounge/review-1' });
+        expect(await screen.findByRole('header', { name: '독후감 2' })).toBeOnTheScreen();
+        expect(feedUserBook).not.toHaveBeenCalled();
+    });
+
+    test('독후감 없이 한줄평만 있으면 제목 줄이 "한줄평"이고 인용 카드만 보여요', async () => {
+        jest.mocked(feedItem).mockResolvedValue({ ...item, body: null });
+        await renderRouter(routes, { initialUrl: '/lounge/review-1' });
+        expect(await screen.findByRole('header', { name: '한줄평' })).toBeOnTheScreen();
+        expect(screen.getByText(item.oneLine!)).toBeOnTheScreen();
+        expect(screen.queryByTestId('note-paper')).toBeNull();
+    });
 });

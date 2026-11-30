@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import type { LikedBookGroup, LikedPerson } from '../api/types';
 import { Screen, StateView } from '../components';
 import { hiddenPeopleCount, likedPersonLabel, mergeLikedPages, morePeopleText, visiblePeople } from '../domain/likedReviews';
-import { colors, sizes } from '../theme';
-import { LikedCover } from './LikedCover';
+import { LikeCount } from '../lounge/LikeButton';
+import { BookHeader } from '../reviews/BookHeader';
+import { mineChipText } from '../reviews/Chip';
+import { ReportCard, ReportGroup, SeeAllButton } from '../reviews/ReportRow';
+import { colors } from '../theme';
 import { LikedError } from './LikedError';
 import { refreshLikedBookPages, restartLikedBookPages, useLikedBookPages } from './likedQueries';
 import { likedStyles } from './likedStyles';
@@ -17,6 +19,7 @@ const title = '좋아요한 감상';
 /**
  * #132 FR-09 S-80 하위 좋아요한 감상 목록.
  * 책 묶음(표지·제목·저자)마다 사람 줄(닉네임·♥ 수·"내 감상")을 두고, 3명이 넘으면 "N명 더 보기"로 펼친다.
+ * #148 모양은 감상 화면(S-50)과 같다(책 정보 줄 + 테두리로 묶은 흰 카드).
  * 사람 줄을 누르면 S-76 책 감상 모음을 연다. 아래로 스크롤하면 20개씩 이어 받고, 아래로 당기면 처음부터 다시 받는다.
  * 목록 안에서 좋아요를 취소하지 않는다.
  */
@@ -69,36 +72,25 @@ export function LikedReviewsScreen() {
     </Screen>;
 }
 
+/**
+ * #148 책 묶음: 감상 화면(S-50)과 같은 책 정보 줄(BookHeader) 아래에, 사람 카드들(과 "N명 더 보기")만 얇은 테두리로 묶는다.
+ */
 function BookGroup({ group, expanded, onExpand }: { group: LikedBookGroup; expanded: boolean; onExpand: () => void }) {
     const hidden = expanded ? 0 : hiddenPeopleCount(group.people);
     return <View testID="liked-group" style={likedStyles.group}>
-        <View style={likedStyles.groupHeader}>
-            <LikedCover key={group.coverUrl ?? 'none'} uri={group.coverUrl} width={sizes.minTouch} />
-            <View style={likedStyles.groupText}>
-                <Text accessibilityRole="header" numberOfLines={2} style={likedStyles.groupTitle}>{group.bookTitle}</Text>
-                <Text numberOfLines={1} style={likedStyles.author}>{group.bookAuthor}</Text>
-            </View>
-        </View>
-        <View style={likedStyles.people}>
+        <BookHeader testID="liked-group-book" header title={group.bookTitle} author={group.bookAuthor} coverUrl={group.coverUrl} />
+        <ReportGroup testID="liked-people">
             {visiblePeople(group.people, expanded).map(person => <PersonRow key={person.userBookId} bookTitle={group.bookTitle} person={person} />)}
-        </View>
-        {hidden > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`${group.bookTitle}, ${morePeopleText(hidden)}`} onPress={onExpand}
-            style={({ pressed }) => [likedStyles.more, pressed && likedStyles.pressed]}>
-            <Text style={likedStyles.moreText}>{morePeopleText(hidden)}</Text>
-        </Pressable>}
+            {hidden > 0 && <SeeAllButton testID="liked-more" count={hidden} icon="chevron-down" text={morePeopleText(hidden)}
+                label={`${group.bookTitle}, ${morePeopleText(hidden)}`} onPress={onExpand} />}
+        </ReportGroup>
     </View>;
 }
 
+/** #148 사람 줄: 독후감 카드와 같은 흰 카드. 닉네임(굵게)과 "내 감상" 칩, 오른쪽 아래 내가 추천한 감상 수(채운 하트). */
 function PersonRow({ bookTitle, person }: { bookTitle: string; person: LikedPerson }) {
-    return <Pressable testID="liked-person" accessibilityRole="button" accessibilityLabel={likedPersonLabel(bookTitle, person)}
+    return <ReportCard testID="liked-person" title={person.nickname} badge={person.mine ? mineChipText : undefined}
+        label={likedPersonLabel(bookTitle, person)}
         onPress={() => router.push({ pathname: '/lounge/user-books/[userBookId]', params: { userBookId: person.userBookId, from: 'liked' } })}
-        style={({ pressed }) => [likedStyles.person, pressed && likedStyles.pressed]}>
-        <Text numberOfLines={1} style={likedStyles.nickname}>{person.nickname}</Text>
-        {person.mine && <Text style={likedStyles.mine}>내 감상</Text>}
-        <View style={likedStyles.likes}>
-            <MaterialCommunityIcons testID="liked-heart" name="heart" size={sizes.icon * 0.75} color={colors.text.muted}
-                accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-            <Text style={likedStyles.likeCount}>{person.likedCount}</Text>
-        </View>
-    </Pressable>;
+        trailing={<LikeCount testID="liked-heart" count={person.likedCount} liked />} />;
 }

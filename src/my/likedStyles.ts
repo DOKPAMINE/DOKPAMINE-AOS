@@ -9,30 +9,10 @@ export const likedStyles = StyleSheet.create({
     seeAllText: { ...typography.label, color: colors.text.muted },
     pressed: { opacity: 0.6 },
     previewList: { gap: spacing.sm },
-    // 미리보기 한 줄: 작은 표지 + "제목 · 첫 사람 외 N명". 큰 글자에서는 2줄까지 늘어난다.
-    previewRow: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.small },
-    previewText: { ...typography.body, color: colors.brand.espresso, flex: 1 },
     // 전체 목록: 화면 남은 높이를 목록이 쓴다.
     list: { flex: 1 },
-    listContent: { gap: spacing.lg, paddingBottom: spacing.xl },
-    group: { padding: spacing.lg, gap: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: colors.line.border,
-        backgroundColor: colors.surface.card },
-    groupHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    groupText: { flex: 1, gap: spacing.xs },
-    groupTitle: { ...typography.title, color: colors.brand.espresso },
-    author: { ...typography.bodySmall, color: colors.text.muted },
-    people: { gap: spacing.xs },
-    // 사람 줄: 닉네임 · ("내 감상") · ♥ 수. 터치 영역 44dp 이상.
-    person: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md,
-        paddingVertical: spacing.sm, borderRadius: radii.button, backgroundColor: colors.surface.sandSoft },
-    nickname: { ...typography.body, color: colors.brand.espresso, flexShrink: 1 },
-    // "내 감상"은 색만이 아니라 글자로 구분한다.
-    mine: { ...typography.caption, color: colors.brand.espresso, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
-        borderRadius: radii.pill, borderWidth: 1, borderColor: colors.brand.espresso, overflow: 'hidden' },
-    likes: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    likeCount: { ...typography.label, color: colors.brand.espresso },
-    more: { minHeight: sizes.minTouch, alignItems: 'center', justifyContent: 'center', borderRadius: radii.button,
-        backgroundColor: colors.surface.chip },
-    moreText: { ...typography.label, color: colors.brand.espresso },
+    listContent: { gap: spacing.xl, paddingBottom: spacing.xl },
+    // #148 책 묶음: 바깥 카드 없이 책 정보 줄 아래 사람 카드 묶음(ReportGroup).
+    group: { gap: spacing.md },
     restart: { gap: spacing.sm },
 });

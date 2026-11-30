@@ -1,7 +1,7 @@
 import { uuid } from 'expo';
-import { useState, type PropsWithChildren, type ReactNode } from 'react';
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Card, Screen, SecondaryButton, StateView } from '../components';
 import type { RecordRepository } from '../db/repository';
 import type { ReviewRecord } from '../db/schema';
@@ -10,7 +10,8 @@ import { useReviewRecords } from './useReviewRecords';
 import { reviewStyles as styles } from './styles';
 import { bookOneLine, conflictLockMessage, hasOneLineConflict, numberedBookReports, reportPreview } from '../domain/reviewRules';
 import { BookHeader, useBookVisibility } from './BookHeader';
-import { HeaderAction, ReportRow, SeeAllButton, WriteButton } from './ReportRow';
+import { OneLineCard } from './OneLineCard';
+import { HeaderAction, ReportGroup, ReportRow, ReviewSection as Section, SeeAllButton, WriteButton } from './ReportRow';
 
 /**
  * S-50 감상 · FR-07, FR-08 (#146): 맨 위에 책 정보 한 줄, 그 아래 한줄평 카드 하나와 최근 독후감 3개.
@@ -59,7 +60,9 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
                 ? <HeaderAction testID="one-line-edit" icon="pencil-outline" text="수정" label="한줄평 수정" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
                 : <WriteButton testID="one-line-write" label="한줄평 쓰기" disabled={oneLineLocked} hint={lockedReason} onPress={editOneLine} />
             : undefined}>
-            {oneLine ? <OneLineCard oneLine={oneLine} canWrite={canWrite} lockedReason={lockedReason} onPress={editOneLine} />
+            {/* 한줄평 카드를 누르면 S-51 수정을 연다. 한줄평이 든 충돌 감상이 있으면 누를 수 없고 이유를 알린다. 삭제된 책은 읽기만 한다. */}
+            {oneLine ? <OneLineCard text={oneLine.oneLine ?? ''} pending={oneLine.syncPending} lockedReason={lockedReason}
+                onPress={canWrite ? editOneLine : undefined} />
                 : <Text style={styles.placeholder}>아직 한줄평이 없어요.</Text>}
             {canWrite && lockedReason && <Text style={styles.meta}>{lockedReason}</Text>}
         </Section>
@@ -69,54 +72,13 @@ function ReviewSections({ bookId, canWrite, reviews, oneLineLocked }: {
             : undefined}>
             {reports.length === 0 ? <Text style={styles.placeholder}>아직 독후감이 없어요. 책을 읽고 느낀 점을 남겨 주세요.</Text>
                 // 제목 줄은 한줄평과 같은 자리에 두고, 테두리는 카드들(과 전체 보기)만 감싼다.
-                : <View testID="report-group" style={[styles.reportList, styles.reportBorder]}>
+                : <ReportGroup>
                     {preview.items.map(({ report, number }) => <ReportRow key={report.id} bookId={bookId} report={report} number={number} />)}
                     {preview.hasMore && <SeeAllButton count={reports.length}
                         onPress={() => router.push({ pathname: '/book/[id]/review/reports', params: { id: bookId } })} />}
-                </View>}
+                </ReportGroup>}
         </Section>
     </>;
-}
-
-/**
- * #146 S-50: 섹션. 제목 줄(굵은 제목, 있으면 옆에 muted 개수, 오른쪽 action) 아래에 내용. 섹션을 감싸는 카드·테두리는 없다.
- * 제목 줄은 action 유무와 상관없이 minTouch 높이이고, 큰 글자로 줄이 모자라면 action이 다음 줄로 내려간다.
- */
-function Section({ testID, title, count, action, children }: PropsWithChildren<{ testID: string; title: string; count?: number; action?: ReactNode }>) {
-    return <View testID={testID} style={styles.section}>
-        <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-                <Text accessibilityRole="header" accessibilityLabel={count === undefined ? title : `${title} ${count}개`} style={styles.sectionTitle}>{title}</Text>
-                {count !== undefined && <Text accessible={false} style={styles.sectionCount}>{count}</Text>}
-            </View>
-            {action}
-        </View>
-        {children}
-    </View>;
-}
-
-/**
- * #146 S-50: 한줄평 카드. sandSoft 바탕에 왼쪽 camel 세로 줄, camel 큰 따옴표 뒤에 문장(medium). 누르면 S-51 수정을 연다.
- * 한줄평이 든 충돌 감상이 있으면 누를 수 없고 이유를 함께 알린다. 삭제된 책은 누를 수 없다.
- */
-function OneLineCard({ oneLine, canWrite, lockedReason, onPress }: {
-    oneLine: ReviewRecord; canWrite: boolean; lockedReason?: string; onPress: () => void;
-}) {
-    const content = <>
-        <View style={styles.quoteRow}>
-            <Text accessible={false} style={styles.quoteMark}>{'\u201C'}</Text>
-            <Text style={styles.oneLine}>{oneLine.oneLine}</Text>
-        </View>
-        {oneLine.syncPending && <Text style={styles.meta}>기기에 저장됨 · 동기화 대기</Text>}
-    </>;
-    if (!canWrite) return <View testID="one-line-card" style={styles.oneLineCard}>{content}</View>;
-    const disabled = lockedReason !== undefined;
-    return <Pressable testID="one-line-card" accessibilityRole="button" accessibilityLabel={`한줄평, ${oneLine.oneLine ?? ''}`}
-        accessibilityHint={lockedReason ?? '누르면 한줄평을 고칠 수 있어요.'}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-        style={({ pressed }) => [styles.oneLineCard, pressed && styles.oneLinePressed, disabled && styles.dimmed]}>
-        {content}
-    </Pressable>;
 }
 
 function ReviewConflictCard({ review, repository }: { review: ReviewRecord; repository: RecordRepository }) {
