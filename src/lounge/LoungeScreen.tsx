@@ -54,7 +54,7 @@ export function LoungeScreen() {
                     : feed.isPending ? <StateView kind="loading" />
                         : feed.data.length === 0 ? <StateView kind="empty" message="아직 공개된 감상이 없어요" />
                             // #113: 박스는 사람의 책 하나다. 순서는 서버가 준 그대로 둔다.
-                            : feed.data.map(item => <LoungeBox key={item.userBookId ?? item.id} item={item} />)}
+                            : feed.data.map(item => <LoungeBox key={item.userBookId ?? item.id} item={item} now={feed.dataUpdatedAt} />)}
             </SearchDismissArea>
         </Screen>
     );

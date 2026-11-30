@@ -1,4 +1,4 @@
-import { kstDate } from './kstDate';
+import { DAY_MS, kstDate } from './kstDate';
 
 /**
  * #113 S-70 S-76: 독후감을 쓴 날(서버의 bodyWrittenAt)을 기기 시간대와 관계없이 KST 날짜로 보여 준다.
@@ -10,6 +10,37 @@ export function writtenDate(iso: string | null | undefined): { text: string; lab
     if (!Number.isFinite(ms)) return null;
     const [year, month, day] = kstDate(ms).split('-').map(Number);
     return { text: `${year}. ${month}. ${day}.`, label: `${year}년 ${month}월 ${day}일` };
+}
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/**
+ * #148 FR-08 S-70: 독후감을 쓴 시각(bodyWrittenAt)을 지금(nowMs)과 비교한 상대 시간. 날짜 경계는 KST다.
+ * 1분 미만(기기 시계가 늦어 미래인 시각 포함) "방금", 1시간 미만 "N분 전", 24시간 미만 "N시간 전",
+ * 그보다 오래됐고 KST로 어제면 "어제", 그 전은 올해면 "M. D.", 작년 이전이면 "YYYY. M. D."다.
+ * label은 스크린리더 문구("방금", "3분 전", "어제", "11월 25일", "2025년 11월 25일")다. 시각이 없거나 읽을 수 없으면 null이다.
+ */
+export function relativeWrittenTime(iso: string | null | undefined, nowMs: number): { text: string; label: string } | null {
+    if (!iso) return null;
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return null;
+    const same = (text: string) => ({ text, label: text });
+    const elapsed = nowMs - ms;
+    if (elapsed < MINUTE_MS) return same('방금');
+    if (elapsed < HOUR_MS) return same(`${Math.floor(elapsed / MINUTE_MS)}분 전`);
+    if (elapsed < DAY_MS) return same(`${Math.floor(elapsed / HOUR_MS)}시간 전`);
+    const day = kstDate(ms);
+    // KST는 서머타임이 없어 하루 전 시각의 KST 날짜가 어제다.
+    if (day === kstDate(nowMs - DAY_MS)) return same('어제');
+    const [year, month, date] = day.split('-').map(Number);
+    if (day.slice(0, 4) === kstDate(nowMs).slice(0, 4)) return { text: `${month}. ${date}.`, label: `${month}월 ${date}일` };
+    return { text: `${year}. ${month}. ${date}.`, label: `${year}년 ${month}월 ${date}일` };
+}
+
+/** #148 S-70·S-71: 쓴 때를 스크린리더가 읽는 문구. "방금 쓴 독후감", "어제 쓴 독후감", "3분 전에 쓴 독후감", "11월 25일에 쓴 독후감". */
+export function writtenPhrase(label: string): string {
+    return label === '방금' || label === '어제' ? `${label} 쓴 독후감` : `${label}에 쓴 독후감`;
 }
 
 const filled = (text: string | null | undefined) => typeof text === 'string' && text.trim().length > 0;
@@ -133,19 +164,18 @@ export function previewText(text: string, max = 80): string {
 
 /**
  * #113 S-70·S-71: 박스의 스크린리더 문구. 화면 순서와 같게 읽는다.
- * S-70: 『제목』 → 닉네임 → (내 감상 칩) → 감상 앞부분 → 날짜. 예: "『데미안』, 독자, 내 감상, 각자의 길을 찾는 이야기, 2026년 11월 25일에 쓴 독후감"
+ * S-70: 『제목』 → 닉네임 → (내 감상 칩) → 쓴 때(#148 닉네임 줄 끝의 상대 시간) → 감상 앞부분.
+ *   예: "『데미안』, 독자, 내 감상, 3분 전에 쓴 독후감, 각자의 길을 찾는 이야기"
  * S-71: 책 제목은 묶음 제목에서 보여 주므로 bookTitle 없이 닉네임 → (내 감상 칩) → 감상 앞부분 → 날짜. 예: "독자, 내 감상, 각자의 길을 찾는 이야기"
  */
 export function loungeBoxLabel({ nickname, bookTitle, mine, text, date }: {
     nickname: string; bookTitle?: string; mine: boolean; text: string; date: { label: string } | null;
 }): string {
-    return [
-        ...bookTitle === undefined ? [] : [bookTitleLabel(bookTitle)],
-        nickname,
-        mine ? '내 감상' : '',
-        previewText(text),
-        date ? `${date.label}에 쓴 독후감` : '',
-    ].filter(Boolean).join(', ');
+    const written = date ? writtenPhrase(date.label) : '';
+    const who = [nickname, mine ? '내 감상' : ''];
+    return (bookTitle === undefined
+        ? [...who, previewText(text), written]
+        : [bookTitleLabel(bookTitle), ...who, written, previewText(text)]).filter(Boolean).join(', ');
 }
 
 /**

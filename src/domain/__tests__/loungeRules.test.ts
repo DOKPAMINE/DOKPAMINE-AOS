@@ -1,4 +1,4 @@
-import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, writtenDate } from '../loungeRules';
+import { bookSuggestionLabel, bookSuggestions, bookTitleLabel, boxRepresentative, findBookGroup, maxBookSuggestions, groupCover, groupReviewBoxes, loungeBoxLabel, OPENING_BRACKET_INDENT_EM, openingBracketIndent, previewText, relativeWrittenTime, sortReviewBoxes, splitUserBookReviews, reportTitle, userBookReportNumbers, writtenDate, writtenPhrase } from '../loungeRules';
 
 test('#113 #148 S-70 스크린리더는 『제목』 줄을 "『제목』"으로 한 번에 읽어요', () => {
     expect(bookTitleLabel('데미안')).toBe('『데미안』');
@@ -111,9 +111,9 @@ test('#113 S-70 S-71 스크린리더용 감상 앞부분은 공백을 한 칸으
     expect(previewText('📚'.repeat(81))).toBe(`${'📚'.repeat(80)}…`);
 });
 
-test('#113 #148 S-70 박스는 『제목』 → 닉네임 → 감상 → 날짜 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
+test('#113 #148 S-70 박스는 『제목』 → 닉네임 → 쓴 때 → 감상 순서로 읽고, 내 박스면 닉네임 뒤에 "내 감상" 칩을 읽어요', () => {
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: '오래 남았어요.', date: { label: '2026년 11월 25일' } }))
-        .toBe('『데미안』, 독자, 오래 남았어요., 2026년 11월 25일에 쓴 독후감');
+        .toBe('『데미안』, 독자, 2026년 11월 25일에 쓴 독후감, 오래 남았어요.');
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: true, text: '한줄평', date: null }))
         .toBe('『데미안』, 독자, 내 감상, 한줄평');
     expect(loungeBoxLabel({ nickname: '독자', bookTitle: '데미안', mine: false, text: ' ', date: null })).toBe('『데미안』, 독자');
@@ -180,5 +180,47 @@ describe('#124 S-70 S-71 책 이름 자동완성 규칙', () => {
         expect(findBookGroup(groups, 'text:none')).toBeUndefined();
         expect(findBookGroup(groups, '')).toBeUndefined();
         expect(findBookGroup(groups, undefined)).toBeUndefined();
+    });
+});
+
+describe('#148 FR-08 S-70 최근 공개 감상의 상대 시간', () => {
+    // 지금은 KST 2026년 11월 30일 오후 3시다.
+    const now = Date.parse('2026-11-30T15:00:00+09:00');
+    test.each([
+        ['2026-11-30T15:00:00+09:00', '방금', '방금'],
+        ['2026-11-30T14:59:00.001+09:00', '방금', '방금'],
+        ['2026-11-30T15:05:00+09:00', '방금', '방금'],
+        ['2026-11-30T14:59:00+09:00', '1분 전', '1분 전'],
+        ['2026-11-30T14:00:00.001+09:00', '59분 전', '59분 전'],
+        ['2026-11-30T14:00:00+09:00', '1시간 전', '1시간 전'],
+        ['2026-11-30T00:00:00+09:00', '15시간 전', '15시간 전'],
+        ['2026-11-29T15:00:00.001+09:00', '23시간 전', '23시간 전'],
+        ['2026-11-29T15:00:00+09:00', '어제', '어제'],
+        ['2026-11-29T00:00:00+09:00', '어제', '어제'],
+        ['2026-11-28T23:59:59.999+09:00', '11. 28.', '11월 28일'],
+        ['2026-01-01T00:00:00+09:00', '1. 1.', '1월 1일'],
+        ['2025-12-31T23:59:59.999+09:00', '2025. 12. 31.', '2025년 12월 31일'],
+    ])('쓴 시각이 %s이면 "%s"로 보이고 스크린리더는 "%s"로 읽어요', (iso, text, label) => {
+        expect(relativeWrittenTime(iso, now)).toEqual({ text, label });
+    });
+
+    test('24시간이 안 지났으면 KST로 어제 쓴 감상도 "N시간 전"이고, 날짜 경계는 기기 시간대가 아닌 KST예요', () => {
+        const morning = Date.parse('2026-11-30T08:00:00+09:00');
+        expect(relativeWrittenTime('2026-11-29T23:00:00+09:00', morning)?.text).toBe('9시간 전');
+        // UTC로는 11월 28일이지만 KST로는 11월 29일(어제)이다.
+        expect(relativeWrittenTime('2026-11-28T15:30:00Z', morning)?.text).toBe('어제');
+        // 새해 첫날 오전에는 어제가 작년 12월 31일이다.
+        const newYear = Date.parse('2027-01-01T09:00:00+09:00');
+        expect(relativeWrittenTime('2026-12-31T08:00:00+09:00', newYear)?.text).toBe('어제');
+        expect(relativeWrittenTime('2026-12-30T08:00:00+09:00', newYear)?.text).toBe('2026. 12. 30.');
+    });
+
+    test.each([null, undefined, '', '날짜 아님'])('쓴 시각이 %p이면 시간을 보여 주지 않아요', iso => {
+        expect(relativeWrittenTime(iso, now)).toBeNull();
+    });
+
+    test('스크린리더는 "방금 쓴", "어제 쓴", "3분 전에 쓴", "11월 25일에 쓴 독후감"으로 읽어요', () => {
+        expect(['방금', '어제', '3분 전', '11월 25일'].map(writtenPhrase))
+            .toEqual(['방금 쓴 독후감', '어제 쓴 독후감', '3분 전에 쓴 독후감', '11월 25일에 쓴 독후감']);
     });
 });
