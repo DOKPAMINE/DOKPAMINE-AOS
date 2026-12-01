@@ -10,7 +10,8 @@ type ProfileState = { kind: 'loading' | 'error' } | {
     kind: 'ready'; userId: string; profile: MeResponse | null; offline: boolean; failed: boolean;
 };
 
-function cachedProfile(userId: string): MeResponse | null {
+/** S-80 마지막으로 받은 계정 정보(계정별 기기 저장). #161 홈 인사의 닉네임도 서버 요청 없이 이 값을 쓴다. */
+export function cachedProfile(userId: string): MeResponse | null {
     try {
         const raw = Storage.getItemSync(`my-profile:${userId}`);
         const value: unknown = raw === null ? null : JSON.parse(raw);

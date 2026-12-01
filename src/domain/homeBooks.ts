@@ -27,3 +27,13 @@ export function readingPercent(currentPage: number, totalPages: number) {
     if (!(totalPages > 0)) return 0;
     return Math.min(100, Math.max(0, Math.floor((currentPage / totalPages) * 100)));
 }
+
+/**
+ * #161 S-10: 읽는 중인 책을 최근에 등록한 책부터 보여 준다(등록 시각 createdAt 내림차순).
+ * 등록 시각이 같으면 원래 순서를 그대로 둔다. 새로 등록한 책이 뒤쪽 페이지로 밀리지 않고 앞에 보인다.
+ */
+export function newestFirst<T extends { createdAt: number }>(books: readonly T[]): T[] {
+    return books.map((book, index) => ({ book, index }))
+        .sort((a, b) => b.book.createdAt - a.book.createdAt || a.index - b.index)
+        .map(({ book }) => book);
+}
