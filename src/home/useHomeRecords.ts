@@ -6,6 +6,7 @@ import { initializeDatabase } from '../db/client';
 import type { RecordRepository } from '../db/repository';
 import type { BookRecord, SessionRecord } from '../db/schema';
 import { thisWeekSeconds } from '../domain/calendarRules';
+import { homeWeekDays } from '../domain/homeWeek';
 import { kstDate } from '../domain/kstDate';
 import { readingStreak } from '../domain/readingSummary';
 
@@ -61,6 +62,10 @@ export function useHomeRecords() {
         // FR-05 / S-10: 마이(S-80) 현재 연속일과 같은 함수·기준(하루 합계 10분 이상)을 쓴다.
         streak: readingStreak(sessions, books, today).current,
         weekSeconds: thisWeekSeconds(sessions, today),
+        // #161 S-10: 이번 주 7일 칸. 연속 독서일과 같은 "읽은 날"(하루 합계 10분 이상) 기준이다.
+        week: homeWeekDays(sessions, books, today),
+        // #161 S-10: 최근에 읽은 책의 "오늘·어제" 표시 기준 날짜(KST)
+        today,
         retry: () => { setRecords({ kind: 'loading' }); setAttempt(value => value + 1); },
     };
 }
