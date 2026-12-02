@@ -5,11 +5,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Screen, StateView } from '../components';
 import { colors, radii, sizes, spacing, typography } from '../theme';
-import { clampHomePage, homePageBooks, homePageCount, homePageOf, newestFirst, readingPercent } from '../domain/homeBooks';
-import { lastReadLabel, recentReading } from '../domain/homeRecent';
+import { clampHomePage, homePageBooks, homePageCount, homePageOf, readingPercent } from '../domain/homeBooks';
+import { lastReadLabel, latestReadBookId, recentReadFirst } from '../domain/homeRecent';
 import { formatWeekTime } from '../domain/homeTime';
 import type { HomeWeekDay } from '../domain/homeWeek';
-import type { BookRecord } from '../db/schema';
 import { BookCover } from '../shelf/BookCover';
 import { openReadingStart, useFocusedActiveReading } from '../reading/activeReading';
 import { ActiveTimerCard } from '../reading/ActiveTimerCard';
@@ -27,7 +26,6 @@ const PAGER_SLOP = (sizes.minTouch - PAGER_BUTTON) / 2;
 const COVER_WIDTH = Math.round(sizes.minTouch * 1.15);
 /** 책 카드 높이(표지 + 위아래 여백 + 테두리). 책 등록 빈 칸도 같은 높이로 그린다. */
 const CARD_HEIGHT = Math.round(COVER_WIDTH * 1.5) + spacing.sm * 2 + 3;
-const RECENT_COVER_WIDTH = Math.round(sizes.minTouch * 0.8);
 
 /** #161 S-10: 이번 주 7일 칸. 읽은 날은 진한 칸 + 체크, 오늘은 테두리로 표시해 색만으로 구분하지 않는다. */
 function WeekStrip({ week }: { week: readonly HomeWeekDay[] }) {
@@ -56,23 +54,21 @@ function MainAction({ label, accessibilityLabel, icon, onPress }: {
 }
 
 /**
- * #161 S-10: 책 등록 빈 칸. 읽는 중인 책 첫 쪽의 첫 칸은 늘 이 칸이다(그다음 쪽부터는 책 카드 두 장씩).
+ * #166 S-10: 책 등록 빈 칸. '독서 시작하기' 버튼 아래에 둔다(읽는 중인 책과 읽고 싶은 책을 모두 여기서 등록한다).
  * 책 카드와 같은 높이의 점선 칸이고, 표지 자리에 + 가 있어 책장의 빈 자리를 채우는 느낌을 준다.
  */
 function AddSlot({ onPress }: { onPress: () => void }) {
-    return <Pressable accessibilityRole="button" accessibilityLabel="책 등록하기" onPress={onPress}
-        style={({ pressed }) => [styles.addSlot, pressed && styles.actionPressed]}>
+    return <Pressable accessibilityRole="button" accessibilityLabel="책 등록하기" accessibilityHint="바코드로 읽는 중인 책이나 읽고 싶은 책을 추가해요"
+        onPress={onPress} style={({ pressed }) => [styles.addSlot, pressed && styles.actionPressed]}>
         <View style={styles.addCover}>
             <MaterialCommunityIcons name="plus" size={sizes.icon} color={colors.brand.espresso} accessible={false} />
         </View>
         <View style={styles.addText}>
             <Text style={styles.addLabel}>책 등록하기</Text>
-            <Text numberOfLines={1} style={styles.addHint}>바코드로 찍어서 추가해요</Text>
+            <Text numberOfLines={2} style={styles.addHint}>읽는 중인 책이나 읽고 싶은 책을 바코드로 추가해요</Text>
         </View>
     </Pressable>;
 }
-
-type ListItem = { kind: 'add' } | { kind: 'book'; book: BookRecord };
 
 export function HomeView() {
     const router = useRouter();
@@ -82,17 +78,19 @@ export function HomeView() {
     const [selectedId, setSelectedId] = useState<string>();
     const [page, setPage] = useState<number>();
 
-    // #161: 최근에 등록한 책이 앞쪽 페이지에 오도록 등록 시각 최신순으로 둔다.
-    const readingBooks = records.kind === 'ready' ? newestFirst(records.books.filter(book => book.status === 'READING')) : [];
+    // #166: 마지막으로 읽은 책부터(그다음은 읽은 적 없는 책을 최근 등록순으로) 둔다. 첫 책이 '최근에 읽은 책'이다.
+    const items = records.kind === 'ready'
+        ? recentReadFirst(records.books.filter(book => !book.deleted && book.status === 'READING'), records.sessions) : [];
+    const readingBooks = items.map(item => item.book);
+    // #166: '최근에 읽음'은 모든 책 중 가장 최근에 읽은 한 권에만 붙인다. 그 책을 완독하면 표시가 사라졌다가, 다른 책을 새로 읽으면 다시 붙는다.
+    const latestId = records.kind === 'ready' ? latestReadBookId(records.sessions, records.books) : null;
     const count = readingBooks.length;
-    // S-10: 고른 책이 없어지면(삭제·완독 등) 남은 첫 책을 고른다.
+    // S-10: 처음에는 첫 책(최근에 읽은 책)이 골라져 있고, 고른 책이 없어지면(삭제·완독 등) 남은 첫 책을 고른다.
     const selected = readingBooks.find(book => book.id === selectedId) ?? readingBooks[0];
-    // #161 S-10: 첫 칸은 늘 책 등록 빈 칸이고 그 뒤로 책을 두 칸씩 나눠 쪽을 만든다(첫 쪽: 빈 칸 + 책 1권, 그다음 쪽: 책 2권씩).
-    // 처음에는 고른 책이 있는 쪽, 넘긴 뒤에는 넘긴 쪽을 보여 준다.
-    const items: ListItem[] = [{ kind: 'add' }, ...readingBooks.map(book => ({ kind: 'book' as const, book }))];
-    const pageCount = homePageCount(items.length);
+    // #166 S-10: 책을 두 권씩 나눠 쪽을 만든다. 처음에는 고른 책이 있는 쪽, 넘긴 뒤에는 넘긴 쪽을 보여 준다.
+    const pageCount = homePageCount(count);
     const selectedIndex = readingBooks.findIndex(book => book.id === selected?.id);
-    const currentPage = clampHomePage(page ?? homePageOf(selectedIndex < 0 ? 0 : selectedIndex + 1), items.length);
+    const currentPage = clampHomePage(page ?? homePageOf(selectedIndex), count);
     const pages = Array.from({ length: pageCount }, (_, index) => homePageBooks(items, index));
     const [trackWidth, setTrackWidth] = useState(FALLBACK_TRACK);
     const pager = useRef<ScrollViewRef>(null);
@@ -100,10 +98,6 @@ export function HomeView() {
     useEffect(() => {
         pager.current?.scrollTo({ x: currentPage * trackWidth, animated: true });
     }, [currentPage, trackWidth]);
-
-    // #161 S-10: 기록이 가장 늦게 끝난 읽는 중 책. 타이머가 켜져 있으면(읽는 중) 보여 주지 않는다.
-    const recent = records.kind === 'ready' && !activeReading ? recentReading(records.sessions, records.books) : null;
-    const recentBook = recent ? readingBooks.find(book => book.id === recent.bookId) : undefined;
 
     const openAdd = () => router.push('/book-add');
     const greeting = `${nickname ? `${nickname}님, ` : ''}오늘도 한 페이지 읽어 볼까요?`;
@@ -144,24 +138,6 @@ export function HomeView() {
                 </> : <StateView kind={records.kind} message={records.kind === 'loading' ? '독서 기록을 불러오고 있어요.' : '독서 기록을 불러오지 못했어요.'} onRetry={records.kind === 'error' ? retry : undefined} />}
             </View>
 
-            {/* #161 S-10: 최근에 읽은 책(요약 카드 바로 아래). 누르면 바로 그 책으로 독서를 시작한다(타이머가 켜져 있으면 openReadingStart가 한 번에 한 권만 잴 수 있다고 알린다). */}
-            {recent && recentBook && <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.heading}>최근에 읽은 책</Text>
-                <Pressable accessibilityRole="button"
-                    accessibilityLabel={`${recentBook.title}, ${lastReadLabel(recent.lastDate, today)} 읽음, ${recentBook.currentPage}쪽까지, 이어서 독서 시작하기`}
-                    onPress={() => { void openReadingStart(recentBook.id); }}
-                    style={({ pressed }) => [styles.recent, pressed && styles.cardPressed]}>
-                    <BookCover key={recentBook.coverUrl ?? 'none'} uri={recentBook.coverUrl} genre={recentBook.genre} width={RECENT_COVER_WIDTH} />
-                    <View style={styles.recentInfo}>
-                        <Text numberOfLines={1} style={styles.bookTitle}>{recentBook.title}</Text>
-                        <Text numberOfLines={1} style={styles.bookAuthor}>{`${lastReadLabel(recent.lastDate, today)} · ${recentBook.currentPage}쪽까지`}</Text>
-                    </View>
-                    <View style={styles.recentPlay}>
-                        <MaterialCommunityIcons name="play" size={sizes.icon} color={colors.brand.camel} accessible={false} />
-                    </View>
-                </Pressable>
-            </View>}
-
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <Text accessibilityRole="header" style={styles.heading}>{activeReading ? '지금 읽는 중' : '읽는 중인 책'}</Text>
@@ -181,15 +157,11 @@ export function HomeView() {
                 </View>
 
                 {/* #150: 타이머가 진행 중이면 읽는 중인 책 카드 대신 진행 중 타이머 카드를 보인다. */}
-                {/* #161: 읽는 동안에는 책 등록 칸과 최근에 읽은 책을 숨기고 타이머 카드와 "이어서 읽기"만 둔다. */}
-                {activeReading ? <ActiveTimerCard reading={activeReading} /> : records.kind !== 'ready' ? (
-                    // 기록을 불러오는 중이거나 오류여도 책 등록은 할 수 있게 빈 칸은 보여 준다.
-                    <AddSlot onPress={openAdd} />
-                ) : (
-                    count === 0 ? <>
-                        <AddSlot onPress={openAdd} />
+                {/* #161: 읽는 동안에는 타이머 카드와 "이어서 읽기"만 둔다(책 등록 칸도 숨김). */}
+                {activeReading ? <ActiveTimerCard reading={activeReading} /> : records.kind !== 'ready' ? null : (
+                    count === 0 ? (
                         <StateView kind="empty" message={records.books.length === 0 ? '아직 등록한 책이 없어요. 첫 책을 등록해 주세요.' : '읽는 중인 책이 없어요. 읽을 책을 등록해 주세요.'} />
-                    </> : (
+                    ) : (
                         // #161 S-10: 평소에는 한 쪽에 두 권을 보여 주고 눌러서 고른다(고른 책은 진한 테두리).
                         // 두 장의 높이가 타이머 카드 한 장과 비슷해, 타이머를 켜고 꺼도 아래 버튼 위치가 거의 그대로다.
                         // #161: 쪽마다 가로로 이어 붙여 옆으로 밀어서(스와이프) 넘길 수 있다. 버튼(‹ ›)으로도 넘긴다.
@@ -197,7 +169,7 @@ export function HomeView() {
                         <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0) setTrackWidth(width); }}>
                             <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
                                 onMomentumScrollEnd={event => {
-                                    const next = clampHomePage(Math.round(event.nativeEvent.contentOffset.x / trackWidth), items.length);
+                                    const next = clampHomePage(Math.round(event.nativeEvent.contentOffset.x / trackWidth), count);
                                     if (next !== currentPage) setPage(next);
                                 }}>
                                 {pages.map((pageItems, index) => {
@@ -206,9 +178,10 @@ export function HomeView() {
                                         accessibilityElementsHidden={hidden} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
                                         style={[styles.cards, { width: trackWidth }]}>
                                     {pageItems.map(item => {
-                                        if (item.kind === 'add') return <AddSlot key="add" onPress={openAdd} />;
                                         const { book } = item;
                                         const checked = book.id === selected?.id;
+                                        // #166: 가장 최근에 읽은 책(읽는 중일 때만 목록 맨 앞에 있다)에 '최근에 읽음 · 언제'를 붙인다.
+                                        const recentLabel = book.id === latestId && item.lastDate ? `최근에 읽음 · ${lastReadLabel(item.lastDate, today)}` : null;
                                         const percent = readingPercent(book.currentPage, book.totalPages);
                                         return (
                                             <View key={book.id} style={[styles.card, checked && styles.cardSelected]}>
@@ -216,8 +189,12 @@ export function HomeView() {
                                                     <BookCover key={book.coverUrl ?? 'none'} uri={book.coverUrl} genre={book.genre} width={COVER_WIDTH} />
                                                 </Pressable>
                                                 <View style={styles.cardInfo}>
-                                                    <Pressable accessibilityRole="radio" accessibilityLabel={`${book.title}, ${book.author}`} accessibilityState={{ checked }}
+                                                    <Pressable accessibilityRole="radio" accessibilityLabel={`${book.title}, ${book.author}${recentLabel ? `, ${recentLabel}` : ''}`} accessibilityState={{ checked }}
                                                         onPress={() => setSelectedId(book.id)} style={({ pressed }) => [styles.cardChoice, pressed && styles.cardPressed]}>
+                                                        {recentLabel && <View style={styles.recentBadge}>
+                                                            <MaterialCommunityIcons name="history" size={sizes.icon * 0.55} color={colors.brand.espresso} accessible={false} />
+                                                            <Text numberOfLines={1} style={styles.recentBadgeText}>{recentLabel}</Text>
+                                                        </View>}
                                                         <Text numberOfLines={1} style={styles.bookTitle}>{book.title}</Text>
                                                         <Text numberOfLines={1} style={styles.bookAuthor}>{book.author}</Text>
                                                     </Pressable>
@@ -243,8 +220,10 @@ export function HomeView() {
                     )
                 )}
 
-                {/* 책 등록은 위 빈 칸이 맡으므로, 아래 큰 버튼은 독서 시작(또는 이어서 읽기) 하나만 둔다. */}
+                {/* 아래 큰 버튼은 독서 시작(또는 이어서 읽기·기록 저장) 하나만 둔다. */}
                 {primary && <MainAction {...primary} />}
+                {/* #166: 책 등록 빈 칸은 맨 아래에 둔다. 기록을 불러오는 중이거나 오류여도 등록은 할 수 있다. 타이머 중에는 숨긴다. */}
+                {!activeReading && <AddSlot onPress={openAdd} />}
             </View>
 
         </Screen>
@@ -294,13 +273,15 @@ const styles = StyleSheet.create({
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.text.muted },
     main: { minHeight: sizes.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.button, backgroundColor: colors.brand.espresso },
     mainLabel: { ...typography.label, color: colors.brand.camel },
-    addSlot: { height: CARD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radii.card, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.brand.sand, backgroundColor: colors.surface.paper },
+    addSlot: { minHeight: CARD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
+        borderRadius: radii.card, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.brand.sand, backgroundColor: colors.surface.paper },
     addCover: { width: COVER_WIDTH, height: Math.round(COVER_WIDTH * 1.5), borderRadius: radii.small, backgroundColor: colors.surface.sandSoft, alignItems: 'center', justifyContent: 'center' },
     addText: { flex: 1, minWidth: 0, gap: 2 },
     addLabel: { ...typography.label, color: colors.brand.espresso },
     addHint: { ...typography.caption, color: colors.text.muted },
-    recent: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.surface.sandSoft, borderRadius: radii.card },
-    recentInfo: { flex: 1, minWidth: 0, gap: 2 },
-    recentPlay: { width: sizes.minTouch, height: sizes.minTouch, borderRadius: radii.pill, backgroundColor: colors.brand.espresso, alignItems: 'center', justifyContent: 'center' },
+    // #166 가장 최근에 읽은 책의 '최근에 읽음 · 언제' 표시(아이콘 + 글자라 색만으로 구분하지 않는다)
+    recentBadge: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 1,
+        borderRadius: radii.pill, backgroundColor: colors.surface.sandSoft },
+    recentBadgeText: { ...typography.caption, color: colors.brand.espresso },
     actionPressed: { opacity: 0.6 },
 });

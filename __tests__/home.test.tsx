@@ -71,6 +71,8 @@ test('FR-04 S-10 로딩 후 책이 없으면 빈 안내와 등록 진입을 보�
     expect(screen.getByText('0초')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '책 등록하기' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: '읽고 싶은 책 등록하기' })).toBeNull();
+    // #166 읽는 중인 책이 없으면 독서 시작 버튼 없이 아래 책 등록 칸만 둔다.
+    expect(screen.queryByRole('button', { name: /독서 시작하기$/ })).toBeNull();
     expect(screen.queryByRole('header', { name: '오늘의 명언' })).toBeNull();
 }, 30_000);
 
@@ -100,15 +102,13 @@ test('FR-04 S-10 포커스로 복귀해도 초기화 대기 중 기존 기록을
 test('FR-02 FR-04 S-10 읽는 중 책만 선택하고 같은 UUID로 독서 시작에 진입해요', async () => {
     repository.books.list.mockReturnValue([first, second, book('want', '읽고 싶은 책', 'WANT'), book('done', '완독한 책', 'DONE')]);
     await renderRouter(routes, { initialUrl: '/' });
-    // #161 첫 쪽은 책 등록 빈 칸 + 첫 책이고, 둘째 쪽에 두 번째 책이 있다(읽는 중 책 2권 → 2쪽).
-    expect(screen.getAllByRole('radio')).toHaveLength(1);
-    expect(screen.getByText('1 / 2')).toBeOnTheScreen();
+    // #166 읽는 중 책 2권은 한 쪽에 모두 보이고 쪽 넘김은 없다.
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['첫 번째 책, 지은이', '두 번째 책, 지은이']);
+    expect(screen.queryByRole('button', { name: '다음 페이지' })).toBeNull();
     expect(screen.getAllByRole('progressbar')[0]).toHaveAccessibilityValue({ text: '35%, 84 / 240쪽' });
     expect(screen.getByRole('radio', { name: '첫 번째 책, 지은이' })).toBeChecked();
-    await fireEvent.press(screen.getByRole('button', { name: '다음 페이지' }));
     await fireEvent.press(screen.getByRole('radio', { name: '두 번째 책, 지은이' }));
     expect(screen.getByRole('radio', { name: '두 번째 책, 지은이' })).toBeChecked();
-    await fireEvent.press(screen.getByRole('button', { name: '이전 페이지' }));
     expect(screen.getByRole('radio', { name: '첫 번째 책, 지은이' })).not.toBeChecked();
     await fireEvent.press(screen.getByRole('button', { name: '두 번째 책 독서 시작하기' }));
     expect(screen).toHavePathname('/reading-start');
@@ -155,7 +155,6 @@ test('FR-05 FR-10 S-10 S-80 홈 연속일은 같은 기록의 마이 현재 연�
 test('NFR-04 FR-04 S-10 기록 변경으로 선택한 책이 없어지면 남은 책으로 갱신하고 구독을 해제해요', async () => {
     repository.books.list.mockReturnValue([first, second]);
     const rendered = await renderRouter(routes, { initialUrl: '/' });
-    await fireEvent.press(screen.getByRole('button', { name: '다음 페이지' }));
     await fireEvent.press(screen.getByRole('radio', { name: '두 번째 책, 지은이' }));
     repository.books.list.mockReturnValue([first]);
     await act(async () => changed());
@@ -164,6 +163,9 @@ test('NFR-04 FR-04 S-10 기록 변경으로 선택한 책이 없어지면 남은
     await act(async () => changed());
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.getByText('읽는 중인 책이 없어요. 읽을 책을 등록해 주세요.')).toBeOnTheScreen();
+    // #166 읽는 중인 책이 없어도 아래 책 등록 칸으로 등록할 수 있다.
+    await fireEvent.press(screen.getByRole('button', { name: '책 등록하기' }));
+    expect(screen).toHavePathname('/book-add');
     await rendered.unmount();
     expect(unsubscribe).toHaveBeenCalled();
 });
@@ -196,46 +198,46 @@ test('FR-05 S-10 앱 복귀 시 KST 날짜와 저장된 기록을 다시 읽어�
     expect(remove).toHaveBeenCalled();
 });
 
-test('FR-04 S-10 #161 읽는 중 책이 1권이면 첫 쪽에 책 등록 빈 칸과 그 책만 보이고 페이지 버튼은 없어요', async () => {
+test('FR-04 S-10 #166 책 등록은 독서 시작하기 아래 빈 칸 하나이고 읽는 중 책이 1권이면 그 책만 보이며 페이지 버튼은 없어요', async () => {
     repository.books.list.mockReturnValue([book('b1', '책 1')]);
     await renderRouter(routes, { initialUrl: '/' });
-    expect(screen.getByRole('button', { name: '책 등록하기' })).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: '책 등록하기' })).toHaveLength(1);
+    expect(screen.getByText('읽는 중인 책이나 읽고 싶은 책을 바코드로 추가해요')).toBeOnTheScreen();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: '다음 페이지' })).toBeNull();
 });
 
-test('FR-04 S-10 #161 첫 쪽은 책 등록 빈 칸 + 1권, 그다음 쪽부터 2권씩 넘겨 보고 넘긴 책으로 독서를 시작해요', async () => {
-    repository.books.list.mockReturnValue([1, 2, 3, 4].map(n => book(`b${n}`, `책 ${n}`)));
+test('FR-04 S-10 #166 읽는 중인 책은 한 쪽에 2권씩 넘겨 보고 넘긴 책으로 독서를 시작해요', async () => {
+    repository.books.list.mockReturnValue([1, 2, 3, 4, 5].map(n => book(`b${n}`, `책 ${n}`)));
     await renderRouter(routes, { initialUrl: '/' });
     expect(screen.getByText('1 / 3')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '책 등록하기' })).toBeOnTheScreen();
-    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['책 1, 지은이']);
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['책 1, 지은이', '책 2, 지은이']);
     expect(screen.getByRole('button', { name: '이전 페이지' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: '다음 페이지' }));
     expect(screen.getByText('2 / 3')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: '책 등록하기' })).toBeNull();
-    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['책 2, 지은이', '책 3, 지은이']);
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['책 3, 지은이', '책 4, 지은이']);
     await fireEvent.press(screen.getByRole('button', { name: '다음 페이지' }));
     expect(screen.getByText('3 / 3')).toBeOnTheScreen();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.getByRole('button', { name: '다음 페이지' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('radio', { name: '책 4, 지은이' }));
-    await fireEvent.press(screen.getByRole('button', { name: '책 4 독서 시작하기' }));
+    await fireEvent.press(screen.getByRole('radio', { name: '책 5, 지은이' }));
+    await fireEvent.press(screen.getByRole('button', { name: '책 5 독서 시작하기' }));
     expect(screen).toHavePathname('/reading-start');
 });
 
-test('FR-04 S-10 #161 읽는 중인 책은 최근에 등록한 책부터 보여 주고 그 책이 처음 골라져 있어요', async () => {
+test('FR-04 S-10 #166 읽은 적 없는 책끼리는 최근에 등록한 책부터 보여 주고 맨 앞 책이 처음 골라져 있어요', async () => {
     repository.books.list.mockReturnValue([
         { ...book('old', '먼저 등록한 책'), createdAt: now - 2000 },
         { ...book('new', '나중에 등록한 책'), createdAt: now },
         { ...book('mid', '중간에 등록한 책'), createdAt: now - 1000 },
     ]);
     await renderRouter(routes, { initialUrl: '/' });
-    // 첫 쪽은 책 등록 칸 + 가장 최근에 등록한 책
-    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['나중에 등록한 책, 지은이']);
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['나중에 등록한 책, 지은이', '중간에 등록한 책, 지은이']);
     expect(screen.getByRole('radio', { name: '나중에 등록한 책, 지은이' })).toBeChecked();
+    // 읽은 기록이 없으면 '최근에 읽음' 표시는 없다.
+    expect(screen.queryByText(/최근에 읽음/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '다음 페이지' }));
-    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['중간에 등록한 책, 지은이', '먼저 등록한 책, 지은이']);
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['먼저 등록한 책, 지은이']);
 });
 
 test('FR-05 S-10 #161 인사와 이번 주 7일 칸을 보여 주고 10분 이상 읽은 날만 읽은 날로 표시해요', async () => {
@@ -251,25 +253,48 @@ test('FR-05 S-10 #161 인사와 이번 주 7일 칸을 보여 주고 10분 이�
     expect(screen.getByLabelText('일요일, 아직 오지 않은 날')).toBeOnTheScreen();
 });
 
-test('FR-02 S-10 #161 최근에 읽은 책을 누르면 그 책으로 바로 독서를 시작해요', async () => {
-    repository.books.list.mockReturnValue([first, second, book('done', '완독한 책', 'DONE')]);
+test('FR-02 S-10 #166 가장 최근에 읽은 책이 맨 앞에 \'최근에 읽음\'으로 골라져 있어 바로 독서를 시작해요', async () => {
+    repository.books.list.mockReturnValue([first, second, book('new', '새로 등록한 책'), book('done', '완독한 책', 'DONE')]);
     repository.sessions.list.mockReturnValue([
-        session('older', '2026-11-01T01:00:00Z', 600),
+        session('done', '2026-11-01T02:00:00Z', 600, { bookId: 'done' }),
+        session('older', '2026-11-01T03:00:00Z', 600),
         session('latest', '2026-11-02T01:00:00Z', 600, { bookId: second.id }),
-        // 완독한 책의 기록은 더 늦어도 고르지 않는다.
-        session('done', '2026-11-02T02:00:00Z', 600, { bookId: 'done' }),
     ]);
     await renderRouter(routes, { initialUrl: '/' });
-    expect(screen.getByRole('header', { name: '최근에 읽은 책' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: '두 번째 책, 오늘 읽음, 84쪽까지, 이어서 독서 시작하기' }));
+    // '최근에 읽은 책' 섹션은 따로 없다.
+    expect(screen.queryByRole('header', { name: '최근에 읽은 책' })).toBeNull();
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel))
+        .toEqual(['두 번째 책, 지은이, 최근에 읽음 · 오늘', '첫 번째 책, 지은이']);
+    expect(screen.getAllByText(/최근에 읽음/)).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: '두 번째 책, 지은이, 최근에 읽음 · 오늘' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('button', { name: '두 번째 책 독서 시작하기' }));
     expect(screen).toHavePathname('/reading-start');
     expect(screen.getByRole('header')).toHaveTextContent(JSON.stringify({ bookId: second.id }));
 });
 
-test('FR-02 S-10 #161 기록이 없으면 최근에 읽은 책을 보여 주지 않아요', async () => {
+test('FR-02 S-10 #166 가장 최근에 읽은 책을 완독하면 \'최근에 읽음\'이 사라지고 다른 책을 새로 읽으면 다시 붙어요', async () => {
+    const sessions = [
+        session('older', '2026-11-01T01:00:00Z', 600),
+        session('done', '2026-11-02T01:00:00Z', 600, { bookId: 'done' }),
+    ];
+    repository.books.list.mockReturnValue([first, second, book('done', '방금 완독한 책', 'DONE')]);
+    repository.sessions.list.mockReturnValue(sessions);
+    await renderRouter(routes, { initialUrl: '/' });
+    // 목록은 여전히 읽은 순(첫 번째 책이 맨 앞)이지만, 가장 최근에 읽은 책은 완독해서 표시가 없다.
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel)).toEqual(['첫 번째 책, 지은이', '두 번째 책, 지은이']);
+    expect(screen.queryByText(/최근에 읽음/)).toBeNull();
+    // 두 번째 책을 새로 읽으면 그 책이 맨 앞에 오고 표시가 붙는다.
+    repository.sessions.list.mockReturnValue([...sessions, session('new', '2026-11-02T02:00:00Z', 600, { bookId: second.id })]);
+    await act(async () => changed());
+    expect(screen.getAllByRole('radio').map(radio => radio.props.accessibilityLabel))
+        .toEqual(['두 번째 책, 지은이, 최근에 읽음 · 오늘', '첫 번째 책, 지은이']);
+});
+
+test('FR-02 S-10 #166 기록이 없으면 \'최근에 읽음\' 표시를 붙이지 않아요', async () => {
     repository.books.list.mockReturnValue([first]);
     await renderRouter(routes, { initialUrl: '/' });
-    expect(screen.queryByRole('header', { name: '최근에 읽은 책' })).toBeNull();
+    expect(screen.queryByText(/최근에 읽음/)).toBeNull();
+    expect(screen.getByRole('radio', { name: '첫 번째 책, 지은이' })).toBeChecked();
 });
 
 test('FR-10 S-10 #161 마이에서 저장해 둔 닉네임이 있으면 인사에 넣어요(서버 요청 없음)', async () => {
