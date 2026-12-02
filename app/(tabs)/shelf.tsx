@@ -1,9 +1,10 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Image, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, StateView } from '../../src/components';
+import { isHorizontalSwipe, swipeMonthDelta } from '../../src/domain/calendarSwipe';
 import type { Genre } from '../../src/domain/pageRules';
 import { countShelfGenres, countShelfStatuses, filterShelfBooks, filterShelfGenre, groupShelfBooks, type ShelfStatus } from '../../src/domain/shelfRules';
 import type { BookRecord } from '../../src/db/schema';
@@ -13,7 +14,7 @@ import { BookCover } from '../../src/shelf/BookCover';
 import { bookStatusIcons, bookStatusLabels } from '../../src/shelf/BookStatus';
 import { useShelfRepository } from '../../src/shelf/useShelfRepository';
 import { shelfStyles } from '../../src/shelf/styles';
-import { colors, radii, sizes, spacing, typography } from '../../src/theme';
+import { colors, fontFamilies, radii, sizes, spacing, typography } from '../../src/theme';
 import bookcase from '../../assets/shelf/bookcase.jpg';
 
 const FILTERS: readonly ShelfStatus[] = ['READING', 'DONE', 'WANT'];
@@ -45,17 +46,25 @@ const SPINE_IMAGE_MIN = 0.1;
 const SPINE_IMAGE_MAX = 0.35;
 /** 화면 폭을 재기 전(테스트 포함)에 쓰는 책장 자리 크기 */
 const FALLBACK_AREA = { width: 320, height: 480 };
-/** 쪽 넘김 버튼의 보이는 크기. 제목 줄에 들어가도록 작게 그리고, 모자란 터치 영역(44dp)은 hitSlop으로 채운다 */
-const PAGER_BUTTON = 32;
+/** #169 쪽 넘김 버튼: 캘린더 달 이동 버튼과 같은 지름 32 동그라미. 모자란 터치 영역(44dp)은 hitSlop으로 채운다 */
+const PAGER_BUTTON = sizes.minTouch - spacing.md;
 const PAGER_SLOP = (sizes.minTouch - PAGER_BUTTON) / 2;
+const PAGER_ICON = sizes.icon - 6;
+/** #169 책장 아래 쪽 넘김 줄이 차지하는 높이(책장과의 간격 포함). 쪽이 1개라 숨기면 이 자리도 빼지 않는다 */
+const PAGER_ROW = sizes.minTouch + spacing.sm;
+/** #169 상태·장르 버튼 높이(약 36). 모자란 터치 영역(44dp)은 위아래 hitSlop으로 채운다 */
+const FILTER_HEIGHT = sizes.minTouch - spacing.sm;
+const FILTER_SLOP = { top: (sizes.minTouch - FILTER_HEIGHT) / 2, bottom: (sizes.minTouch - FILTER_HEIGHT) / 2 };
+const FILTER_ICON = sizes.icon - spacing.sm;
 /** 검색 결과 목록을 띄우는 높이: 화면 위 여백 + 제목 줄(44dp) 바로 아래 */
 const RESULTS_TOP = spacing.md + sizes.minTouch + spacing.xs;
-/** 책장 사진을 원래 비율에서 위아래로 늘리거나 줄일 수 있는 범위 */
-const CASE_STRETCH = { min: 0.9, max: 1.45 } as const;
-/** 책장 폭: 화면 폭의 이만큼 쓴다. 이 값을 바꿔도 책장 높이는 바뀌지 않는다 */
-const CASE_WIDTH = 1;
-/** 책장 높이를 정할 때 기준으로 삼는 폭(화면 폭 대비). 높이는 이 값과 CASE_STRETCH로만 정한다 */
+/** #169 책장 사진 둘레에 그림자가 잘리지 않도록 비워 두는 여백 */
+const CASE_INSET = spacing.xs;
+/** 이번 작업 전(main) 책장 비율 규칙: 기준 폭(화면 폭의 0.9)으로 낸 사진 높이를 위아래로 최대 1.45배까지 늘린다 */
 const CASE_HEIGHT_BASE = 0.9;
+const CASE_STRETCH_MAX = 1.45;
+/** #169 화면이 낮아도 책장 폭을 자리 폭의 이 비율 밑으로 줄이지 않는다. 그보다 낮은 화면은 세로로 스크롤한다 */
+const CASE_MIN_WIDTH = 0.7;
 
 /** S-30: 책등 이미지 비율대로 폭을 정하되 너무 얇거나 두껍지 않게 제한한다. */
 function spineImageWidth(ratio: number | undefined, height: number, spineMax: number) {
@@ -119,35 +128,45 @@ type ShelfCaseProps = {
     area: { width: number; height: number };
     /** 필터가 바뀌면 첫 쪽으로 돌아가기 위한 값 */
     resetKey: string;
-    /** 가로로 넘기는 책장. 제목 줄의 쪽 넘김 버튼이 이걸로 넘긴다 */
+    /** 가로로 넘기는 책장. 쪽 넘김 버튼과 밀기가 이걸로 넘긴다 */
     scroll: RefObject<ScrollViewRef | null>;
-    /** 손으로 넘겨서 쪽이 바뀌었을 때 */
+    /** 책장을 미는 중: 손가락 가로 이동 거리(dp)만큼 책장을 따라 움직인다 */
+    onDrag: (dx: number) => void;
+    /** 손을 뗐을 때: 이동 거리·속도로 넘길 쪽을 정한다 */
+    onSwipe: (dx: number, vx: number) => void;
+    /** 필터가 바뀌어 첫 쪽으로 돌아갔을 때 */
     onPage: (page: number) => void;
     /** 지금 넘길 수 있는 쪽 수가 바뀌었을 때 */
     onPages: (pages: number) => void;
 };
 
 /**
- * S-30: 책장 한 쪽 크기. 폭은 화면 폭의 CASE_WIDTH만큼, 높이는 남은 자리만큼 쓴다.
- * 사진이 너무 찌그러지지 않게 원래 비율에서 위아래로 CASE_STRETCH 범위까지만 늘리거나 줄인다.
- * 책 수와 상관없이 늘 같은 크기다. 책이 늘면 책장이 작아지는 게 아니라 옆 쪽이 늘어난다.
+ * S-30 · #169: 이번 작업 전(main)과 같은 규칙의 책장 기준 크기(폭 = 자리 폭, 높이 = 남은 높이, 최대 기준 높이의 1.45배).
+ * 책등 크기·간격·칸 나누기는 모두 이 기준 크기로 계산해서 한 칸 권수와 쪽 나누기가 main과 같다.
  */
-function caseSize(area: { width: number; height: number }) {
-    const available = Math.max(0, area.height);
-    // 높이는 기준 폭(CASE_HEIGHT_BASE)으로 정해서, 책장 폭(CASE_WIDTH)을 바꿔도 높이는 그대로다.
-    const natural = area.width * CASE_HEIGHT_BASE * CASE_SOURCE.height / CASE_SOURCE.width;
-    const height = Math.min(available, natural * CASE_STRETCH.max);
-    // 자리가 아주 낮으면 폭도 같이 줄여서 너무 납작해 보이지 않게 한다.
-    const width = Math.min(area.width * CASE_WIDTH, height / CASE_STRETCH.min * CASE_SOURCE.width / CASE_SOURCE.height);
-    return { width: Math.floor(width), height: Math.round(height) };
+function baseCaseSize(area: { width: number; height: number }) {
+    const width = Math.max(1, area.width);
+    const natural = width * CASE_HEIGHT_BASE * CASE_SOURCE.height / CASE_SOURCE.width;
+    return { width, height: Math.max(1, Math.min(area.height, natural * CASE_STRETCH_MAX)) };
+}
+
+/**
+ * S-30 · #169: 기준 크기로 계산한 책장 화면(사진·책등·간격 전부)을 통째로 줄이는 배율.
+ * 남은 높이에서 쪽 넘김 줄(있을 때)과 그림자 여백을 뺀 높이, 자리 폭 중 더 좁은 쪽에 맞춘다. 늘리지는 않는다(최대 1).
+ * 화면이 아주 낮아도 폭이 CASE_MIN_WIDTH 밑으로는 줄지 않는다(그때는 세로로 스크롤).
+ */
+function caseScale(area: { width: number; height: number }, base: { width: number; height: number }, withPager: boolean) {
+    const fitWidth = Math.max(0, area.width - CASE_INSET * 2);
+    const fitHeight = Math.max(0, area.height - (withPager ? PAGER_ROW : 0) - CASE_INSET * 2);
+    return Math.max(CASE_MIN_WIDTH * fitWidth / base.width, Math.min(1, fitWidth / base.width, fitHeight / base.height));
 }
 
 /**
  * S-30: 책장. 선반 칸 3개짜리 책장 사진 한 장을 한 쪽으로 보여 주고, 세 칸이 다 차면 옆 쪽으로 넘겨서(스와이프) 이어서 꽂는다.
- * 책장 한 쪽은 화면 남은 자리에 통째로 들어가도록 크기를 정한다(세로 스크롤 없음).
+ * 책장 한 쪽은 main 크기로 배치를 계산한 뒤 화면 남은 자리에 들어가도록 통째로 같은 배율로 줄인다(#169).
  * 책등은 쪽이 바뀌어도 같은 부모 안에서 위치만 옮겨서, 다시 그리며 사진을 불러오지 않는다(깜빡임 방지).
  */
-function ShelfCase({ books, visibleIds, area, resetKey, scroll, onPage, onPages }: ShelfCaseProps) {
+function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe, onPage, onPages }: ShelfCaseProps) {
     const [, setVersion] = useState(0);
 
     const remember = (url: string | null, ratio: number | null) => {
@@ -162,11 +181,10 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onPage, onPages 
         setVersion(version => version + 1);
     };
 
-    /** 책장 크기가 정해지면 책등 크기, 칸 나누기, 책등 위치를 계산한다. */
-    const build = (size: { width: number; height: number }) => {
-        const scaleX = size.width / CASE_SOURCE.width;
-        const scaleY = size.height / CASE_SOURCE.height;
-        const caseLeft = Math.floor((area.width - size.width) / 2);
+    /** 기준 책장 크기(main과 같은 크기)로 책등 크기, 칸 나누기, 책장 왼쪽 위 기준 책등 위치를 계산한다. */
+    const build = (base: { width: number; height: number }) => {
+        const scaleX = base.width / CASE_SOURCE.width;
+        const scaleY = base.height / CASE_SOURCE.height;
         const rowWidth = (CASE_SOURCE.right - CASE_SOURCE.left) * scaleX;
         const spineMax = CASE_SOURCE.spine * scaleY;
         const items = books.map(book => {
@@ -181,7 +199,7 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onPage, onPages 
         // 필터에 맞지 않는 책은 지우지 않고 숨겨 두고(사진을 다시 불러오지 않게), 보이는 책만으로 칸과 배치를 계산한다.
         const toShelfItem = ({ book, width, height }: typeof items[number]) => ({ id: book.id, width, height });
         const rows = packShelfRows(items.filter(item => visibleIds.has(item.book.id)).map(toShelfItem), rowWidth);
-        const placed = new Map<string, { placement: ShelfPlacement; position: { left: number; top: number } }>();
+        const placed = new Map<string, { placement: ShelfPlacement; page: number; position: { left: number; top: number } }>();
         rows.forEach((row, r) => {
             const slot = shelfSlot(r);
             const floor = Math.round(CASE_SOURCE.floors[slot.shelf] * scaleY);
@@ -190,12 +208,12 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onPage, onPages 
             const joints = row.placements.filter((placement, k) => k > 0 && row.placements[k - 1].angle <= 0 && placement.angle >= 0).length;
             const slack = r < rows.length - 1 ? Math.max(0, rowWidth - shelfRowWidth(row.placements, row.items)) : 0;
             const extra = joints > 0 ? Math.min(MAX_EXTRA_GAP, slack / joints) : 0;
-            let x = slot.page * area.width + caseLeft + CASE_SOURCE.left * scaleX;
+            let x = CASE_SOURCE.left * scaleX;
             row.items.forEach((item, k) => {
                 const placement = row.placements[k];
                 const joint = k > 0 && row.placements[k - 1].angle <= 0 && placement.angle >= 0;
                 x += placement.marginLeft + (joint ? extra : 0);
-                placed.set(item.id, { placement, position: { left: x, top: floor - item.height } });
+                placed.set(item.id, { placement, page: slot.page, position: { left: x, top: floor - item.height } });
                 x += item.width;
             });
         });
@@ -203,28 +221,52 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onPage, onPages 
         // 책장 사진은 모든 책을 꽂을 때 필요한 쪽 수만큼 늘 그려 두고, 넘길 수 있는 폭만 지금 필요한 쪽까지로 정한다.
         // 필터를 바꿔 쪽 수가 줄었다 늘어도 사진을 새로 불러오지 않아서 깜빡이지 않는다.
         const builtPages = Math.max(pages, shelfPageCount(packShelfRows(items.map(toShelfItem), rowWidth).length));
-        return { size, caseLeft, items, placed, pages, builtPages };
+        return { items, placed, pages, builtPages };
     };
-    const { size, caseLeft, items, placed, pages, builtPages } = build(caseSize(area));
+    const base = baseCaseSize(area);
+    const { items, placed, pages, builtPages } = build(base);
+    // #169 main 크기로 계산한 책장 화면을 같은 배율로 통째로 줄인다. 쪽이 여러 개면 아래 쪽 넘김 줄 자리를 빼고, 한 쪽뿐이면(버튼 숨김) 빼지 않는다.
+    // 쪽 수는 기준 크기로만 정하므로 배율이 바뀌어도 쪽 수는 그대로다.
+    const scale = caseScale(area, base, pages > 1);
+    const size = { width: base.width * scale, height: base.height * scale };
+    const caseLeft = (area.width - size.width) / 2;
     useEffect(() => { onPages(pages); }, [pages, onPages]);
+    // #169 책장 영역 밀기: 캘린더 달 넘기기와 같은 규칙이다. 가로 이동이 세로보다 확실히 클 때만 제스처를 가져가서
+    // 책등 누르기와 세로 스크롤은 그대로 둔다. 쪽 수나 넘김 함수가 바뀔 때만 다시 만든다(손을 뗀 뒤에만 쪽이 바뀐다).
+    const pan = useMemo(() => PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, gesture) => pages > 1 && isHorizontalSwipe(gesture.dx, gesture.dy),
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderMove: (_, gesture) => onDrag(gesture.dx),
+        onPanResponderRelease: (_, gesture) => onSwipe(gesture.dx, gesture.vx),
+        onPanResponderTerminate: () => onSwipe(0, 0),
+    }), [pages, onDrag, onSwipe]);
     // 필터를 바꾸면 첫 쪽으로 돌아간다.
     useEffect(() => {
         scroll.current?.scrollTo({ x: 0, animated: false });
         onPage(0);
     }, [resetKey, scroll, onPage]);
 
-    return <View style={styles.case}>
-        {/* 검색 중 키보드가 떠 있어도 책등을 한 번에 눌러 상세로 갈 수 있다. */}
-        <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-            style={{ width: area.width, height: size.height }}
-            onMomentumScrollEnd={event => onPage(Math.round(event.nativeEvent.contentOffset.x / Math.max(1, area.width)))}>
-            <View style={{ width: pages * area.width, height: size.height }}>
-                {Array.from({ length: builtPages }, (_, p) => <Image key={`case-${p}`} source={bookcase} accessible={false} fadeDuration={0} resizeMode="stretch"
-                    style={[styles.caseImage, { left: p * area.width + caseLeft, width: size.width, height: size.height }]} />)}
+    const caseHeight = size.height + CASE_INSET * 2;
+    return <View testID="shelf-case" {...pan.panHandlers}>
+        {/* 검색 중 키보드가 떠 있어도 책등을 한 번에 눌러 상세로 갈 수 있다.
+            #169 쪽은 손으로 미는 제스처(위)와 아래 쪽 넘김 버튼으로만 넘긴다. 기본 가로 스크롤은 꺼서 두 방식이 다투지 않게 한다. */}
+        <ScrollView ref={scroll} horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+            style={{ width: area.width, height: caseHeight }}>
+            <View style={{ width: pages * area.width, height: caseHeight }}>
+                {/* #169 책장 사진은 바깥 모서리를 살짝 둥글게 하고 옅은 그림자를 둔다. 사진은 틀 크기 그대로 늘려 그려서 잘리는 곳이 없다. */}
+                {Array.from({ length: builtPages }, (_, p) => <View key={`case-${p}`} testID={`shelf-case-frame-${p}`} style={[styles.caseFrame, { left: p * area.width + caseLeft, width: size.width, height: size.height }]}>
+                    <Image source={bookcase} accessible={false} fadeDuration={0} resizeMode="stretch"
+                        style={[styles.caseImage, { width: size.width, height: size.height }]} />
+                </View>)}
                 {items.map(item => {
                     const spot = placed.get(item.book.id);
-                    return <ShelfSpine key={item.book.id} {...item} hidden={!spot}
-                        placement={spot?.placement ?? { id: item.book.id, ...HIDDEN_PLACEMENT }} position={spot?.position ?? null}
+                    // #169 책등 폭·높이·위치(간격 포함)도 책장과 같은 배율로 줄인다. 기울기 각도는 그대로라 모양이 같다.
+                    const position = spot ? {
+                        left: spot.page * area.width + caseLeft + spot.position.left * scale,
+                        top: CASE_INSET + spot.position.top * scale,
+                    } : null;
+                    return <ShelfSpine key={item.book.id} {...item} width={item.width * scale} height={item.height * scale} hidden={!spot}
+                        placement={spot?.placement ?? { id: item.book.id, ...HIDDEN_PLACEMENT }} position={position}
                         onRatio={ratio => remember(item.book.sideCoverUrl, isSpineImageRatio(ratio) ? ratio : null)}
                         onFail={() => remember(item.book.sideCoverUrl, null)} />;
                 })}
@@ -280,15 +322,18 @@ function ChoiceSheet({ title, options, onClose }: { title: string; options: Shee
     </View>;
 }
 
-/** S-30: 제목 줄 오른쪽의 작은 필터 버튼(상태·장르). 고르면 진한 테두리와 굵은 글씨로 표시한다. */
+/**
+ * S-30: 제목 줄 오른쪽의 작은 필터 버튼(상태·장르). 고르면 진한 테두리와 굵은 글씨로 표시한다.
+ * #169 높이 약 36 알약(chip 배경). 보이는 높이는 작게, 터치 영역(44dp)은 hitSlop으로 채운다. 큰 글자에서는 높이가 늘어난다.
+ */
 function FilterButton({ label, name, value, active, icon, onPress }: {
     label: string; name: string; value: string; active: boolean; icon: IconName; onPress: () => void;
 }) {
-    return <Pressable accessibilityRole="button" accessibilityLabel={`${name} 선택, 지금은 ${value}`} onPress={onPress}
-        style={({ pressed }) => [shelfStyles.choice, styles.filterButton, active && shelfStyles.selected, pressed && shelfStyles.pressed]}>
-        <MaterialCommunityIcons name={icon} color={colors.brand.espresso} size={sizes.icon * 0.75} accessible={false} />
-        <Text numberOfLines={1} style={[styles.filterButtonText, active && styles.filterTextSelected]}>{label}</Text>
-        <MaterialCommunityIcons name="chevron-down" color={colors.brand.espresso} size={sizes.icon * 0.75} accessible={false} />
+    return <Pressable accessibilityRole="button" accessibilityLabel={`${name} 선택, 지금은 ${value}`} onPress={onPress} hitSlop={FILTER_SLOP}
+        style={({ pressed }) => [styles.filterButton, active && shelfStyles.selected, pressed && shelfStyles.pressed]}>
+        <MaterialCommunityIcons name={icon} color={colors.brand.espresso} size={FILTER_ICON} accessible={false} />
+        <Text style={[styles.filterButtonText, active && styles.filterTextSelected]}>{label}</Text>
+        <MaterialCommunityIcons name="chevron-down" color={colors.brand.espresso} size={FILTER_ICON} accessible={false} />
     </Pressable>;
 }
 
@@ -338,22 +383,24 @@ function SearchResults({ query, books, maxHeight, onOpen }: {
     </View>;
 }
 
-/** S-30: 쪽 넘김(‹ 1 / 2 ›). 쪽이 여러 개일 때 제목 줄에 보인다. 스와이프를 못 하는 사용자(스크린리더 등)도 버튼으로 넘길 수 있다. */
+/** #169 쪽 넘김 버튼 하나: 캘린더 달 이동 버튼과 같은 32 동그라미(chip 배경, muted chevron). 넘길 쪽이 없으면 흐리게 비활성. */
+function PageButton({ direction, disabled, onPress }: { direction: -1 | 1; disabled: boolean; onPress: () => void }) {
+    return <Pressable accessibilityRole="button" accessibilityLabel={direction < 0 ? '이전 책장' : '다음 책장'} accessibilityState={{ disabled }}
+        disabled={disabled} onPress={onPress} hitSlop={PAGER_SLOP}
+        style={({ pressed }) => [styles.pageButton, disabled && styles.pageButtonDisabled, pressed && shelfStyles.pressed]}>
+        <Ionicons name={direction < 0 ? 'chevron-back' : 'chevron-forward'} color={colors.text.muted} size={PAGER_ICON} accessible={false} />
+    </Pressable>;
+}
+
+/**
+ * S-30 · #169: 책장 아래 가운데의 쪽 넘김(‹ 1 / 2 ›). 쪽이 여러 개일 때만 보인다.
+ * 밀기를 못 하는 사용자(스크린리더 등)도 버튼으로 넘길 수 있다.
+ */
 function Pager({ current, pages, onGo }: { current: number; pages: number; onGo: (page: number) => void }) {
-    const first = current === 0;
-    const last = current === pages - 1;
     return <View style={styles.pager}>
-        <Pressable accessibilityRole="button" accessibilityLabel="이전 책장" accessibilityState={{ disabled: first }}
-            disabled={first} onPress={() => onGo(current - 1)} hitSlop={PAGER_SLOP}
-            style={({ pressed }) => [styles.pageButton, first && styles.pageButtonDisabled, pressed && shelfStyles.pressed]}>
-            <MaterialCommunityIcons name="chevron-left" color={colors.brand.espresso} size={sizes.icon} accessible={false} />
-        </Pressable>
-        <Text accessibilityLabel={`책장 ${pages}쪽 중 ${current + 1}쪽`} style={styles.pageText}>{`${current + 1}/${pages}`}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="다음 책장" accessibilityState={{ disabled: last }}
-            disabled={last} onPress={() => onGo(current + 1)} hitSlop={PAGER_SLOP}
-            style={({ pressed }) => [styles.pageButton, last && styles.pageButtonDisabled, pressed && shelfStyles.pressed]}>
-            <MaterialCommunityIcons name="chevron-right" color={colors.brand.espresso} size={sizes.icon} accessible={false} />
-        </Pressable>
+        <PageButton direction={-1} disabled={current === 0} onPress={() => onGo(current - 1)} />
+        <Text accessibilityLabel={`책장 ${pages}쪽 중 ${current + 1}쪽`} accessibilityLiveRegion="polite" style={styles.pageText}>{`${current + 1} / ${pages}`}</Text>
+        <PageButton direction={1} disabled={current === pages - 1} onPress={() => onGo(current + 1)} />
     </View>;
 }
 
@@ -371,11 +418,19 @@ export default function ShelfScreen() {
     const [pages, setPages] = useState(1);
     const scroll = useRef<ScrollViewRef>(null);
     const current = Math.min(page, pages - 1);
-    const goTo = (next: number) => {
+    const pageWidth = (area ?? FALLBACK_AREA).width;
+    const goTo = useCallback((next: number) => {
         const target = Math.min(Math.max(next, 0), pages - 1);
-        scroll.current?.scrollTo({ x: target * (area ?? FALLBACK_AREA).width, animated: true });
+        scroll.current?.scrollTo({ x: target * pageWidth, animated: true });
         setPage(target);
-    };
+    }, [pages, pageWidth]);
+    // #169 미는 동안 책장이 손가락을 따라 움직이고(첫·마지막 쪽 밖으로는 안 나감), 손을 떼면 캘린더와 같은 기준으로
+    // 왼쪽으로 밀었으면 다음 쪽, 오른쪽이면 이전 쪽으로 넘긴다. 모자라게 밀었으면 제자리로 돌아간다.
+    const dragShelf = useCallback((dx: number) => {
+        const x = Math.min(Math.max(current * pageWidth - dx, 0), (pages - 1) * pageWidth);
+        scroll.current?.scrollTo({ x, animated: false });
+    }, [current, pages, pageWidth]);
+    const swipeShelf = useCallback((dx: number, vx: number) => goTo(current + swipeMonthDelta(dx, vx, pageWidth)), [goTo, current, pageWidth]);
 
     const books = repository ? repository.books.list() : [];
     const counts = countShelfStatuses(books);
@@ -415,32 +470,32 @@ export default function ShelfScreen() {
             버튼 줄을 따로 두지 않아 책장을 세로로 크게 보여 준다. 고른 내용은 제목에 보인다. */}
         <View style={styles.titleRow}>
             {visibleCount > 0
-                ? <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[shelfStyles.title, styles.titleText]}>
-                    {shelfHeading(filter, genre, visibleCount)}
-                </Text>
-                : <View style={styles.titleText} />}
-            {pages > 1 && <Pager current={current} pages={pages} onGo={goTo} />}
+                ? <Text accessibilityRole="header" style={styles.titleText}>{shelfHeading(filter, genre, visibleCount)}</Text>
+                : <View style={styles.titleSpace} />}
             <FilterButton label="상태" name="상태" value={filter !== null ? bookStatusLabels[filter] : '전체'} active={filter !== null}
                 icon={filter !== null ? bookStatusIcons[filter] : 'bookshelf'} onPress={() => setSheet('status')} />
             <FilterButton label="장르" name="장르" value={genre ?? '전체'} active={genre !== null}
                 icon="shape-outline" onPress={() => setSheet('genre')} />
         </View>
 
-        {/* 탭 화면은 아래 탭 바가 안전 영역을 이미 비워 주므로, Screen이 아래에 한 번 더 비운 안전 영역과 여백을 책장 자리로 쓴다. */}
-        <View style={[styles.shelfArea, { marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} onLayout={event => {
-            const { width, height } = event.nativeEvent.layout;
-            if (width <= 0 || height <= 0) return;
-            // Android는 키보드가 뜨면 화면이 줄어든다. 검색창에 쓰는 중에는 책장이 작아지지 않게 전에 잰 크기를 그대로 쓴다.
-            setArea(prev => typing && prev && prev.width === width && prev.height > height ? prev : { width, height });
-        }}>
+        {/* 탭 화면은 아래 탭 바가 안전 영역을 이미 비워 주므로, Screen이 아래에 한 번 더 비운 안전 영역과 여백을 책장 자리로 쓴다.
+            #169 책장과 아래 쪽 넘김 줄이 이 자리에 함께 들어가도록 책장 크기를 정하고, 그래도 넘치는 작은 화면에서는 세로로 스크롤한다. */}
+        <ScrollView testID="shelf-area" style={[styles.shelfArea, { marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} onLayout={event => {
+                const { width, height } = event.nativeEvent.layout;
+                if (width <= 0 || height <= 0) return;
+                // Android는 키보드가 뜨면 화면이 줄어든다. 검색창에 쓰는 중에는 책장이 작아지지 않게 전에 잰 크기를 그대로 쓴다.
+                setArea(prev => typing && prev && prev.width === width && prev.height > height ? prev : { width, height });
+            }}>
             {(filter !== null || genre !== null) && groups.length === 0 && <StateView kind="empty" message={emptyMessage(filter, genre)} />}
             <View style={visibleCount === 0 && styles.hiddenSection}
                 pointerEvents={visibleCount === 0 ? 'none' : 'auto'} accessibilityElementsHidden={visibleCount === 0}
                 importantForAccessibility={visibleCount === 0 ? 'no-hide-descendants' : 'auto'}>
                 <ShelfCase books={shelfBooks} visibleIds={visibleIds} area={area ?? FALLBACK_AREA} resetKey={`${filter ?? ''}|${genre ?? ''}`}
-                    scroll={scroll} onPage={setPage} onPages={setPages} />
+                    scroll={scroll} onDrag={dragShelf} onSwipe={swipeShelf} onPage={setPage} onPages={setPages} />
+                {pages > 1 && <Pager current={current} pages={pages} onGo={goTo} />}
             </View>
-        </View>
+        </ScrollView>
 
         {/* 검색 결과는 검색창 바로 아래, 제목 줄과 책장 위에 겹쳐 띄운다. 화면 내용 안이라 Android에서도 누를 수 있다. */}
         <SearchResults query={query} books={found} maxHeight={(area ?? FALLBACK_AREA).height}
@@ -452,18 +507,21 @@ export default function ShelfScreen() {
         </Modal>
     </>;
 
-    // S-30: 화면 전체는 스크롤하지 않는다. 책장 한 쪽이 남은 자리에 통째로 들어가고, 더 많은 책은 옆으로 넘겨 본다.
+    // S-30: 제목 줄은 고정하고 책장 자리만 필요할 때(작은 화면) 세로로 스크롤한다. 더 많은 책은 옆으로 넘겨 본다.
     // 책 검색창은 책이 있을 때만 '책장' 제목 오른쪽 빈자리에 길게 둔다.
     const searchAction = repository && !error && total > 0 ? <SearchField query={query} onChange={setQuery} onFocusChange={setTyping} /> : undefined;
     return <Screen title="책장" scroll={false} action={searchAction}>{content}</Screen>;
 }
 
 const styles = StyleSheet.create({
-    filterTextSelected: { fontFamily: typography.heading.fontFamily },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    titleText: { flex: 1 },
-    filterButton: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
-    filterButtonText: { ...typography.label, color: colors.brand.espresso },
+    filterTextSelected: { fontFamily: fontFamilies.bold },
+    // #169 위쪽 줄: 다른 화면 섹션 제목 줄처럼 최소 44 높이에 가운데 맞춤. 책 수는 본문 크기 medium·muted로 한 단계 낮춘다.
+    titleRow: { minHeight: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    titleText: { flex: 1, ...typography.body, fontFamily: fontFamilies.medium, color: colors.text.muted },
+    titleSpace: { flex: 1 },
+    filterButton: { minHeight: FILTER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.xs / 2, paddingHorizontal: spacing.md,
+        paddingVertical: spacing.xs / 2, borderRadius: radii.pill, backgroundColor: colors.surface.chip },
+    filterButtonText: { ...typography.bodySmall, fontFamily: fontFamilies.medium, color: colors.brand.espresso },
     // 책 검색창: 라운지 검색창과 같은 sandSoft 알약. '책장' 제목 옆 남는 폭을 대부분 쓰고, 제목 줄 높이(44dp)에 맞춘다.
     searchField: { flex: 2.4, height: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.md,
         borderRadius: radii.pill, backgroundColor: colors.surface.sandSoft },
@@ -480,13 +538,16 @@ const styles = StyleSheet.create({
     resultTitle: { ...typography.titleSmall, color: colors.brand.espresso },
     // 책장 자리는 남은 높이를 모두 쓴다. 여기 크기를 재서 책장 한 쪽 크기를 정한다.
     shelfArea: { flex: 1 },
-    case: {},
-    caseImage: { position: 'absolute', top: 0 },
-    // 쪽 넘김은 제목 줄에서 책 수와 상태 버튼 사이에 둔다.
-    pager: { flexDirection: 'row', alignItems: 'center' },
-    pageButton: { width: PAGER_BUTTON, height: PAGER_BUTTON, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
+    // #169 책장 사진 틀: 바깥 모서리만 작게 둥글게, 옅은 그림자. 그림자를 그리도록 바탕색을 둔다(사진에 가려 보이지 않는다).
+    caseFrame: { position: 'absolute', top: CASE_INSET, borderRadius: radii.small, backgroundColor: colors.brand.sand,
+        elevation: 3, shadowColor: colors.brand.espresso, shadowOpacity: 0.15, shadowRadius: spacing.xs, shadowOffset: { width: 0, height: 2 } },
+    caseImage: { borderRadius: radii.small },
+    // #169 쪽 넘김은 책장 아래 가운데에 둔다(캘린더 달 이동 줄과 같은 모양).
+    pager: { minHeight: sizes.minTouch, marginTop: PAGER_ROW - sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+    pageButton: { width: PAGER_BUTTON, height: PAGER_BUTTON, borderRadius: PAGER_BUTTON / 2, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.surface.chip },
     pageButtonDisabled: { opacity: 0.4 },
-    pageText: { ...typography.label, color: colors.brand.espresso, fontVariant: ['tabular-nums'] },
+    pageText: { ...typography.label, color: colors.text.muted, fontVariant: ['tabular-nums'], textAlign: 'center', flexShrink: 1 },
     // 숨김은 display: 'none'을 쓰지 않는다. 새 아키텍처(Fabric)는 display: 'none'인 뷰의 네이티브 뷰를 없애서,
     // 다시 보일 때 책장·책등 사진을 처음부터 다시 불러오며 깜빡인다. 투명 + 절대 위치로 자리만 비키고 뷰는 그대로 둔다.
     hiddenSpine: { position: 'absolute', left: 0, bottom: 0, opacity: 0 },
