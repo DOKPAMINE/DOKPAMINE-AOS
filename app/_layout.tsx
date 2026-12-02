@@ -8,11 +8,13 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import { connectAuthSyncLifecycle } from '../src/auth/syncLifecycle';
 import { syncAfterLogin, stopRecordSync } from '../src/sync';
 import { Screen, SecondaryButton, StateView } from '../src/components';
+import { StartupIntro } from '../src/components/StartupIntro';
 import { MixedVisibilityPrompt } from '../src/reviews/MixedVisibilityPrompt';
 
 import { navigationTheme } from '../src/theme';
@@ -65,10 +67,21 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
             <ThemeProvider value={navigationTheme}>
                 <StatusBar style="dark" />
-                <AuthProvider><AuthNavigator /></AuthProvider>
+                <AuthProvider>
+                    <View style={styles.root}>
+                        <AuthNavigator />
+                        <StartupIntroGate />
+                    </View>
+                </AuthProvider>
             </ThemeProvider>
         </QueryClientProvider>
     );
+}
+
+// 시작 로고 화면: 로그인 확인이 끝날 때까지 덮어 두고, 아래의 기존 시작 흐름은 그대로 진행합니다.
+function StartupIntroGate() {
+    const { status } = useAuth();
+    return <StartupIntro ready={status !== 'loading'} />;
 }
 
 // S-01~03 · FR-10: 세션 확인이 끝나기 전과 미인증 상태에는 탭을 마운트하지 않는다.
@@ -104,3 +117,5 @@ function AuthNavigator() {
         {status === 'signedIn' && <MixedVisibilityPrompt paused={pathname === '/reading-start'} />}
     </>);
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

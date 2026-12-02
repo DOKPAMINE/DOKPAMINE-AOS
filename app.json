@@ -17,7 +17,14 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/logo-dokpamine.png",
+          "backgroundColor": "#FDFBF7",
+          "resizeMode": "contain"
+        }
+      ],
       [
         "expo-camera",
         {
