@@ -1,13 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, StateView } from '../../src/components';
 import type { Genre } from '../../src/domain/pageRules';
 import { countShelfGenres, countShelfStatuses, filterShelfBooks, filterShelfGenre, groupShelfBooks, type ShelfStatus } from '../../src/domain/shelfRules';
 import type { BookRecord } from '../../src/db/schema';
+import { searchShelfBooks } from '../../src/domain/shelfSearch';
 import { isSpineImageRatio, packShelfRows, shelfPageCount, shelfRowWidth, shelfSlot, spineHeightScale, spineThicknessScale, type ShelfPlacement } from '../../src/domain/spineRules';
+import { BookCover } from '../../src/shelf/BookCover';
 import { bookStatusIcons, bookStatusLabels } from '../../src/shelf/BookStatus';
 import { useShelfRepository } from '../../src/shelf/useShelfRepository';
 import { shelfStyles } from '../../src/shelf/styles';
@@ -46,6 +48,8 @@ const FALLBACK_AREA = { width: 320, height: 480 };
 /** 쪽 넘김 버튼의 보이는 크기. 제목 줄에 들어가도록 작게 그리고, 모자란 터치 영역(44dp)은 hitSlop으로 채운다 */
 const PAGER_BUTTON = 32;
 const PAGER_SLOP = (sizes.minTouch - PAGER_BUTTON) / 2;
+/** 검색 결과 목록을 띄우는 높이: 화면 위 여백 + 제목 줄(44dp) 바로 아래 */
+const RESULTS_TOP = spacing.md + sizes.minTouch + spacing.xs;
 /** 책장 사진을 원래 비율에서 위아래로 늘리거나 줄일 수 있는 범위 */
 const CASE_STRETCH = { min: 0.9, max: 1.45 } as const;
 /** 책장 폭: 화면 폭의 이만큼 쓴다. 이 값을 바꿔도 책장 높이는 바뀌지 않는다 */
@@ -210,7 +214,8 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onPage, onPages 
     }, [resetKey, scroll, onPage]);
 
     return <View style={styles.case}>
-        <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+        {/* 검색 중 키보드가 떠 있어도 책등을 한 번에 눌러 상세로 갈 수 있다. */}
+        <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
             style={{ width: area.width, height: size.height }}
             onMomentumScrollEnd={event => onPage(Math.round(event.nativeEvent.contentOffset.x / Math.max(1, area.width)))}>
             <View style={{ width: pages * area.width, height: size.height }}>
@@ -287,6 +292,52 @@ function FilterButton({ label, name, value, active, icon, onPress }: {
     </Pressable>;
 }
 
+/**
+ * S-30: '책장' 제목 오른쪽의 책 검색창. 늘 펼쳐 둔 알약 모양(라운지 검색창과 같은 sandSoft, 높이 44dp)이다.
+ * 글자를 쳐도 책장은 다시 그리지 않고, 결과는 검색창 아래에 목록으로 띄운다.
+ */
+function SearchField({ query, onChange, onFocusChange }: { query: string; onChange: (text: string) => void; onFocusChange: (focused: boolean) => void }) {
+    return <View style={styles.searchField}>
+        <MaterialCommunityIcons name="magnify" color={colors.text.muted} size={sizes.icon * 0.75} accessible={false} />
+        <TextInput value={query} onChangeText={onChange} accessibilityLabel="책장 검색어"
+            placeholder="책 검색" placeholderTextColor={colors.text.muted} returnKeyType="search"
+            autoCorrect={false} autoCapitalize="none" onSubmitEditing={() => Keyboard.dismiss()}
+            onFocus={() => onFocusChange(true)} onBlur={() => onFocusChange(false)} style={styles.searchInput} />
+        {query !== '' && <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기" onPress={() => onChange('')}
+            hitSlop={PAGER_SLOP} style={({ pressed }) => [styles.clearButton, pressed && shelfStyles.pressed]}>
+            <MaterialCommunityIcons name="close-circle" color={colors.brand.espresso} size={sizes.icon} accessible={false} />
+        </Pressable>}
+    </View>;
+}
+
+/**
+ * S-30: 검색 결과. 책장 위에 겹쳐 띄우는 목록(라운지 자동완성과 같은 모양)이라 글자를 칠 때 책장을 다시 그리지 않는다.
+ * 표지·제목·저자·상태를 보여 주고, 누르면 책 상세로 간다. 검색어가 비어 있으면 아무것도 띄우지 않는다.
+ */
+function SearchResults({ query, books, maxHeight, onOpen }: {
+    query: string; books: readonly BookRecord[]; maxHeight: number; onOpen: (book: BookRecord) => void;
+}) {
+    if (query.trim() === '') return null;
+    if (books.length === 0) return <View testID="shelf-search-results" style={[styles.results, styles.resultMessage]}>
+        <Text accessibilityLiveRegion="polite" style={shelfStyles.muted}>{`'${query.trim()}'에 맞는 책이 없어요.`}</Text>
+    </View>;
+    return <View testID="shelf-search-results" accessibilityRole="list" accessibilityLabel={`찾은 책 ${books.length}권`} style={[styles.results, { maxHeight }]}>
+        <ScrollView keyboardShouldPersistTaps="handled">
+            {books.map((book, index) => <Pressable key={book.id} accessibilityRole="button"
+                accessibilityLabel={`${book.title}, ${book.author}, ${bookStatusLabels[book.status]}`} accessibilityHint="책 상세를 열어요"
+                onPress={() => onOpen(book)}
+                style={({ pressed }) => [styles.result, index > 0 && styles.resultDivider, pressed && styles.resultPressed]}>
+                <BookCover key={book.coverUrl ?? 'none'} uri={book.coverUrl} genre={book.genre} width={spacing.xxl} />
+                <View style={styles.resultText}>
+                    <Text numberOfLines={1} style={styles.resultTitle}>{book.title}</Text>
+                    {book.author.trim() !== '' && <Text numberOfLines={1} style={shelfStyles.muted}>{book.author}</Text>}
+                    <Text style={shelfStyles.muted}>{bookStatusLabels[book.status]}</Text>
+                </View>
+            </Pressable>)}
+        </ScrollView>
+    </View>;
+}
+
 /** S-30: 쪽 넘김(‹ 1 / 2 ›). 쪽이 여러 개일 때 제목 줄에 보인다. 스와이프를 못 하는 사용자(스크린리더 등)도 버튼으로 넘길 수 있다. */
 function Pager({ current, pages, onGo }: { current: number; pages: number; onGo: (page: number) => void }) {
     const first = current === 0;
@@ -313,6 +364,8 @@ export default function ShelfScreen() {
     const [filter, setFilter] = useState<ShelfStatus | null>(null);
     const [genre, setGenre] = useState<Genre | null>(null);
     const [sheet, setSheet] = useState<'status' | 'genre' | null>(null);
+    const [query, setQuery] = useState('');
+    const [typing, setTyping] = useState(false);
     const [area, setArea] = useState<{ width: number; height: number } | null>(null);
     const [page, setPage] = useState(0);
     const [pages, setPages] = useState(1);
@@ -335,6 +388,8 @@ export default function ShelfScreen() {
     const shelfBooks = groupShelfBooks(books).flatMap(group => group.books);
     const visibleIds = new Set(groups.flatMap(group => group.books.map(book => book.id)));
     const visibleCount = visibleIds.size;
+    // S-30 검색은 상태·장르 필터와 상관없이 책장 전체에서 찾는다. 책장은 그대로 두고 결과만 목록으로 띄운다.
+    const found = query.trim() === '' ? [] : searchShelfBooks(shelfBooks, query);
 
     const statusOptions: SheetOption[] = [
         { key: 'all', label: '전체', count: total, selected: filter === null, onPress: () => { setFilter(null); setSheet(null); } },
@@ -374,7 +429,9 @@ export default function ShelfScreen() {
         {/* 탭 화면은 아래 탭 바가 안전 영역을 이미 비워 주므로, Screen이 아래에 한 번 더 비운 안전 영역과 여백을 책장 자리로 쓴다. */}
         <View style={[styles.shelfArea, { marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} onLayout={event => {
             const { width, height } = event.nativeEvent.layout;
-            if (width > 0 && height > 0) setArea({ width, height });
+            if (width <= 0 || height <= 0) return;
+            // Android는 키보드가 뜨면 화면이 줄어든다. 검색창에 쓰는 중에는 책장이 작아지지 않게 전에 잰 크기를 그대로 쓴다.
+            setArea(prev => typing && prev && prev.width === width && prev.height > height ? prev : { width, height });
         }}>
             {(filter !== null || genre !== null) && groups.length === 0 && <StateView kind="empty" message={emptyMessage(filter, genre)} />}
             <View style={visibleCount === 0 && styles.hiddenSection}
@@ -385,6 +442,10 @@ export default function ShelfScreen() {
             </View>
         </View>
 
+        {/* 검색 결과는 검색창 바로 아래, 제목 줄과 책장 위에 겹쳐 띄운다. 화면 내용 안이라 Android에서도 누를 수 있다. */}
+        <SearchResults query={query} books={found} maxHeight={(area ?? FALLBACK_AREA).height}
+            onOpen={book => { Keyboard.dismiss(); setQuery(''); router.push({ pathname: '/book/[id]', params: { id: book.id } }); }} />
+
         <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
             {sheet === 'status' && <ChoiceSheet title="상태 선택" options={statusOptions} onClose={() => setSheet(null)} />}
             {sheet === 'genre' && <ChoiceSheet title="장르 선택" options={genreOptions} onClose={() => setSheet(null)} />}
@@ -392,7 +453,9 @@ export default function ShelfScreen() {
     </>;
 
     // S-30: 화면 전체는 스크롤하지 않는다. 책장 한 쪽이 남은 자리에 통째로 들어가고, 더 많은 책은 옆으로 넘겨 본다.
-    return <Screen title="책장" scroll={false}>{content}</Screen>;
+    // 책 검색창은 책이 있을 때만 '책장' 제목 오른쪽 빈자리에 길게 둔다.
+    const searchAction = repository && !error && total > 0 ? <SearchField query={query} onChange={setQuery} onFocusChange={setTyping} /> : undefined;
+    return <Screen title="책장" scroll={false} action={searchAction}>{content}</Screen>;
 }
 
 const styles = StyleSheet.create({
@@ -401,6 +464,20 @@ const styles = StyleSheet.create({
     titleText: { flex: 1 },
     filterButton: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
     filterButtonText: { ...typography.label, color: colors.brand.espresso },
+    // 책 검색창: 라운지 검색창과 같은 sandSoft 알약. '책장' 제목 옆 남는 폭을 대부분 쓰고, 제목 줄 높이(44dp)에 맞춘다.
+    searchField: { flex: 2.4, height: sizes.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.md,
+        borderRadius: radii.pill, backgroundColor: colors.surface.sandSoft },
+    searchInput: { flex: 1, height: sizes.minTouch, paddingVertical: 0, ...typography.body, color: colors.brand.espresso },
+    clearButton: { width: sizes.minTouch, height: sizes.minTouch, alignItems: 'center', justifyContent: 'center' },
+    // 검색 결과 목록: 검색창 바로 아래에 겹쳐 띄우는 카드(라운지 자동완성과 같은 모양). 화면 좌우 여백 안에 맞춘다.
+    results: { position: 'absolute', top: RESULTS_TOP, left: spacing.xl, right: spacing.xl, backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.line.border,
+        borderRadius: radii.button, overflow: 'hidden', elevation: 4, shadowColor: colors.brand.espresso, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
+    resultMessage: { minHeight: sizes.minTouch, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    result: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: sizes.minTouch, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    resultDivider: { borderTopWidth: 1, borderTopColor: colors.line.border },
+    resultPressed: { backgroundColor: colors.surface.chip },
+    resultText: { flex: 1, minWidth: 0, gap: spacing.xs / 2 },
+    resultTitle: { ...typography.titleSmall, color: colors.brand.espresso },
     // 책장 자리는 남은 높이를 모두 쓴다. 여기 크기를 재서 책장 한 쪽 크기를 정한다.
     shelfArea: { flex: 1 },
     case: {},
