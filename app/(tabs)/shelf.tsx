@@ -9,6 +9,7 @@ import type { Genre } from '../../src/domain/pageRules';
 import { countShelfGenres, countShelfStatuses, filterShelfBooks, filterShelfGenre, groupShelfBooks, type ShelfStatus } from '../../src/domain/shelfRules';
 import type { BookRecord } from '../../src/db/schema';
 import { searchShelfBooks } from '../../src/domain/shelfSearch';
+import { spineTouchRanges } from '../../src/domain/shelfTouch';
 import { isSpineImageRatio, packShelfRows, shelfPageCount, shelfRowWidth, shelfSlot, spineHeightScale, spineThicknessScale, type ShelfPlacement } from '../../src/domain/spineRules';
 import { BookCover } from '../../src/shelf/BookCover';
 import { bookStatusIcons, bookStatusLabels } from '../../src/shelf/BookStatus';
@@ -39,7 +40,8 @@ function spineTitle(title: string, height: number) {
 
 // S-30: 책장 사진(원본 1026×1437px) 한 장에 선반 칸이 3개 있다. 숫자는 모두 원본 픽셀이다.
 // left·right: 책을 꽂을 수 있는 가로 범위, floors: 칸마다 책이 서는 바닥 높이, spine: 가장 큰 책등 높이.
-const CASE_SOURCE = { width: 1026, height: 1437, left: 44, right: 982, floors: [470, 928, 1386], spine: 370 } as const;
+// tops: 칸마다 위 선반(또는 책장 윗판) 아래쪽 높이. 책을 누르는 영역을 칸 높이 전체로 잡을 때 쓴다(#169).
+const CASE_SOURCE = { width: 1026, height: 1437, left: 44, right: 982, floors: [470, 928, 1386], tops: [45, 522, 980], spine: 370 } as const;
 /** 기본 책등 두께와 사진 책등 폭의 범위(가장 큰 책등 높이에 대한 비율) */
 const SPINE_THICKNESS = 0.16;
 const SPINE_IMAGE_MIN = 0.1;
@@ -50,16 +52,25 @@ const FALLBACK_AREA = { width: 320, height: 480 };
 const PAGER_BUTTON = sizes.minTouch - spacing.md;
 const PAGER_SLOP = (sizes.minTouch - PAGER_BUTTON) / 2;
 const PAGER_ICON = sizes.icon - 6;
-/** #169 책장 아래 쪽 넘김 줄이 차지하는 높이(책장과의 간격 포함). 쪽이 1개라 숨기면 이 자리도 빼지 않는다 */
-const PAGER_ROW = sizes.minTouch + spacing.sm;
+/** #169 책장 아래 쪽 넘김 줄 높이. 책장 바로 아래 붙이고 버튼 지름만큼만 차지한다(터치 44는 hitSlop). 쪽이 1개라 숨기면 이 자리도 빼지 않는다 */
+const PAGER_ROW = PAGER_BUTTON;
+/** #169 키우기 전 쪽 넘김 줄 높이(44 + 간격 8). 키우기 전 배율을 다시 계산할 때만 쓴다 */
+const PAGER_ROW_BEFORE = sizes.minTouch + spacing.sm;
+/** #169 위쪽 줄과 책장 사이 간격을 spacing.lg에서 spacing.xs로 줄이며 책장 자리가 위로 늘어나는 만큼 */
+const TOP_GAP_TRIM = spacing.lg - spacing.xs;
+/** #169 책장·책을 키우기 전 배율보다 이만큼 키운다(같은 배율이라 한 칸 권수·쪽 나누기는 그대로). 자리가 모자라면 들어가는 만큼만 */
+const CASE_GROW = 1.07;
+/** #169 양 끝 책의 누르는 영역을 벽 쪽으로 넓힐 수 있는 최대 폭 */
+const TOUCH_EDGE_MAX = sizes.minTouch / 2;
 /** #169 상태·장르 버튼 높이(약 36). 모자란 터치 영역(44dp)은 위아래 hitSlop으로 채운다 */
 const FILTER_HEIGHT = sizes.minTouch - spacing.sm;
 const FILTER_SLOP = { top: (sizes.minTouch - FILTER_HEIGHT) / 2, bottom: (sizes.minTouch - FILTER_HEIGHT) / 2 };
 const FILTER_ICON = sizes.icon - spacing.sm;
 /** 검색 결과 목록을 띄우는 높이: 화면 위 여백 + 제목 줄(44dp) 바로 아래 */
 const RESULTS_TOP = spacing.md + sizes.minTouch + spacing.xs;
-/** #169 책장 사진 둘레에 그림자가 잘리지 않도록 비워 두는 여백 */
+/** #169 책장 사진 둘레에 그림자가 잘리지 않도록 비워 두는 여백. 그림자가 아래로 지므로 위는 절반만 둔다 */
 const CASE_INSET = spacing.xs;
+const CASE_INSET_TOP = spacing.xs / 2;
 /** 이번 작업 전(main) 책장 비율 규칙: 기준 폭(화면 폭의 0.9)으로 낸 사진 높이를 위아래로 최대 1.45배까지 늘린다 */
 const CASE_HEIGHT_BASE = 0.9;
 const CASE_STRETCH_MAX = 1.45;
@@ -78,7 +89,9 @@ type SpineProps = {
     width: number;
     height: number;
     placement: ShelfPlacement;
-    /** 책장 묶음 안에서 책등 왼쪽 위 위치(dp). 숨긴 책은 null */
+    /** #169 누르는 영역(책장 묶음 안 위치·크기, dp): 세로는 칸 높이 전체, 가로는 옆 책과의 틈 절반씩. 숨긴 책은 null */
+    touch: { left: number; top: number; width: number; height: number } | null;
+    /** 누르는 영역 안에서 책등 왼쪽 위 위치(dp). 숨긴 책은 null */
     position: { left: number; top: number } | null;
     hidden: boolean;
     onRatio: (ratio: number) => void;
@@ -86,29 +99,29 @@ type SpineProps = {
 };
 
 /** S-30: 책등 이미지가 있으면 실제 책등을, 없거나 불러오지 못하면 색 책등과 세로 제목을 보여 준다. */
-function ShelfSpine({ book, image, width, height, placement, position, hidden, onRatio, onFail }: SpineProps) {
+function ShelfSpine({ book, image, width, height, placement, touch, position, hidden, onRatio, onFail }: SpineProps) {
     const label = `${book.title}, ${book.author}, ${bookStatusLabels[book.status]}, 책 상세 보기`;
     const open = () => router.push({ pathname: '/book/[id]', params: { id: book.id } });
-    // 접근성: 보이는 크기는 책등만큼, 모자란 터치 영역(44dp)은 hitSlop으로 채운다.
-    const slopX = Math.max(0, (sizes.minTouch - width) / 2);
-    const slopY = Math.max(0, (sizes.minTouch - height) / 2);
     // S-30: 기운 책은 바닥에 닿은 아래 모서리를 축으로 돌려서 공중에 뜨지 않게 한다.
     const lean = placement.angle === 0 ? null : {
         transform: [{ rotate: `${placement.angle}deg` }],
         transformOrigin: placement.origin === 'right' ? 'right bottom' : 'left bottom',
     };
     const frame = { width, height, ...(position ?? {}) };
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open}
-        hitSlop={{ left: slopX, right: slopX, top: slopY, bottom: slopY }}
+    // #169 누르는 영역(투명한 칸)과 보이는 책등을 나눈다. 칸은 기울이지 않고, 안의 책등만 기울인다.
+    return <Pressable testID={`spine-touch-${book.id}`} accessibilityRole="button" accessibilityLabel={label} onPress={open}
         accessibilityElementsHidden={hidden} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         disabled={hidden} pointerEvents={hidden ? 'none' : 'auto'}
-        style={({ pressed }) => [styles.spineBase, styles.spinePlaced, frame, lean, hidden && styles.hiddenSpine, !image && [styles.spine, spineBackground[book.status]], pressed && shelfStyles.pressed]}>
-        {image
-            ? <Image testID={`spine-image-${book.id}`} source={{ uri: book.sideCoverUrl ?? undefined }} accessible={false} resizeMode="stretch" fadeDuration={0}
-                onLoad={event => { const { width: w, height: h } = event.nativeEvent.source; if (w > 0 && h > 0) onRatio(w / h); }}
-                onError={onFail} style={{ width, height }} />
-            : <Text style={[styles.spineTitle, { color: spineInk[book.status] }]}>{spineTitle(book.title, height)}</Text>}
-        <View pointerEvents="none" style={styles.spineShade} />
+        style={[styles.spinePlaced, touch ?? { width, height }, hidden && styles.hiddenSpine]}>
+        {({ pressed }) => <View testID={`spine-${book.id}`} pointerEvents="none"
+            style={[styles.spineBase, styles.spinePlaced, frame, lean, !image && [styles.spine, spineBackground[book.status]], pressed && shelfStyles.pressed]}>
+            {image
+                ? <Image testID={`spine-image-${book.id}`} source={{ uri: book.sideCoverUrl ?? undefined }} accessible={false} resizeMode="stretch" fadeDuration={0}
+                    onLoad={event => { const { width: w, height: h } = event.nativeEvent.source; if (w > 0 && h > 0) onRatio(w / h); }}
+                    onError={onFail} style={{ width, height }} />
+                : <Text style={[styles.spineTitle, { color: spineInk[book.status] }]}>{spineTitle(book.title, height)}</Text>}
+            <View pointerEvents="none" style={styles.spineShade} />
+        </View>}
     </Pressable>;
 }
 
@@ -147,18 +160,22 @@ type ShelfCaseProps = {
 function baseCaseSize(area: { width: number; height: number }) {
     const width = Math.max(1, area.width);
     const natural = width * CASE_HEIGHT_BASE * CASE_SOURCE.height / CASE_SOURCE.width;
-    return { width, height: Math.max(1, Math.min(area.height, natural * CASE_STRETCH_MAX)) };
+    // main의 책장 자리는 위쪽 줄 아래 간격(spacing.lg)을 뺀 높이였다. 간격을 줄여 늘어난 높이는 기준 크기에 넣지 않는다.
+    return { width, height: Math.max(1, Math.min(area.height - TOP_GAP_TRIM, natural * CASE_STRETCH_MAX)) };
 }
 
 /**
  * S-30 · #169: 기준 크기로 계산한 책장 화면(사진·책등·간격 전부)을 통째로 줄이는 배율.
- * 남은 높이에서 쪽 넘김 줄(있을 때)과 그림자 여백을 뺀 높이, 자리 폭 중 더 좁은 쪽에 맞춘다. 늘리지는 않는다(최대 1).
+ * 키우기 전 배율(위쪽 간격 16·쪽 넘김 줄 52를 뺀 높이에 맞춘 배율, 최대 1)의 CASE_GROW배를 목표로 하되,
+ * 지금 남은 높이(쪽 넘김 줄이 있을 때 그만큼 뺌)와 자리 폭에 들어가는 만큼만 키운다.
  * 화면이 아주 낮아도 폭이 CASE_MIN_WIDTH 밑으로는 줄지 않는다(그때는 세로로 스크롤).
  */
 function caseScale(area: { width: number; height: number }, base: { width: number; height: number }, withPager: boolean) {
     const fitWidth = Math.max(0, area.width - CASE_INSET * 2);
-    const fitHeight = Math.max(0, area.height - (withPager ? PAGER_ROW : 0) - CASE_INSET * 2);
-    return Math.max(CASE_MIN_WIDTH * fitWidth / base.width, Math.min(1, fitWidth / base.width, fitHeight / base.height));
+    const before = Math.min(1, fitWidth / base.width,
+        Math.max(0, area.height - TOP_GAP_TRIM - (withPager ? PAGER_ROW_BEFORE : 0) - CASE_INSET * 2) / base.height);
+    const fitHeight = Math.max(0, area.height - (withPager ? PAGER_ROW : 0) - CASE_INSET_TOP - CASE_INSET);
+    return Math.max(CASE_MIN_WIDTH * fitWidth / base.width, Math.min(before * CASE_GROW, fitWidth / base.width, fitHeight / base.height));
 }
 
 /**
@@ -199,10 +216,12 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         // 필터에 맞지 않는 책은 지우지 않고 숨겨 두고(사진을 다시 불러오지 않게), 보이는 책만으로 칸과 배치를 계산한다.
         const toShelfItem = ({ book, width, height }: typeof items[number]) => ({ id: book.id, width, height });
         const rows = packShelfRows(items.filter(item => visibleIds.has(item.book.id)).map(toShelfItem), rowWidth);
-        const placed = new Map<string, { placement: ShelfPlacement; page: number; position: { left: number; top: number } }>();
+        const placedRows: { page: number; top: number; floor: number; spines: { id: string; placement: ShelfPlacement; left: number; width: number; height: number }[] }[] = [];
         rows.forEach((row, r) => {
             const slot = shelfSlot(r);
             const floor = Math.round(CASE_SOURCE.floors[slot.shelf] * scaleY);
+            const spines: typeof placedRows[number]['spines'] = [];
+            placedRows.push({ page: slot.page, top: CASE_SOURCE.tops[slot.shelf] * scaleY, floor, spines });
             // 마지막 층이 아니면 남는 폭을 똑바로 선 책 사이에 조금씩 나눠 줄 끝까지 차 보이게 한다.
             // 기댄 책과 받침 사이(맞닿아야 하는 곳)는 건드리지 않는다.
             const joints = row.placements.filter((placement, k) => k > 0 && row.placements[k - 1].angle <= 0 && placement.angle >= 0).length;
@@ -213,7 +232,7 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
                 const placement = row.placements[k];
                 const joint = k > 0 && row.placements[k - 1].angle <= 0 && placement.angle >= 0;
                 x += placement.marginLeft + (joint ? extra : 0);
-                placed.set(item.id, { placement, page: slot.page, position: { left: x, top: floor - item.height } });
+                spines.push({ id: item.id, placement, left: x, width: item.width, height: item.height });
                 x += item.width;
             });
         });
@@ -221,15 +240,33 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         // 책장 사진은 모든 책을 꽂을 때 필요한 쪽 수만큼 늘 그려 두고, 넘길 수 있는 폭만 지금 필요한 쪽까지로 정한다.
         // 필터를 바꿔 쪽 수가 줄었다 늘어도 사진을 새로 불러오지 않아서 깜빡이지 않는다.
         const builtPages = Math.max(pages, shelfPageCount(packShelfRows(items.map(toShelfItem), rowWidth).length));
-        return { items, placed, pages, builtPages };
+        return { items, placedRows, pages, builtPages, wall: { left: CASE_SOURCE.left * scaleX, right: CASE_SOURCE.right * scaleX } };
     };
     const base = baseCaseSize(area);
-    const { items, placed, pages, builtPages } = build(base);
+    const { items, placedRows, pages, builtPages, wall } = build(base);
     // #169 main 크기로 계산한 책장 화면을 같은 배율로 통째로 줄인다. 쪽이 여러 개면 아래 쪽 넘김 줄 자리를 빼고, 한 쪽뿐이면(버튼 숨김) 빼지 않는다.
     // 쪽 수는 기준 크기로만 정하므로 배율이 바뀌어도 쪽 수는 그대로다.
     const scale = caseScale(area, base, pages > 1);
     const size = { width: base.width * scale, height: base.height * scale };
     const caseLeft = (area.width - size.width) / 2;
+    // #169 책등 위치·크기와 누르는 영역을 화면 크기(dp)로 바꾼다. 누르는 영역은 세로로 칸 높이 전체,
+    // 가로로 옆 책과의 틈(겹치면 겹친 곳)의 가운데까지다. 양 끝 책은 벽 쪽 틈의 절반(최대 TOUCH_EDGE_MAX)까지 넓힌다.
+    const placed = new Map<string, { placement: ShelfPlacement; touch: { left: number; top: number; width: number; height: number }; position: { left: number; top: number } }>();
+    for (const row of placedRows) {
+        const pageLeft = row.page * area.width + caseLeft;
+        const footprints = row.spines.map(spine => ({ left: pageLeft + spine.left * scale, width: spine.width * scale, height: spine.height * scale,
+            angle: spine.placement.angle, origin: spine.placement.origin }));
+        const ranges = spineTouchRanges(footprints, { left: pageLeft + wall.left * scale, right: pageLeft + wall.right * scale }, TOUCH_EDGE_MAX);
+        const top = CASE_INSET_TOP + row.top * scale;
+        const height = (row.floor - row.top) * scale;
+        row.spines.forEach((spine, k) => {
+            const touch = { left: ranges[k].left, top, width: ranges[k].right - ranges[k].left, height };
+            placed.set(spine.id, { placement: spine.placement, touch, position: {
+                left: footprints[k].left - touch.left,
+                top: CASE_INSET_TOP + (row.floor - spine.height) * scale - top,
+            } });
+        });
+    }
     useEffect(() => { onPages(pages); }, [pages, onPages]);
     // #169 책장 영역 밀기: 캘린더 달 넘기기와 같은 규칙이다. 가로 이동이 세로보다 확실히 클 때만 제스처를 가져가서
     // 책등 누르기와 세로 스크롤은 그대로 둔다. 쪽 수나 넘김 함수가 바뀔 때만 다시 만든다(손을 뗀 뒤에만 쪽이 바뀐다).
@@ -246,7 +283,7 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         onPage(0);
     }, [resetKey, scroll, onPage]);
 
-    const caseHeight = size.height + CASE_INSET * 2;
+    const caseHeight = size.height + CASE_INSET_TOP + CASE_INSET;
     return <View testID="shelf-case" {...pan.panHandlers}>
         {/* 검색 중 키보드가 떠 있어도 책등을 한 번에 눌러 상세로 갈 수 있다.
             #169 쪽은 손으로 미는 제스처(위)와 아래 쪽 넘김 버튼으로만 넘긴다. 기본 가로 스크롤은 꺼서 두 방식이 다투지 않게 한다. */}
@@ -260,13 +297,9 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
                 </View>)}
                 {items.map(item => {
                     const spot = placed.get(item.book.id);
-                    // #169 책등 폭·높이·위치(간격 포함)도 책장과 같은 배율로 줄인다. 기울기 각도는 그대로라 모양이 같다.
-                    const position = spot ? {
-                        left: spot.page * area.width + caseLeft + spot.position.left * scale,
-                        top: CASE_INSET + spot.position.top * scale,
-                    } : null;
+                    // #169 책등 폭·높이·위치(간격 포함)도 책장과 같은 배율로 바꾼다. 기울기 각도는 그대로라 모양이 같다.
                     return <ShelfSpine key={item.book.id} {...item} width={item.width * scale} height={item.height * scale} hidden={!spot}
-                        placement={spot?.placement ?? { id: item.book.id, ...HIDDEN_PLACEMENT }} position={position}
+                        placement={spot?.placement ?? { id: item.book.id, ...HIDDEN_PLACEMENT }} touch={spot?.touch ?? null} position={spot?.position ?? null}
                         onRatio={ratio => remember(item.book.sideCoverUrl, isSpineImageRatio(ratio) ? ratio : null)}
                         onFail={() => remember(item.book.sideCoverUrl, null)} />;
                 })}
@@ -480,7 +513,7 @@ export default function ShelfScreen() {
 
         {/* 탭 화면은 아래 탭 바가 안전 영역을 이미 비워 주므로, Screen이 아래에 한 번 더 비운 안전 영역과 여백을 책장 자리로 쓴다.
             #169 책장과 아래 쪽 넘김 줄이 이 자리에 함께 들어가도록 책장 크기를 정하고, 그래도 넘치는 작은 화면에서는 세로로 스크롤한다. */}
-        <ScrollView testID="shelf-area" style={[styles.shelfArea, { marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} keyboardShouldPersistTaps="handled"
+        <ScrollView testID="shelf-area" style={[styles.shelfArea, { marginTop: -TOP_GAP_TRIM, marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false} onLayout={event => {
                 const { width, height } = event.nativeEvent.layout;
                 if (width <= 0 || height <= 0) return;
@@ -539,11 +572,11 @@ const styles = StyleSheet.create({
     // 책장 자리는 남은 높이를 모두 쓴다. 여기 크기를 재서 책장 한 쪽 크기를 정한다.
     shelfArea: { flex: 1 },
     // #169 책장 사진 틀: 바깥 모서리만 작게 둥글게, 옅은 그림자. 그림자를 그리도록 바탕색을 둔다(사진에 가려 보이지 않는다).
-    caseFrame: { position: 'absolute', top: CASE_INSET, borderRadius: radii.small, backgroundColor: colors.brand.sand,
+    caseFrame: { position: 'absolute', top: CASE_INSET_TOP, borderRadius: radii.small, backgroundColor: colors.brand.sand,
         elevation: 3, shadowColor: colors.brand.espresso, shadowOpacity: 0.15, shadowRadius: spacing.xs, shadowOffset: { width: 0, height: 2 } },
     caseImage: { borderRadius: radii.small },
     // #169 쪽 넘김은 책장 아래 가운데에 둔다(캘린더 달 이동 줄과 같은 모양).
-    pager: { minHeight: sizes.minTouch, marginTop: PAGER_ROW - sizes.minTouch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+    pager: { minHeight: PAGER_ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
     pageButton: { width: PAGER_BUTTON, height: PAGER_BUTTON, borderRadius: PAGER_BUTTON / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: colors.surface.chip },
     pageButtonDisabled: { opacity: 0.4 },
