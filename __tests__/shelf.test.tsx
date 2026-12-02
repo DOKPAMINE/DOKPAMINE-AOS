@@ -240,18 +240,41 @@ test('FR-04 S-30 책장을 화면에 맞게 줄이면 책등 폭도 같은 배�
     saveManyBooks();
     await renderRouter(routes, { initialUrl: '/shelf' });
     await screen.findByRole('header', { name: '전체 · 120권' });
-    // 폭 345, 높이 500인 자리: main 기준 책장은 345×500이고, 쪽 넘김 줄을 빼면 높이에 맞춰 줄여야 해요.
-    await act(async () => screen.getByTestId('shelf-area').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 345, height: 500 } } }));
+    // 폭 345, 높이 512인 자리(위쪽 간격을 줄여 늘어난 12 포함): main 기준 책장은 345×500이에요.
+    await act(async () => screen.getByTestId('shelf-area').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 345, height: 512 } } }));
     const frame = StyleSheet.flatten(screen.getByTestId('shelf-case-frame-0').props.style);
     expect(frame.width).toBeLessThan(345);
+    // #169 키우기 전 배율(500에서 쪽 넘김 줄 52·그림자 여백 8을 뺀 높이에 맞춤)보다 7% 커요.
+    expect(frame.height).toBeCloseTo((500 - 52 - 8) * 1.07, 5);
     // main 비율(345:500)을 그대로 지켜요.
     expect(frame.width / frame.height).toBeCloseTo(345 / 500, 5);
     // 사진 없는 책등 폭 = main 기준 두께 × 같은 배율
     const scale = frame.width / 345;
     const first = `00000000-0000-4000-8000-1${String(0).padStart(11, '0')}`;
-    const spine = StyleSheet.flatten(screen.getByRole('button', { name: '책 0, 헤르만 헤세, 읽는 중, 책 상세 보기' }).props.style);
+    const spine = StyleSheet.flatten(screen.getByTestId(`spine-${first}`).props.style);
     const mainWidth = Math.round(370 * (500 / 1437) * 0.16 * spineThicknessScale(first));
     expect(spine.width).toBeCloseTo(mainWidth * scale, 5);
+});
+
+test('FR-04 S-30 책 위 빈 공간과 옆 책과의 틈도 그 책을 누르는 영역이라 눌러도 책 상세로 가요', async () => {
+    repository.books.save(book);
+    repository.books.save({ ...book, id: sessionId, title: '불편한 편의점', author: '김호연' });
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByRole('header', { name: '전체 · 2권' });
+    const touch = StyleSheet.flatten(screen.getByTestId(`spine-touch-${id}`).props.style);
+    const spine = StyleSheet.flatten(screen.getByTestId(`spine-${id}`).props.style);
+    const other = StyleSheet.flatten(screen.getByTestId(`spine-touch-${sessionId}`).props.style);
+    // 누르는 영역은 보이는 책등보다 위로 높고(칸 높이 전체), 책등은 그 안 바닥에 서 있어요.
+    expect(touch.height).toBeGreaterThan(spine.height);
+    expect(spine.top).toBeGreaterThan(0);
+    expect(spine.top + spine.height).toBeCloseTo(touch.height, 5);
+    // 옆 책의 누르는 영역과 겹치지 않고 바로 맞닿아요.
+    const [left, right] = touch.left < other.left ? [touch, other] : [other, touch];
+    expect(left.left + left.width).toBeCloseTo(right.left, 5);
+    // 책 밖 빈 공간을 포함한 누르는 영역을 눌러도 그 책 상세로 가요.
+    await fireEvent.press(screen.getByTestId(`spine-touch-${id}`));
+    expect(await screen.findByRole('header', { name: '데미안' })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/book/${id}`);
 });
 
 test('FR-04 S-30 책이 없으면 책 검색창을 보여 주지 않아요', async () => {
