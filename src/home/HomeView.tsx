@@ -24,8 +24,10 @@ const PAGER_BUTTON = 32;
 const PAGER_SLOP = (sizes.minTouch - PAGER_BUTTON) / 2;
 /** #161 S-10: 두 권이 타이머 카드 한 장 높이에 맞도록 표지를 작게 쓴다. */
 const COVER_WIDTH = Math.round(sizes.minTouch * 1.15);
-/** 책 카드 높이(표지 + 위아래 여백 + 테두리). 책 등록 빈 칸도 같은 높이로 그린다. */
-const CARD_HEIGHT = Math.round(COVER_WIDTH * 1.5) + spacing.sm * 2 + 3;
+/** #171 S-10: 책 등록 줄의 최소 높이(약 56). 글자를 키우면 따라서 높아진다. */
+const ADD_ROW_HEIGHT = sizes.minTouch + spacing.md;
+/** #171 S-10: 책 등록 줄 왼쪽 + 동그라미 지름 */
+const ADD_ICON = spacing.xxl;
 
 /** #161 S-10: 이번 주 7일 칸. 읽은 날은 진한 칸 + 체크, 오늘은 테두리로 표시해 색만으로 구분하지 않는다. */
 function WeekStrip({ week }: { week: readonly HomeWeekDay[] }) {
@@ -54,19 +56,28 @@ function MainAction({ label, accessibilityLabel, icon, onPress }: {
 }
 
 /**
- * #166 S-10: 책 등록 빈 칸. '독서 시작하기' 버튼 아래에 둔다(읽는 중인 책과 읽고 싶은 책을 모두 여기서 등록한다).
- * 책 카드와 같은 높이의 점선 칸이고, 표지 자리에 + 가 있어 책장의 빈 자리를 채우는 느낌을 준다.
+ * #171 S-10: 책 등록 줄. 나의 독서 카드와 읽는 중인 책 사이에 얇은 점선 한 줄로 둔다.
+ * '· 바코드로 추가'는 한 줄에 다 들어가지 않으면(좁은 화면·큰 글자) 숨기고, '책 등록하기'는 줄여 자르지 않는다.
  */
-function AddSlot({ onPress }: { onPress: () => void }) {
+function AddRow({ onPress }: { onPress: () => void }) {
+    const [showHint, setShowHint] = useState(true);
+    const width = useRef(0);
     return <Pressable accessibilityRole="button" accessibilityLabel="책 등록하기" accessibilityHint="바코드로 읽는 중인 책이나 읽고 싶은 책을 추가해요"
-        onPress={onPress} style={({ pressed }) => [styles.addSlot, pressed && styles.actionPressed]}>
-        <View style={styles.addCover}>
-            <MaterialCommunityIcons name="plus" size={sizes.icon} color={colors.brand.espresso} accessible={false} />
+        onPress={onPress} style={({ pressed }) => [styles.addRow, pressed && styles.actionPressed]}>
+        <View style={styles.addIcon}>
+            <MaterialCommunityIcons name="plus" size={sizes.icon * 0.75} color={colors.brand.espresso} accessible={false} />
         </View>
-        <View style={styles.addText}>
-            <Text style={styles.addLabel}>책 등록하기</Text>
-            <Text numberOfLines={2} style={styles.addHint}>읽는 중인 책이나 읽고 싶은 책을 바코드로 추가해요</Text>
+        {/* 폭이 바뀌면 다시 넣어 보고, 두 줄이 되면 보조 문구를 뺀다. */}
+        <View style={styles.addText} onLayout={event => {
+            const next = Math.round(event.nativeEvent.layout.width);
+            if (next !== width.current) { width.current = next; setShowHint(true); }
+        }}>
+            <Text style={styles.addLabel} onTextLayout={event => { if (showHint && event.nativeEvent.lines.length > 1) setShowHint(false); }}>
+                책 등록하기
+                {showHint && <Text style={styles.addHint}> · 바코드로 추가</Text>}
+            </Text>
         </View>
+        <MaterialCommunityIcons name="chevron-right" size={sizes.icon * 0.8} color={colors.text.muted} accessible={false} />
     </Pressable>;
 }
 
@@ -137,6 +148,10 @@ export function HomeView() {
                     <WeekStrip week={week} />
                 </> : <StateView kind={records.kind} message={records.kind === 'loading' ? '독서 기록을 불러오고 있어요.' : '독서 기록을 불러오지 못했어요.'} onRetry={records.kind === 'error' ? retry : undefined} />}
             </View>
+
+            {/* #171: 책 등록은 나의 독서 카드와 읽는 중인 책 사이에 둔다(간격은 Screen의 섹션 간격 그대로).
+                기록을 불러오는 중이거나 오류여도 등록은 할 수 있다. 타이머 중에는 숨긴다(#161). */}
+            {!activeReading && <AddRow onPress={openAdd} />}
 
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
@@ -222,8 +237,6 @@ export function HomeView() {
 
                 {/* 아래 큰 버튼은 독서 시작(또는 이어서 읽기·기록 저장) 하나만 둔다. */}
                 {primary && <MainAction {...primary} />}
-                {/* #166: 책 등록 빈 칸은 맨 아래에 둔다. 기록을 불러오는 중이거나 오류여도 등록은 할 수 있다. 타이머 중에는 숨긴다. */}
-                {!activeReading && <AddSlot onPress={openAdd} />}
             </View>
 
         </Screen>
@@ -273,10 +286,11 @@ const styles = StyleSheet.create({
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.text.muted },
     main: { minHeight: sizes.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.button, backgroundColor: colors.brand.espresso },
     mainLabel: { ...typography.label, color: colors.brand.camel },
-    addSlot: { minHeight: CARD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
-        borderRadius: radii.card, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.brand.sand, backgroundColor: colors.surface.paper },
-    addCover: { width: COVER_WIDTH, height: Math.round(COVER_WIDTH * 1.5), borderRadius: radii.small, backgroundColor: colors.surface.sandSoft, alignItems: 'center', justifyContent: 'center' },
-    addText: { flex: 1, minWidth: 0, gap: 2 },
+    // #171 배경 없이 점선 테두리만 둔 얇은 한 줄. 높이는 최소값이라 큰 글자에서는 늘어난다.
+    addRow: { minHeight: ADD_ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs,
+        borderRadius: radii.card, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.brand.sand },
+    addIcon: { width: ADD_ICON, height: ADD_ICON, borderRadius: ADD_ICON / 2, backgroundColor: colors.surface.chip, alignItems: 'center', justifyContent: 'center' },
+    addText: { flex: 1, minWidth: 0 },
     addLabel: { ...typography.label, color: colors.brand.espresso },
     addHint: { ...typography.caption, color: colors.text.muted },
     // #166 가장 최근에 읽은 책의 '최근에 읽음 · 언제' 표시(아이콘 + 글자라 색만으로 구분하지 않는다)

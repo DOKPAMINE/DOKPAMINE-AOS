@@ -71,7 +71,7 @@ test('FR-04 S-10 로딩 후 책이 없으면 빈 안내와 등록 진입을 보�
     expect(screen.getByText('0초')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '책 등록하기' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: '읽고 싶은 책 등록하기' })).toBeNull();
-    // #166 읽는 중인 책이 없으면 독서 시작 버튼 없이 아래 책 등록 칸만 둔다.
+    // #166 읽는 중인 책이 없으면 독서 시작 버튼 없이 책 등록 줄만 둔다.
     expect(screen.queryByRole('button', { name: /독서 시작하기$/ })).toBeNull();
     expect(screen.queryByRole('header', { name: '오늘의 명언' })).toBeNull();
 }, 30_000);
@@ -198,11 +198,14 @@ test('FR-05 S-10 앱 복귀 시 KST 날짜와 저장된 기록을 다시 읽어�
     expect(remove).toHaveBeenCalled();
 });
 
-test('FR-04 S-10 #166 책 등록은 독서 시작하기 아래 빈 칸 하나이고 읽는 중 책이 1권이면 그 책만 보이며 페이지 버튼은 없어요', async () => {
+test('FR-04 S-10 #171 책 등록은 읽는 중인 책 위 한 줄 하나이고 읽는 중 책이 1권이면 그 책만 보이며 페이지 버튼은 없어요', async () => {
     repository.books.list.mockReturnValue([book('b1', '책 1')]);
     await renderRouter(routes, { initialUrl: '/' });
     expect(screen.getAllByRole('button', { name: '책 등록하기' })).toHaveLength(1);
-    expect(screen.getByText('읽는 중인 책이나 읽고 싶은 책을 바코드로 추가해요')).toBeOnTheScreen();
+    expect(screen.getByText(/· 바코드로 추가/)).toBeOnTheScreen();
+    // #171 화면 순서: 책 등록 줄 → '읽는 중인 책' 제목 → 독서 시작하기
+    const order = screen.getAllByRole(/^(button|header)$/, { name: /^(책 등록하기|읽는 중인 책|책 1 독서 시작하기)$/ });
+    expect(order.map(node => node.props.accessibilityLabel ?? node.props.children)).toEqual(['책 등록하기', '읽는 중인 책', '책 1 독서 시작하기']);
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: '다음 페이지' })).toBeNull();
 });
