@@ -1,4 +1,4 @@
-import { Alert, Text } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { act } from '@testing-library/react-native';
@@ -16,6 +16,7 @@ import { initializeDatabase, prepareRecordDatabase } from '../src/db/client';
 import { createRecordRepository, type RecordRepository, type SaveInput } from '../src/db/repository';
 import type { BookRecord } from '../src/db/schema';
 import { memorySQLite } from '../src/db/__tests__/sqliteAdapter';
+import { spineThicknessScale } from '../src/domain/spineRules';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../src/db/client', () => ({ ...jest.requireActual('../src/db/client'), initializeDatabase: jest.fn() }));
@@ -233,6 +234,24 @@ test('FR-04 S-30 책장을 왼쪽으로 밀면 다음 쪽, 오른쪽으로 밀�
     // 밀기를 마친 뒤에도 책등은 그대로 눌러 상세로 갈 수 있어요.
     await fireEvent.press(screen.getAllByRole('button', { name: /책 상세 보기$/ })[0]);
     expect(await screen.findByRole('progressbar', { name: '독서 진행' })).toBeOnTheScreen();
+});
+
+test('FR-04 S-30 책장을 화면에 맞게 줄이면 책등 폭도 같은 배율로 줄어 main 책장을 통째로 줄인 모양이에요', async () => {
+    saveManyBooks();
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByRole('header', { name: '전체 · 120권' });
+    // 폭 345, 높이 500인 자리: main 기준 책장은 345×500이고, 쪽 넘김 줄을 빼면 높이에 맞춰 줄여야 해요.
+    await act(async () => screen.getByTestId('shelf-area').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 345, height: 500 } } }));
+    const frame = StyleSheet.flatten(screen.getByTestId('shelf-case-frame-0').props.style);
+    expect(frame.width).toBeLessThan(345);
+    // main 비율(345:500)을 그대로 지켜요.
+    expect(frame.width / frame.height).toBeCloseTo(345 / 500, 5);
+    // 사진 없는 책등 폭 = main 기준 두께 × 같은 배율
+    const scale = frame.width / 345;
+    const first = `00000000-0000-4000-8000-1${String(0).padStart(11, '0')}`;
+    const spine = StyleSheet.flatten(screen.getByRole('button', { name: '책 0, 헤르만 헤세, 읽는 중, 책 상세 보기' }).props.style);
+    const mainWidth = Math.round(370 * (500 / 1437) * 0.16 * spineThicknessScale(first));
+    expect(spine.width).toBeCloseTo(mainWidth * scale, 5);
 });
 
 test('FR-04 S-30 책이 없으면 책 검색창을 보여 주지 않아요', async () => {

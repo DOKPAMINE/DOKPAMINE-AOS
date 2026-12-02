@@ -141,24 +141,29 @@ type ShelfCaseProps = {
 };
 
 /**
- * S-30 · #169: 책장 한 쪽 크기.
- * 1) 이번 작업 전(main)과 같은 규칙으로 책장 크기(폭 = 자리 폭, 높이 = 남은 높이, 최대 기준 높이의 1.45배)를 정하고 그 가로:세로 비율을 그대로 쓴다.
- * 2) 남은 높이에서 쪽 넘김 줄(있을 때)과 그림자 여백을 뺀 높이, 자리 폭 중 더 좁은 쪽에 맞춰 가로·세로를 같은 배율로만 줄인다(늘리거나 찌그러뜨리지 않음).
+ * S-30 · #169: 이번 작업 전(main)과 같은 규칙의 책장 기준 크기(폭 = 자리 폭, 높이 = 남은 높이, 최대 기준 높이의 1.45배).
+ * 책등 크기·간격·칸 나누기는 모두 이 기준 크기로 계산해서 한 칸 권수와 쪽 나누기가 main과 같다.
+ */
+function baseCaseSize(area: { width: number; height: number }) {
+    const width = Math.max(1, area.width);
+    const natural = width * CASE_HEIGHT_BASE * CASE_SOURCE.height / CASE_SOURCE.width;
+    return { width, height: Math.max(1, Math.min(area.height, natural * CASE_STRETCH_MAX)) };
+}
+
+/**
+ * S-30 · #169: 기준 크기로 계산한 책장 화면(사진·책등·간격 전부)을 통째로 줄이는 배율.
+ * 남은 높이에서 쪽 넘김 줄(있을 때)과 그림자 여백을 뺀 높이, 자리 폭 중 더 좁은 쪽에 맞춘다. 늘리지는 않는다(최대 1).
  * 화면이 아주 낮아도 폭이 CASE_MIN_WIDTH 밑으로는 줄지 않는다(그때는 세로로 스크롤).
  */
-function caseSize(area: { width: number; height: number }, withPager: boolean) {
-    const baseWidth = Math.max(1, area.width);
-    const natural = baseWidth * CASE_HEIGHT_BASE * CASE_SOURCE.height / CASE_SOURCE.width;
-    const baseHeight = Math.max(1, Math.min(area.height, natural * CASE_STRETCH_MAX));
+function caseScale(area: { width: number; height: number }, base: { width: number; height: number }, withPager: boolean) {
     const fitWidth = Math.max(0, area.width - CASE_INSET * 2);
     const fitHeight = Math.max(0, area.height - (withPager ? PAGER_ROW : 0) - CASE_INSET * 2);
-    const scale = Math.max(CASE_MIN_WIDTH * fitWidth / baseWidth, Math.min(1, fitWidth / baseWidth, fitHeight / baseHeight));
-    return { width: Math.floor(baseWidth * scale), height: Math.floor(baseHeight * scale) };
+    return Math.max(CASE_MIN_WIDTH * fitWidth / base.width, Math.min(1, fitWidth / base.width, fitHeight / base.height));
 }
 
 /**
  * S-30: 책장. 선반 칸 3개짜리 책장 사진 한 장을 한 쪽으로 보여 주고, 세 칸이 다 차면 옆 쪽으로 넘겨서(스와이프) 이어서 꽂는다.
- * 책장 한 쪽은 화면 남은 자리에 통째로 들어가도록 크기를 정한다(세로 스크롤 없음).
+ * 책장 한 쪽은 main 크기로 배치를 계산한 뒤 화면 남은 자리에 들어가도록 통째로 같은 배율로 줄인다(#169).
  * 책등은 쪽이 바뀌어도 같은 부모 안에서 위치만 옮겨서, 다시 그리며 사진을 불러오지 않는다(깜빡임 방지).
  */
 function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe, onPage, onPages }: ShelfCaseProps) {
@@ -176,11 +181,10 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         setVersion(version => version + 1);
     };
 
-    /** 책장 크기가 정해지면 책등 크기, 칸 나누기, 책등 위치를 계산한다. */
-    const build = (size: { width: number; height: number }) => {
-        const scaleX = size.width / CASE_SOURCE.width;
-        const scaleY = size.height / CASE_SOURCE.height;
-        const caseLeft = Math.floor((area.width - size.width) / 2);
+    /** 기준 책장 크기(main과 같은 크기)로 책등 크기, 칸 나누기, 책장 왼쪽 위 기준 책등 위치를 계산한다. */
+    const build = (base: { width: number; height: number }) => {
+        const scaleX = base.width / CASE_SOURCE.width;
+        const scaleY = base.height / CASE_SOURCE.height;
         const rowWidth = (CASE_SOURCE.right - CASE_SOURCE.left) * scaleX;
         const spineMax = CASE_SOURCE.spine * scaleY;
         const items = books.map(book => {
@@ -195,21 +199,21 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         // 필터에 맞지 않는 책은 지우지 않고 숨겨 두고(사진을 다시 불러오지 않게), 보이는 책만으로 칸과 배치를 계산한다.
         const toShelfItem = ({ book, width, height }: typeof items[number]) => ({ id: book.id, width, height });
         const rows = packShelfRows(items.filter(item => visibleIds.has(item.book.id)).map(toShelfItem), rowWidth);
-        const placed = new Map<string, { placement: ShelfPlacement; position: { left: number; top: number } }>();
+        const placed = new Map<string, { placement: ShelfPlacement; page: number; position: { left: number; top: number } }>();
         rows.forEach((row, r) => {
             const slot = shelfSlot(r);
-            const floor = CASE_INSET + Math.round(CASE_SOURCE.floors[slot.shelf] * scaleY);
+            const floor = Math.round(CASE_SOURCE.floors[slot.shelf] * scaleY);
             // 마지막 층이 아니면 남는 폭을 똑바로 선 책 사이에 조금씩 나눠 줄 끝까지 차 보이게 한다.
             // 기댄 책과 받침 사이(맞닿아야 하는 곳)는 건드리지 않는다.
             const joints = row.placements.filter((placement, k) => k > 0 && row.placements[k - 1].angle <= 0 && placement.angle >= 0).length;
             const slack = r < rows.length - 1 ? Math.max(0, rowWidth - shelfRowWidth(row.placements, row.items)) : 0;
             const extra = joints > 0 ? Math.min(MAX_EXTRA_GAP, slack / joints) : 0;
-            let x = slot.page * area.width + caseLeft + CASE_SOURCE.left * scaleX;
+            let x = CASE_SOURCE.left * scaleX;
             row.items.forEach((item, k) => {
                 const placement = row.placements[k];
                 const joint = k > 0 && row.placements[k - 1].angle <= 0 && placement.angle >= 0;
                 x += placement.marginLeft + (joint ? extra : 0);
-                placed.set(item.id, { placement, position: { left: x, top: floor - item.height } });
+                placed.set(item.id, { placement, page: slot.page, position: { left: x, top: floor - item.height } });
                 x += item.width;
             });
         });
@@ -217,12 +221,15 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         // 책장 사진은 모든 책을 꽂을 때 필요한 쪽 수만큼 늘 그려 두고, 넘길 수 있는 폭만 지금 필요한 쪽까지로 정한다.
         // 필터를 바꿔 쪽 수가 줄었다 늘어도 사진을 새로 불러오지 않아서 깜빡이지 않는다.
         const builtPages = Math.max(pages, shelfPageCount(packShelfRows(items.map(toShelfItem), rowWidth).length));
-        return { size, caseLeft, items, placed, pages, builtPages };
+        return { items, placed, pages, builtPages };
     };
-    // #169 쪽 넘김 줄 자리를 빼고 먼저 계산해 보고, 한 쪽뿐이면(버튼을 숨기므로) 그 자리까지 써서 다시 계산한다.
-    // 책장이 커지면 한 줄에 더 들어가므로 쪽 수가 늘지 않아 두 계산이 서로 엇갈리지 않는다.
-    const withPager = build(caseSize(area, true));
-    const { size, caseLeft, items, placed, pages, builtPages } = withPager.pages > 1 ? withPager : build(caseSize(area, false));
+    const base = baseCaseSize(area);
+    const { items, placed, pages, builtPages } = build(base);
+    // #169 main 크기로 계산한 책장 화면을 같은 배율로 통째로 줄인다. 쪽이 여러 개면 아래 쪽 넘김 줄 자리를 빼고, 한 쪽뿐이면(버튼 숨김) 빼지 않는다.
+    // 쪽 수는 기준 크기로만 정하므로 배율이 바뀌어도 쪽 수는 그대로다.
+    const scale = caseScale(area, base, pages > 1);
+    const size = { width: base.width * scale, height: base.height * scale };
+    const caseLeft = (area.width - size.width) / 2;
     useEffect(() => { onPages(pages); }, [pages, onPages]);
     // #169 책장 영역 밀기: 캘린더 달 넘기기와 같은 규칙이다. 가로 이동이 세로보다 확실히 클 때만 제스처를 가져가서
     // 책등 누르기와 세로 스크롤은 그대로 둔다. 쪽 수나 넘김 함수가 바뀔 때만 다시 만든다(손을 뗀 뒤에만 쪽이 바뀐다).
@@ -247,14 +254,19 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
             style={{ width: area.width, height: caseHeight }}>
             <View style={{ width: pages * area.width, height: caseHeight }}>
                 {/* #169 책장 사진은 바깥 모서리를 살짝 둥글게 하고 옅은 그림자를 둔다. 사진은 틀 크기 그대로 늘려 그려서 잘리는 곳이 없다. */}
-                {Array.from({ length: builtPages }, (_, p) => <View key={`case-${p}`} style={[styles.caseFrame, { left: p * area.width + caseLeft, width: size.width, height: size.height }]}>
+                {Array.from({ length: builtPages }, (_, p) => <View key={`case-${p}`} testID={`shelf-case-frame-${p}`} style={[styles.caseFrame, { left: p * area.width + caseLeft, width: size.width, height: size.height }]}>
                     <Image source={bookcase} accessible={false} fadeDuration={0} resizeMode="stretch"
                         style={[styles.caseImage, { width: size.width, height: size.height }]} />
                 </View>)}
                 {items.map(item => {
                     const spot = placed.get(item.book.id);
-                    return <ShelfSpine key={item.book.id} {...item} hidden={!spot}
-                        placement={spot?.placement ?? { id: item.book.id, ...HIDDEN_PLACEMENT }} position={spot?.position ?? null}
+                    // #169 책등 폭·높이·위치(간격 포함)도 책장과 같은 배율로 줄인다. 기울기 각도는 그대로라 모양이 같다.
+                    const position = spot ? {
+                        left: spot.page * area.width + caseLeft + spot.position.left * scale,
+                        top: CASE_INSET + spot.position.top * scale,
+                    } : null;
+                    return <ShelfSpine key={item.book.id} {...item} width={item.width * scale} height={item.height * scale} hidden={!spot}
+                        placement={spot?.placement ?? { id: item.book.id, ...HIDDEN_PLACEMENT }} position={position}
                         onRatio={ratio => remember(item.book.sideCoverUrl, isSpineImageRatio(ratio) ? ratio : null)}
                         onFail={() => remember(item.book.sideCoverUrl, null)} />;
                 })}
@@ -468,7 +480,7 @@ export default function ShelfScreen() {
 
         {/* 탭 화면은 아래 탭 바가 안전 영역을 이미 비워 주므로, Screen이 아래에 한 번 더 비운 안전 영역과 여백을 책장 자리로 쓴다.
             #169 책장과 아래 쪽 넘김 줄이 이 자리에 함께 들어가도록 책장 크기를 정하고, 그래도 넘치는 작은 화면에서는 세로로 스크롤한다. */}
-        <ScrollView style={[styles.shelfArea, { marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} keyboardShouldPersistTaps="handled"
+        <ScrollView testID="shelf-area" style={[styles.shelfArea, { marginBottom: -(insets.bottom + spacing.xl - spacing.sm) }]} keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false} onLayout={event => {
                 const { width, height } = event.nativeEvent.layout;
                 if (width <= 0 || height <= 0) return;
