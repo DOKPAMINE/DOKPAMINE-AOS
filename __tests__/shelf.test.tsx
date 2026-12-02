@@ -106,6 +106,50 @@ test('FR-04 S-30 장르 전체는 책장 하나에 고정 장르 순서대로 �
     expect(screen.getByRole('button', { name: '상태 선택, 지금은 완독' })).toBeOnTheScreen();
 });
 
+test('FR-04 S-30 책 검색은 책장을 그대로 두고 제목·저자로 찾은 책을 검색창 아래 목록으로 보여 줘요', async () => {
+    repository.books.save(book);
+    repository.books.save({ ...book, id: sessionId, title: '불편한 편의점', author: '김호연' });
+    repository.books.save({ ...book, id: reviewId, title: '코스모스', author: '칼 세이건', genre: '과학/IT', status: 'WANT' });
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByRole('header', { name: '전체 · 3권' });
+    const spineCount = () => screen.queryAllByRole('button', { name: /책 상세 보기$/ }).length;
+    const results = () => screen.queryAllByRole('button', { name: /, (읽는 중|완독|읽고 싶은 책)$/ }).map(row => (row.props.accessibilityLabel as string).split(',')[0]);
+
+    // 검색창은 처음부터 '책장' 제목 옆에 있고, 검색어가 없으면 목록도 없어요.
+    const input = screen.getByLabelText('책장 검색어');
+    expect(screen.queryByTestId('shelf-search-results')).toBeNull();
+
+    await fireEvent.changeText(input, '헤세');
+    expect(await screen.findByLabelText('찾은 책 1권')).toBeOnTheScreen();
+    expect(results()).toEqual(['데미안']);
+    // 책장과 제목 줄은 검색어로 바뀌지 않아요.
+    expect(spineCount()).toBe(3);
+    expect(screen.getByRole('header', { name: '전체 · 3권' })).toBeOnTheScreen();
+
+    // 띄어쓰기를 빼고 써도 찾아요.
+    await fireEvent.changeText(input, '불편한편의점');
+    await waitFor(() => expect(results()).toEqual(['불편한 편의점']));
+
+    await fireEvent.changeText(input, '없는 책');
+    expect(await screen.findByText("'없는 책'에 맞는 책이 없어요.")).toBeOnTheScreen();
+    expect(spineCount()).toBe(3);
+
+    await fireEvent.press(screen.getByRole('button', { name: '검색어 지우기' }));
+    await waitFor(() => expect(screen.queryByTestId('shelf-search-results')).toBeNull());
+
+    // 결과를 누르면 책 상세로 가요.
+    await fireEvent.changeText(input, '세이건');
+    await fireEvent.press(await screen.findByRole('button', { name: '코스모스, 칼 세이건, 읽고 싶은 책' }));
+    expect(await screen.findByRole('header', { name: '코스모스' })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/book/${reviewId}`);
+});
+
+test('FR-04 S-30 책이 없으면 책 검색창을 보여 주지 않아요', async () => {
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByText('아직 책장에 책이 없어요. 홈에서 읽는 책이나 읽고 싶은 책을 등록해 주세요.');
+    expect(screen.queryByLabelText('책장 검색어')).toBeNull();
+});
+
 test('FR-04 S-30 책장 책등에서 상세로 이동하고 쪽수·누적 시간·한줄평을 보여 줘요', async () => {
     repository.books.save(book);
     repository.sessions.save({ id: sessionId, bookId: id, startedAt: 0, endedAt: 61000, activeSeconds: 61, startPage: 0, endPage: 84, source: 'TIMER' });
