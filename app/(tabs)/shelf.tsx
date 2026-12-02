@@ -50,7 +50,7 @@ const FALLBACK_AREA = { width: 320, height: 480 };
 const PAGER_BUTTON = sizes.minTouch - spacing.md;
 const PAGER_SLOP = (sizes.minTouch - PAGER_BUTTON) / 2;
 const PAGER_ICON = sizes.icon - 6;
-/** #169 책장 아래 쪽 넘김 줄이 차지하는 높이(책장과의 간격 포함). 쪽이 1개라 숨겨도 자리는 남겨 책장 크기가 출렁이지 않게 한다 */
+/** #169 책장 아래 쪽 넘김 줄이 차지하는 높이(책장과의 간격 포함). 쪽이 1개라 숨기면 이 자리도 빼지 않는다 */
 const PAGER_ROW = sizes.minTouch + spacing.sm;
 /** #169 상태·장르 버튼 높이(약 36). 모자란 터치 영역(44dp)은 위아래 hitSlop으로 채운다 */
 const FILTER_HEIGHT = sizes.minTouch - spacing.sm;
@@ -60,6 +60,9 @@ const FILTER_ICON = sizes.icon - spacing.sm;
 const RESULTS_TOP = spacing.md + sizes.minTouch + spacing.xs;
 /** #169 책장 사진 둘레에 그림자가 잘리지 않도록 비워 두는 여백 */
 const CASE_INSET = spacing.xs;
+/** 이번 작업 전(main) 책장 비율 규칙: 기준 폭(화면 폭의 0.9)으로 낸 사진 높이를 위아래로 최대 1.45배까지 늘린다 */
+const CASE_HEIGHT_BASE = 0.9;
+const CASE_STRETCH_MAX = 1.45;
 /** #169 화면이 낮아도 책장 폭을 자리 폭의 이 비율 밑으로 줄이지 않는다. 그보다 낮은 화면은 세로로 스크롤한다 */
 const CASE_MIN_WIDTH = 0.7;
 
@@ -138,16 +141,19 @@ type ShelfCaseProps = {
 };
 
 /**
- * S-30 · #169: 책장 한 쪽 크기. 사진 원래 비율을 지키면서, 책장과 아래 쪽 넘김 줄이 남은 자리(탭 바 위)에 함께 들어가는 가장 큰 크기다.
- * 폭은 자리 폭을 넘지 않고, 화면이 아주 낮아도 CASE_MIN_WIDTH 밑으로는 줄이지 않는다(그때는 세로로 스크롤).
- * 책 수와 상관없이 늘 같은 크기다. 책이 늘면 책장이 작아지는 게 아니라 옆 쪽이 늘어난다.
+ * S-30 · #169: 책장 한 쪽 크기.
+ * 1) 이번 작업 전(main)과 같은 규칙으로 책장 크기(폭 = 자리 폭, 높이 = 남은 높이, 최대 기준 높이의 1.45배)를 정하고 그 가로:세로 비율을 그대로 쓴다.
+ * 2) 남은 높이에서 쪽 넘김 줄(있을 때)과 그림자 여백을 뺀 높이, 자리 폭 중 더 좁은 쪽에 맞춰 가로·세로를 같은 배율로만 줄인다(늘리거나 찌그러뜨리지 않음).
+ * 화면이 아주 낮아도 폭이 CASE_MIN_WIDTH 밑으로는 줄지 않는다(그때는 세로로 스크롤).
  */
-function caseSize(area: { width: number; height: number }) {
-    const ratio = CASE_SOURCE.width / CASE_SOURCE.height;
-    const maxWidth = Math.max(0, area.width - CASE_INSET * 2);
-    const fitHeight = Math.max(0, area.height - PAGER_ROW - CASE_INSET * 2);
-    const width = Math.max(maxWidth * CASE_MIN_WIDTH, Math.min(maxWidth, fitHeight * ratio));
-    return { width: Math.floor(width), height: Math.round(Math.floor(width) / ratio) };
+function caseSize(area: { width: number; height: number }, withPager: boolean) {
+    const baseWidth = Math.max(1, area.width);
+    const natural = baseWidth * CASE_HEIGHT_BASE * CASE_SOURCE.height / CASE_SOURCE.width;
+    const baseHeight = Math.max(1, Math.min(area.height, natural * CASE_STRETCH_MAX));
+    const fitWidth = Math.max(0, area.width - CASE_INSET * 2);
+    const fitHeight = Math.max(0, area.height - (withPager ? PAGER_ROW : 0) - CASE_INSET * 2);
+    const scale = Math.max(CASE_MIN_WIDTH * fitWidth / baseWidth, Math.min(1, fitWidth / baseWidth, fitHeight / baseHeight));
+    return { width: Math.floor(baseWidth * scale), height: Math.floor(baseHeight * scale) };
 }
 
 /**
@@ -213,7 +219,10 @@ function ShelfCase({ books, visibleIds, area, resetKey, scroll, onDrag, onSwipe,
         const builtPages = Math.max(pages, shelfPageCount(packShelfRows(items.map(toShelfItem), rowWidth).length));
         return { size, caseLeft, items, placed, pages, builtPages };
     };
-    const { size, caseLeft, items, placed, pages, builtPages } = build(caseSize(area));
+    // #169 쪽 넘김 줄 자리를 빼고 먼저 계산해 보고, 한 쪽뿐이면(버튼을 숨기므로) 그 자리까지 써서 다시 계산한다.
+    // 책장이 커지면 한 줄에 더 들어가므로 쪽 수가 늘지 않아 두 계산이 서로 엇갈리지 않는다.
+    const withPager = build(caseSize(area, true));
+    const { size, caseLeft, items, placed, pages, builtPages } = withPager.pages > 1 ? withPager : build(caseSize(area, false));
     useEffect(() => { onPages(pages); }, [pages, onPages]);
     // #169 책장 영역 밀기: 캘린더 달 넘기기와 같은 규칙이다. 가로 이동이 세로보다 확실히 클 때만 제스처를 가져가서
     // 책등 누르기와 세로 스크롤은 그대로 둔다. 쪽 수나 넘김 함수가 바뀔 때만 다시 만든다(손을 뗀 뒤에만 쪽이 바뀐다).
