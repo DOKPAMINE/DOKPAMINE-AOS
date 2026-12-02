@@ -144,6 +144,97 @@ test('FR-04 S-30 책 검색은 책장을 그대로 두고 제목·저자로 찾�
     expect(screen).toHavePathname(`/book/${reviewId}`);
 });
 
+/** #169 PanResponder가 읽는 touchHistory. 손가락 하나가 (prevX, prevY)에서 (x, y)로 time에 움직였다. */
+function touchHistory(prevX: number, x: number, time: number, y = 300, prevY = 300) {
+    return {
+        numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: time,
+        touchBank: [{
+            touchActive: true, startPageX: 200, startPageY: 300, startTimeStamp: 1,
+            currentPageX: x, currentPageY: y, currentTimeStamp: time,
+            previousPageX: prevX, previousPageY: prevY, previousTimeStamp: time - 1,
+        }],
+    };
+}
+/** #169 책장 영역을 옆으로 민다(캘린더 밀기 테스트와 같은 방식). 반환값은 책장이 제스처를 가져갔는지다. */
+async function swipeShelf(dx: number, { duration = 500, claimDy = 0 } = {}) {
+    const handlers = () => screen.getByTestId('shelf-case').props;
+    const claim = Math.sign(dx) * 20;
+    const claimed: boolean = handlers().onMoveShouldSetResponderCapture({ touchHistory: touchHistory(200, 200 + claim, 10, 300 + claimDy) });
+    if (!claimed) return false;
+    await act(async () => {
+        handlers().onResponderGrant({ touchHistory: touchHistory(200, 200 + claim, 10) });
+        const end = touchHistory(200 + claim, 200 + claim + dx, 10 + duration);
+        handlers().onResponderMove({ touchHistory: end });
+        handlers().onResponderRelease({ touchHistory: end });
+    });
+    return true;
+}
+/** #169 책장이 두 쪽 이상 되도록 책을 많이 꽂는다. */
+function saveManyBooks(count = 120) {
+    for (let n = 0; n < count; n += 1) {
+        repository.books.save({ ...book, id: `00000000-0000-4000-8000-1${String(n).padStart(11, '0')}`, title: `책 ${n}` });
+    }
+}
+const pageText = () => screen.getByLabelText(/^책장 \d+쪽 중 \d+쪽$/);
+
+test('FR-04 S-30 책장이 한 쪽뿐이면 쪽 넘김 버튼과 쪽 표시를 숨겨요', async () => {
+    repository.books.save(book);
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByRole('header', { name: '전체 · 1권' });
+    expect(screen.queryByRole('button', { name: '이전 책장' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '다음 책장' })).toBeNull();
+    expect(screen.queryByLabelText(/^책장 \d+쪽 중/)).toBeNull();
+});
+
+test('FR-04 S-30 책장 아래 쪽 넘김 버튼으로 쪽을 옮기고 첫·마지막 쪽에서는 해당 버튼이 비활성이에요', async () => {
+    saveManyBooks();
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByRole('header', { name: '전체 · 120권' });
+    const pages = Number((pageText().props.accessibilityLabel as string).match(/^책장 (\d+)쪽/)?.[1]);
+    expect(pages).toBeGreaterThan(1);
+    expect(pageText()).toHaveTextContent(`1 / ${pages}`);
+    expect(screen.getByRole('button', { name: '이전 책장' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '다음 책장' })).toBeEnabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: '다음 책장' }));
+    expect(pageText()).toHaveTextContent(`2 / ${pages}`);
+    expect(screen.getByRole('button', { name: '이전 책장' })).toBeEnabled();
+
+    for (let n = 2; n < pages; n += 1) await fireEvent.press(screen.getByRole('button', { name: '다음 책장' }));
+    expect(pageText()).toHaveTextContent(`${pages} / ${pages}`);
+    expect(screen.getByRole('button', { name: '다음 책장' })).toBeDisabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: '이전 책장' }));
+    expect(pageText()).toHaveTextContent(`${pages - 1} / ${pages}`);
+});
+
+test('FR-04 S-30 책장을 왼쪽으로 밀면 다음 쪽, 오른쪽으로 밀면 이전 쪽으로 가고 세로 움직임은 가져가지 않아요', async () => {
+    saveManyBooks();
+    await renderRouter(routes, { initialUrl: '/shelf' });
+    await screen.findByRole('header', { name: '전체 · 120권' });
+    const pages = Number((pageText().props.accessibilityLabel as string).match(/^책장 (\d+)쪽/)?.[1]);
+
+    // 첫 쪽에서 오른쪽으로 밀어도 그대로예요.
+    expect(await swipeShelf(120)).toBe(true);
+    expect(pageText()).toHaveTextContent(`1 / ${pages}`);
+    // 왼쪽으로 밀면 다음 쪽, 오른쪽으로 밀면 이전 쪽이에요.
+    expect(await swipeShelf(-120)).toBe(true);
+    expect(pageText()).toHaveTextContent(`2 / ${pages}`);
+    expect(await swipeShelf(120)).toBe(true);
+    expect(pageText()).toHaveTextContent(`1 / ${pages}`);
+    // 조금만 밀면 제자리, 짧게 빨리 튕기면 넘어가요.
+    expect(await swipeShelf(-30, { duration: 600 })).toBe(true);
+    expect(pageText()).toHaveTextContent(`1 / ${pages}`);
+    expect(await swipeShelf(-50, { duration: 50 })).toBe(true);
+    expect(pageText()).toHaveTextContent(`2 / ${pages}`);
+    // 세로로 더 많이 움직이면 세로 스크롤에 맡기고 가져가지 않아요.
+    expect(await swipeShelf(-120, { claimDy: 30 })).toBe(false);
+    expect(pageText()).toHaveTextContent(`2 / ${pages}`);
+    // 밀기를 마친 뒤에도 책등은 그대로 눌러 상세로 갈 수 있어요.
+    await fireEvent.press(screen.getAllByRole('button', { name: /책 상세 보기$/ })[0]);
+    expect(await screen.findByRole('progressbar', { name: '독서 진행' })).toBeOnTheScreen();
+});
+
 test('FR-04 S-30 책이 없으면 책 검색창을 보여 주지 않아요', async () => {
     await renderRouter(routes, { initialUrl: '/shelf' });
     await screen.findByText('아직 책장에 책이 없어요. 홈에서 읽는 책이나 읽고 싶은 책을 등록해 주세요.');
