@@ -135,7 +135,7 @@ describe('홈 진행 중 타이머 카드', () => {
         expect(screen.getByLabelText('상태 읽는 중')).toBeOnTheScreen();
         expect(screen.getAllByRole('button', { name: '이어서 읽기' })).toHaveLength(1);
         expect(screen.queryByRole('button', { name: /독서 시작하기/ })).toBeNull();
-        // #161 읽는 동안에는 책 등록 칸과 최근에 읽은 책을 숨겨 타이머 카드와 이어서 읽기에 집중한다.
+        // #161·#166 읽는 동안에는 책 등록 칸도 숨겨 타이머 카드와 이어서 읽기에 집중한다.
         expect(screen.queryByRole('button', { name: '책 등록하기' })).toBeNull();
         expect(screen.queryByRole('header', { name: '최근에 읽은 책' })).toBeNull();
         await fireEvent.press(screen.getByRole('button', { name: '쉬기' }));
