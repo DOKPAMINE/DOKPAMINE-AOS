@@ -191,6 +191,7 @@ test('NFR-06 S-80 전송 도중 연결이 끊기면 후속 요청을 멈춰요',
     expect(records.sessions.get(session.id)?.syncPending).toBe(true);
     expect(engine.getState().status).toBe('error');
     expect(online).toHaveBeenCalledTimes(1);
+    engine.stop();
 });
 
 test('NFR-04·05 S-02 로그인 snapshot을 책·세션·감상·문장 모두 복원해요', async () => {
@@ -272,10 +273,88 @@ test.each([
 ])('NFR-05·06 S-80 일시 장애 $code는 전체 전송을 중단하고 대기를 보존해요', async error => {
     records.books.save({ ...book, id: id(5) });
     transport.putBook.mockRejectedValueOnce(error);
-    await createSyncEngine(records, transport, online).sync();
+    const engine = createSyncEngine(records, transport, online);
+    await engine.sync();
     expect(transport.putBook).toHaveBeenCalledTimes(1);
     expect(transport.putSession).not.toHaveBeenCalled();
     expect(records.books.list({ syncPending: true })).toHaveLength(2);
+    engine.stop();
+});
+
+describe('개인 기록 업로드 자동 재시도', () => {
+    let engine: ReturnType<typeof createSyncEngine>;
+    const unavailable = new ApiError('http', 'SERVER_ERROR', '서버 오류', 503);
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        engine = createSyncEngine(records, transport, online);
+    });
+    afterEach(() => {
+        engine.stop();
+        jest.useRealTimers();
+    });
+
+    test('NFR-05·06 S-80 연속 실패 간격을 최대 60초까지 늘리고 복구되면 같은 기록을 전송해요', async () => {
+        transport.putSession.mockRejectedValue(unavailable);
+        await engine.sync();
+        expect(records.sessions.get(session.id)?.syncPending).toBe(true);
+        const delays = [5_000, 10_000, 20_000, 40_000, 60_000, 60_000];
+        for (const [index, delay] of delays.entries()) {
+            await jest.advanceTimersByTimeAsync(delay - 1);
+            expect(transport.putSession).toHaveBeenCalledTimes(index + 1);
+            await jest.advanceTimersByTimeAsync(1);
+            expect(transport.putSession).toHaveBeenCalledTimes(index + 2);
+        }
+        transport.putSession.mockResolvedValue(undefined);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(transport.putSession).toHaveBeenLastCalledWith(expect.objectContaining({ id: session.id }));
+        expect(transport.putBook).toHaveBeenCalledTimes(1);
+        expect(records.sessions.get(session.id)?.syncPending).toBe(false);
+        expect(jest.getTimerCount()).toBe(0);
+
+        records.sessions.save({ ...session, id: id(6) });
+        transport.putSession.mockRejectedValueOnce(new ApiError('timeout', 'TIMEOUT', '시간 초과'));
+        await engine.sync();
+        await jest.advanceTimersByTimeAsync(5_000);
+        expect(records.sessions.get(id(6))?.syncPending).toBe(false);
+    });
+
+    test('NFR-05·06 S-80 타이머 시점에 오프라인이면 연결 복구가 업로드를 다시 시작해요', async () => {
+        transport.putSession.mockRejectedValueOnce(new ApiError('network', 'NETWORK_ERROR', '연결 오류'));
+        await engine.sync();
+        online.mockResolvedValue(false);
+        await jest.advanceTimersByTimeAsync(120_000);
+        expect(transport.putSession).toHaveBeenCalledTimes(1);
+        expect(engine.getState().status).toBe('offline');
+        expect(jest.getTimerCount()).toBe(0);
+
+        online.mockResolvedValue(true);
+        await engine.sync();
+        expect(records.sessions.get(session.id)?.syncPending).toBe(false);
+    });
+
+    test.each([400, 401, 409])('NFR-05·06 S-80 HTTP %i 응답에는 시간 기반 전송을 반복하지 않아요', async status => {
+        transport.putSession.mockRejectedValueOnce(new ApiError('http', 'REJECTED', '기록 전송 거절', status));
+        await engine.sync();
+        expect(jest.getTimerCount()).toBe(0);
+        expect(records.sessions.get(session.id)?.syncPending).toBe(true);
+    });
+
+    test('NFR-05·06 S-80 새 동기화나 로그아웃으로 이전 재시도 예약이 취소돼요', async () => {
+        transport.putSession.mockRejectedValue(unavailable);
+        await engine.sync();
+        await jest.advanceTimersByTimeAsync(4_000);
+        await engine.sync();
+        await jest.advanceTimersByTimeAsync(1_000);
+        expect(transport.putSession).toHaveBeenCalledTimes(2);
+        expect(jest.getTimerCount()).toBe(1);
+
+        engine.stop();
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(transport.putSession).toHaveBeenCalledTimes(2);
+        expect(jest.getTimerCount()).toBe(0);
+        expect(records.sessions.get(session.id)?.syncPending).toBe(true);
+    });
 });
 
 test('NFR-05 S-02 snapshot 5xx 실패도 기기 기록 업로드를 막지 않아요', async () => {
@@ -548,6 +627,7 @@ describe('#91 감상 전송 알림', () => {
         await engine.sync();
         expect(engine.getState().status).toBe('error');
         expect(listener).toHaveBeenCalledTimes(1);
+        engine.stop();
     });
 
     test('멈춘 엔진은 알리지 않아요', async () => {
