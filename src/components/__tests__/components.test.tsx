@@ -55,7 +55,8 @@ test('NFR-07 · S-10 공통 버튼은 최소 44 크기이며 비활성 상태에
 });
 
 test('NFR-07 · S-73 AOS#126 스크롤 없는 화면만 아래쪽 안전 영역을 비워 하단 버튼 바에 가리지 않아요', async () => {
-    const edgesOf = () => (screen.toJSON() as { props: { edges?: unknown } }).props.edges;
+    // #177 맨 바깥은 탭 미니 바 여백용 칸이고, 안전 영역은 그 바로 안쪽이다.
+    const edgesOf = () => (screen.toJSON() as { children: { props: { edges?: unknown } }[] }).children[0].props.edges;
     const view = await render(<Screen title="고정 화면" scroll={false} />);
     expect(edgesOf()).toMatchObject({ top: 'additive', left: 'additive', right: 'additive', bottom: 'additive' });
     // 스크롤 화면은 기존과 같이 아래쪽을 비우지 않는다.

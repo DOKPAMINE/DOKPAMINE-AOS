@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type Scr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, radii, sizes, spacing, typography } from '../theme';
+import { useTabBottomInset } from './tabBottomInset';
 
 /**
  * action을 주면 제목과 같은 줄 오른쪽에 표시한다. onRefresh를 주면 아래로 당겨 새로고침할 수 있다.
@@ -18,6 +19,8 @@ import { colors, radii, sizes, spacing, typography } from '../theme';
  * backDisabled면 뒤로 가기 버튼을 누를 수 없고 비활성 상태를 보조 기술에 전한다(#140 책 등록 저장 중).
  * footer를 주면 스크롤 영역 아래 화면 맨 밑에 고정한다(#146 감상 쓰기 화면 저장 버튼). KeyboardAvoidingView 안에 두면 키보드 위로 올라온다.
  * 이때 아래쪽 안전 영역도 비운다. 주지 않으면 기존 화면과 같다.
+ * #177 맨 바깥 칸은 늘 남는 높이를 꽉 채우고(paper) 탭 미니 바 높이(useTabBottomInset)만큼 아래를 비운다.
+ * 미니 바가 생기거나 사라지면 이 여백만 바뀌어 안쪽이 다시 배치되고, 높이를 재는 화면(책장)도 다시 잰다.
  */
 export function Screen({ title, action, back, backDisabled = false, refreshing = false, onRefresh, keyboardShouldPersistTaps, scroll = true, footer, children }: PropsWithChildren<{
     title: string; action?: ReactNode; back?: () => void; backDisabled?: boolean; footer?: ReactNode;
@@ -31,6 +34,7 @@ export function Screen({ title, action, back, backDisabled = false, refreshing =
         </Text>
     );
     const [scrolled, setScrolled] = useState(false);
+    const bottomInset = useTabBottomInset();
     const backButton = back && <Pressable accessibilityRole="button" accessibilityLabel="뒤로 가기" onPress={back}
         disabled={backDisabled} accessibilityState={{ disabled: backDisabled }}
         hitSlop={spacing.xs} style={({ pressed }) => [styles.back, (pressed || backDisabled) && styles.backPressed]}>
@@ -43,26 +47,29 @@ export function Screen({ title, action, back, backDisabled = false, refreshing =
     const bar = pinned && <View testID="screen-bar" style={[styles.bar, scrolled && scroll ? styles.barScrolled : null]}>{top}</View>;
     return (
         // 스크롤 없는 화면은 아래 내용이 Android 하단 버튼 바에 가리지 않도록 아래쪽 안전 영역도 비운다.
-        <SafeAreaView style={styles.safeArea} edges={scroll && !footer ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
-            {bar}
-            {scroll ? <ScrollView contentContainerStyle={[styles.content, pinned && styles.contentBelowBar]} keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-                onScroll={pinned ? event => setScrolled(event.nativeEvent.contentOffset.y > 0) : undefined} scrollEventThrottle={pinned ? 16 : undefined}
-                refreshControl={onRefresh
-                ? <RefreshControl accessibilityLabel={`${title} 새로고침`} refreshing={refreshing} onRefresh={onRefresh}
-                    colors={[colors.brand.espresso]} tintColor={colors.brand.espresso} progressBackgroundColor={colors.surface.card} />
-                : undefined}>
-                {!pinned && top}
-                {children}
-            </ScrollView> : <View style={[styles.content, styles.fixed, pinned && styles.contentBelowBar]}>
-                {!pinned && top}
-                {children}
-            </View>}
-            {footer && <View testID="screen-footer" style={styles.footer}>{footer}</View>}
-        </SafeAreaView>
+        <View testID="screen-root" style={[styles.root, { paddingBottom: bottomInset }]}>
+            <SafeAreaView style={styles.safeArea} edges={scroll && !footer ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
+                {bar}
+                {scroll ? <ScrollView contentContainerStyle={[styles.content, pinned && styles.contentBelowBar]} keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+                    onScroll={pinned ? event => setScrolled(event.nativeEvent.contentOffset.y > 0) : undefined} scrollEventThrottle={pinned ? 16 : undefined}
+                    refreshControl={onRefresh
+                    ? <RefreshControl accessibilityLabel={`${title} 새로고침`} refreshing={refreshing} onRefresh={onRefresh}
+                        colors={[colors.brand.espresso]} tintColor={colors.brand.espresso} progressBackgroundColor={colors.surface.card} />
+                    : undefined}>
+                    {!pinned && top}
+                    {children}
+                </ScrollView> : <View style={[styles.content, styles.fixed, pinned && styles.contentBelowBar]}>
+                    {!pinned && top}
+                    {children}
+                </View>}
+                {footer && <View testID="screen-footer" style={styles.footer}>{footer}</View>}
+            </SafeAreaView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.surface.paper },
     safeArea: { flex: 1, backgroundColor: colors.surface.paper },
     // #138 제목 줄은 위쪽 안전 영역 아래 spacing.md만 띄운다. 좌우·아래 여백은 그대로 둔다.
     content: { flexGrow: 1, paddingTop: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.lg },
