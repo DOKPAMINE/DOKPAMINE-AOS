@@ -1,21 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
-import { usePathname } from 'expo-router';
+import { useIsFocused } from 'expo-router';
+import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACTIVE_TIMER_LABELS, showsTimerMiniBar } from '../domain/activeTimer';
 import { LikedCover } from '../my/LikedCover';
 import { colors, radii, sizes, spacing, typography } from '../theme';
-import { useActiveReading } from './activeReading';
+import { useActiveReading, type ActiveReadingView } from './activeReading';
 
 const COVER_WIDTH = Math.round(sizes.minTouch * 0.75);
 
 /**
  * #150 S-41·S-42 진행 중 타이머 미니 바. 하단 탭 바 바로 위(같은 영역)에 두어 탭 화면 높이가 그만큼 줄고,
- * 화면 맨 아래 내용이 바에 가리지 않는다. 진행 중 타이머가 없거나 홈·타이머 화면이면 그리지 않는다.
+ * 화면 맨 아래 내용이 바에 가리지 않는다. 진행 중 타이머가 없거나 홈 탭이면 감싸는 칸까지 아무것도 그리지 않는다.
+ * tabName은 하단 탭에서 선택된 탭 이름이다.
+ *
+ * #175 타이머 화면처럼 탭 위에 다른 화면이 덮여 있는 동안(탭이 포커스를 잃은 동안)에는 바를 넣거나 빼지 않고
+ * 마지막 모습을 그대로 둔다. 가려진 동안 바가 빠져 탭 화면 높이가 바뀌면 iPhone에서 돌아왔을 때 탭 화면이
+ * 이전 높이로 남아 바 높이만큼 빈 칸이 보였다. 탭으로 돌아오는 순간 같은 상태 소스(useActiveReading)로 다시 맞춘다.
  */
-export function TimerMiniBar() {
-    const visible = showsTimerMiniBar(usePathname());
-    const reading = useActiveReading(visible);
-    if (!visible || !reading) return null;
+export function TimerMiniBar({ tabName }: { tabName: string }) {
+    const tabsFocused = useIsFocused();
+    const visible = showsTimerMiniBar(tabName);
+    const reading = useActiveReading(visible && tabsFocused);
+    const current = visible ? reading : null;
+    const shown = useRef(current);
+    // eslint-disable-next-line react-hooks/refs -- 가려진 동안 마지막 모습을 유지하려고 포커스가 있을 때의 값을 그린 그대로 기억한다.
+    if (tabsFocused) shown.current = current;
+    // eslint-disable-next-line react-hooks/refs
+    const view = shown.current;
+    return view && <MiniBar reading={view} />;
+}
+
+function MiniBar({ reading }: { reading: ActiveReadingView }) {
     const { book, status, time } = reading;
     const label = ACTIVE_TIMER_LABELS[status];
     const paused = status === 'paused';
