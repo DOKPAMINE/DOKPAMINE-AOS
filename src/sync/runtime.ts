@@ -2,7 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { Alert, AppState } from 'react-native';
 import { isOnline, isOnlineState } from '../api/connectivity';
 import { putBook, putQuote, putReview, putSession, syncSnapshot } from '../api/endpoints';
-import { refreshFromCatalog  } from '../books/coverRefresh';
+import { allowCatalogRetry, refreshFromCatalog, type CatalogRefreshResult } from '../books/coverRefresh';
 import type { RecordRepository } from '../db/repository';
 import { createSyncEngine, type SyncEngine, type SyncState } from './engine';
 
@@ -44,31 +44,55 @@ export function startRecordSync(records: RecordRepository, accessToken: string):
         if (engine !== current) return;
         await current.sync();
     }
-        // FR-01 / S-30: 앱 시작(복원 이후)·앱 활성화·연결 복구 때 빈 표지·책등을 채우고,
-        // 오프라인에서 직접 입력한 책은 ISBN 조회 결과로 책 정보를 바꾼 뒤 안내한다.
-        function refreshCovers() {
+    let catalogRun: Promise<CatalogRefreshResult> | undefined;
+    let catalogRetryTimer: ReturnType<typeof setTimeout> | undefined;
+    // FR-01 / S-30: 앱 시작(복원 이후)·앱 활성화·연결 복구 때 빈 표지·책등을 채우고,
+    // 오프라인에서 직접 입력한 책은 ISBN 조회 결과로 책 정보를 바꾼 뒤 안내한다.
+    // 일시적으로 실패한 책이 있으면 정해진 간격 뒤에 다시 조회한다.
+    function refreshCovers() {
+        if (engine !== current) return;
+        const run = refreshFromCatalog(records);
+        // 진행 중인 조회에 합류한 호출은 안내와 재시도 예약을 중복하지 않는다.
+        if (run === catalogRun) return;
+        catalogRun = run;
+        void run.then(({ updatedTitles, retryAfterMs }) => {
             if (engine !== current) return;
-            void refreshFromCatalog(records).then(({ updatedTitles }) => {
-                if (engine !== current || updatedTitles.length === 0) return;
-                Alert.alert('책 정보를 ISBN으로 채웠어요',
-                    `오프라인에서 직접 입력한 책의 정보를 ISBN 조회 결과로 바꿨어요.\n\n${updatedTitles.map(title => `· ${title}`).join('\n')}`);
-            }).catch(() => undefined);
-        }
+            clearTimeout(catalogRetryTimer);
+            catalogRetryTimer = retryAfterMs === null ? undefined : setTimeout(refreshCovers, retryAfterMs);
+            if (updatedTitles.length === 0) return;
+            Alert.alert('책 정보를 ISBN으로 채웠어요',
+                `오프라인에서 직접 입력한 책의 정보를 ISBN 조회 결과로 바꿨어요.\n\n${updatedTitles.map(title => `· ${title}`).join('\n')}`);
+        }).catch(() => undefined);
+    }
+    // 다시 연결되거나 앱으로 돌아오면 일시적 실패 기록을 지우고 바로 다시 조회한다.
+    function retryCovers() {
+        if (engine !== current) return;
+        allowCatalogRetry();
+        refreshCovers();
+    }
     initialRestore = current.afterLogin();
     void initialRestore.then(refreshCovers, refreshCovers);
     const unsubscribeState = current.subscribe(() => listeners.forEach(listener => listener()));
     const unsubscribeReviews = current.subscribeReviewUploads(() => reviewListeners.forEach(listener => listener()));
     const unsubscribeRecords = records.subscribe(() => { void trigger(); });
     let connected = false;
+    let reachable = false;
     const unsubscribeNetwork = NetInfo.addEventListener(state => {
         const next = isOnlineState(state);
-        if (next && !connected) { void trigger(); refreshCovers(); }
+        // FR-01: 연결 직후에는 인터넷 확인 전(null)이라 조회가 실패할 수 있어, 확인(true)되면 한 번 더 조회한다.
+        const nextReachable = next && state.isInternetReachable === true;
+        if (next && !connected) { void trigger(); retryCovers(); }
+        else if (nextReachable && !reachable) retryCovers();
         connected = next;
+        reachable = nextReachable;
     });
     const appSubscription = AppState.addEventListener('change', state => {
-        if (state === 'active') { void trigger(); refreshCovers(); }
+        if (state === 'active') { void trigger(); retryCovers(); }
     });
-    cleanup = () => { controller.abort(); unsubscribeState(); unsubscribeReviews(); unsubscribeRecords(); unsubscribeNetwork(); appSubscription.remove(); };
+    cleanup = () => {
+        controller.abort(); clearTimeout(catalogRetryTimer);
+        unsubscribeState(); unsubscribeReviews(); unsubscribeRecords(); unsubscribeNetwork(); appSubscription.remove();
+    };
     return current;
 }
 

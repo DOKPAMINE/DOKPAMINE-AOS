@@ -1,12 +1,14 @@
 import NetInfo from '@react-native-community/netinfo';
-import { AppState, type AppStateStatus } from 'react-native';
+import { Alert, AppState, type AppStateStatus } from 'react-native';
 import * as endpoints from '../../api/endpoints';
+import { allowCatalogRetry, refreshFromCatalog, type CatalogRefreshResult } from '../../books/coverRefresh';
 import type { RecordRepository } from '../../db/repository';
 import { createSyncEngine } from '../engine';
 import { startRecordSync, stopRecordSync, subscribeReviewsSynced, syncAfterLogin } from '../runtime';
 
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: jest.fn() } }));
 jest.mock('../engine', () => ({ createSyncEngine: jest.fn() }));
+jest.mock('../../books/coverRefresh', () => ({ refreshFromCatalog: jest.fn(), allowCatalogRetry: jest.fn() }));
 
 const sync = jest.fn().mockResolvedValue(undefined);
 const afterLogin = jest.fn().mockResolvedValue(undefined);
@@ -20,15 +22,17 @@ const subscribe = jest.fn((_listener: () => void) => recordRemove);
 const records = { subscribe } as unknown as RecordRepository;
 let networkChange: (state: { isConnected: boolean; isInternetReachable: boolean | null }) => void;
 let appChange: (state: AppStateStatus) => void;
-const tick = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+const tick = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+const refreshed = (result: Partial<CatalogRefreshResult> = {}): CatalogRefreshResult => ({ filled: 0, updatedTitles: [], retryAfterMs: null, ...result });
 beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(refreshFromCatalog).mockImplementation(() => Promise.resolve(refreshed()));
     jest.mocked(createSyncEngine).mockReturnValue({ sync, afterLogin, stop, getState: () => ({ status: 'idle', failedCount: 0 }), subscribe: () => jest.fn(),
         subscribeReviewUploads: listener => { reviewUpload = listener; return reviewRemove; } });
     jest.mocked(NetInfo.addEventListener).mockImplementation(listener => { networkChange = listener as typeof networkChange; return networkRemove; });
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => { appChange = listener; return { remove: appRemove }; });
 });
-afterEach(() => { stopRecordSync(); jest.restoreAllMocks(); });
+afterEach(() => { stopRecordSync(); jest.useRealTimers(); jest.restoreAllMocks(); });
 
 test('NFR-05·06 S-80 앱 활성화·연결 복구·개인 기록 저장 시 전송을 예약해요', async () => {
     startRecordSync(records, 'test-token');
@@ -103,4 +107,59 @@ test('#91 감상을 보낸 동기화가 끝나면 구독자에게 알리고, 로
     startRecordSync(records, 'test-token');
     reviewUpload();
     expect(listener).toHaveBeenCalledTimes(1);
+});
+
+test('FR-01 NFR-06 연결 직후 인터넷 확인 전에 조회가 실패해도 인터넷이 확인되면 ISBN 조회를 다시 해요', async () => {
+    startRecordSync(records, 'test-token');
+    await tick();
+    jest.mocked(refreshFromCatalog).mockClear();
+    networkChange({ isConnected: false, isInternetReachable: false });
+    await tick();
+    expect(refreshFromCatalog).not.toHaveBeenCalled();
+    // Android는 연결 직후 인터넷 확인 전(null) 상태를 먼저 알린다.
+    networkChange({ isConnected: true, isInternetReachable: null });
+    await tick();
+    expect(allowCatalogRetry).toHaveBeenCalledTimes(1);
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(1);
+    networkChange({ isConnected: true, isInternetReachable: true });
+    await tick();
+    expect(allowCatalogRetry).toHaveBeenCalledTimes(2);
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(2);
+    networkChange({ isConnected: true, isInternetReachable: true });
+    await tick();
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(2);
+    appChange('active');
+    await tick();
+    expect(allowCatalogRetry).toHaveBeenCalledTimes(3);
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(3);
+});
+
+test('FR-01 NFR-06 일시적으로 실패한 ISBN 조회는 알려 준 시간 뒤 다시 하고 로그아웃하면 예약을 취소해요', async () => {
+    jest.useFakeTimers();
+    jest.mocked(refreshFromCatalog)
+        .mockImplementationOnce(() => Promise.resolve(refreshed({ retryAfterMs: 5_000 })))
+        .mockImplementationOnce(() => Promise.resolve(refreshed({ retryAfterMs: 15_000 })));
+    startRecordSync(records, 'test-token');
+    await tick();
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(4_999);
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(1);
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(2);
+    await tick();
+    stopRecordSync();
+    jest.advanceTimersByTime(60_000);
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(2);
+});
+
+test('FR-01 S-23 진행 중인 ISBN 조회에 다시 합류해도 책 정보 안내는 한 번만 보여요', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const run = Promise.resolve(refreshed({ filled: 1, updatedTitles: ['데미안'] }));
+    jest.mocked(refreshFromCatalog).mockImplementation(() => run);
+    startRecordSync(records, 'test-token');
+    networkChange({ isConnected: true, isInternetReachable: true });
+    await tick();
+    expect(refreshFromCatalog).toHaveBeenCalledTimes(2);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][1]).toContain('· 데미안');
 });
