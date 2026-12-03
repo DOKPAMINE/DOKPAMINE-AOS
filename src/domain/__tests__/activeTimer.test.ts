@@ -12,10 +12,9 @@ test('FR-02 S-41 S-42 진행 중 타이머 상태를 읽는 중·쉬는 중·저
 });
 
 test.each([
-    ['/shelf', true], ['/calendar', true], ['/lounge', true], ['/my', true],
-    ['/', false], ['/reading-start', false], ['/book/1', false], ['/lounge/search', false],
-])('FR-02 S-30 S-60 S-70 S-80 미니 타이머 바는 홈을 뺀 탭 화면에서만 보여요: %s → %s', (pathname, shown) => {
-    expect(showsTimerMiniBar(pathname)).toBe(shown);
+    ['shelf', true], ['calendar', true], ['lounge', true], ['my', true], ['index', false],
+])('FR-02 S-30 S-60 S-70 S-80 미니 타이머 바는 홈을 뺀 탭에서만 보여요: %s → %s', (tabName, shown) => {
+    expect(showsTimerMiniBar(tabName)).toBe(shown);
 });
 
 test('FR-02 FR-15 S-42 S-46 쉬기·다시 읽기 전에 90분 확인 경계를 먼저 적용해요', () => {

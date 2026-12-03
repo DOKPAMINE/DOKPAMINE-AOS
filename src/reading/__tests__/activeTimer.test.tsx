@@ -110,6 +110,53 @@ describe('미니 타이머 바', () => {
         expect(screen).toHavePathname('/reading-start');
     });
 
+    // #175 미니 바는 감싸는 칸(배경·여백 포함)에 testID가 있어, 이것이 없으면 탭 바 위에 바 높이만큼의 자리도 없다.
+    // Jest에서는 실제 높이를 잴 수 없으므로 감싸는 칸이 그려지지 않는지로 확인한다.
+    const miniBar = () => screen.queryByTestId('timer-mini-bar', { includeHiddenElements: true });
+    // 실제 사용처럼 홈에서 시작해 탭을 옮긴다.
+    const openTab = async (url: string) => { await open('/'); await act(() => router.navigate(url)); };
+    // 타이머 화면에서 마치면(저장·취소 모두) 진행 중 타이머를 기기 KV에서 지우고 돌아온 뒤, 다시 그 탭으로 간다.
+    const endTimerAndReturn = async (url: string, tab: string) => {
+        await act(() => router.push(`/reading-start?bookId=${demianId}`));
+        expect(await screen.findByText(`타이머 화면 ${demianId}`)).toBeOnTheScreen();
+        await act(async () => { store().clear(); });
+        await act(() => router.back());
+        await act(() => router.navigate(url));
+        expect(await screen.findByRole('header', { name: tab })).toBeOnTheScreen();
+    };
+
+    test.each([['S-30', '/shelf', '책장'], ['S-60', '/calendar', '캘린더']])(
+        'FR-02 %s 타이머를 마치고 탭으로 돌아오면 미니 바와 그 자리가 모두 사라져요', async (_id, url, tab) => {
+            saveRunning();
+            await openTab(url);
+            expect(await screen.findByTestId('timer-mini-bar')).toBeOnTheScreen();
+            await endTimerAndReturn(url, tab);
+            await waitFor(() => expect(miniBar()).toBeNull());
+        });
+
+    test('FR-02 S-30 S-60 책장에서 시작한 타이머를 마친 뒤 캘린더로 가도 미니 바 자리가 없어요', async () => {
+        saveRunning();
+        await openTab('/shelf');
+        expect(await screen.findByTestId('timer-mini-bar')).toBeOnTheScreen();
+        await endTimerAndReturn('/calendar', '캘린더');
+        await waitFor(() => expect(miniBar()).toBeNull());
+        await act(() => router.navigate('/shelf'));
+        expect(await screen.findByRole('header', { name: '책장' })).toBeOnTheScreen();
+        expect(miniBar()).toBeNull();
+    });
+
+    test.each([['S-30', '/shelf', '책장'], ['S-60', '/calendar', '캘린더']])(
+        'FR-02 %s 타이머를 마친 뒤 다시 독서를 시작하면 미니 바가 다시 생겨요', async (_id, url, tab) => {
+            saveRunning();
+            await openTab(url);
+            expect(await screen.findByTestId('timer-mini-bar')).toBeOnTheScreen();
+            await endTimerAndReturn(url, tab);
+            await waitFor(() => expect(miniBar()).toBeNull());
+            await act(async () => { saveRunning(); });
+            expect(await screen.findByTestId('timer-mini-bar')).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: '쉬기' })).toBeOnTheScreen();
+        });
+
     test('FR-02 S-42 미니 바의 쉬기를 누르면 시각 기반으로 일시정지하고 저장해요', async () => {
         saveRunning();
         await open('/shelf');

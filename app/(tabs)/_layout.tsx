@@ -29,7 +29,8 @@ export default function TabLayout() {
     return (
         <Tabs
             // #150 진행 중 타이머 미니 바를 탭 바 바로 위에 둔다. 탭 바와 같은 영역이라 탭 화면 높이가 그만큼 줄어든다.
-            tabBar={props => <><TimerMiniBar /><BottomTabBar {...props} /></>}
+            // #175 보일지는 선택된 탭 이름으로 정한다(탭 위에 다른 화면이 덮여도 바뀌지 않는다).
+            tabBar={props => <><TimerMiniBar tabName={props.state.routes[props.state.index].name} /><BottomTabBar {...props} /></>}
             screenOptions={{
                 headerShown: false,
                 tabBarActiveTintColor: colors.brand.camel,
