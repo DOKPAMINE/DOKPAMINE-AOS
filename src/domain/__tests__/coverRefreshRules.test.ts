@@ -1,4 +1,4 @@
-import { booksNeedingCatalog, fillFromCatalog } from '../coverRefreshRules';
+import { booksNeedingCatalog, CATALOG_RETRY_DELAYS_MS, fillFromCatalog, isFinalCatalogFailure, nextCatalogRetry } from '../coverRefreshRules';
 
 const isbn = '9780306406157';
 const cover = { id: 'a', isbn, deleted: false, catalogPending: false, coverUrl: null, sideCoverUrl: null, yes24ProductUrl: null};
@@ -49,4 +49,23 @@ test('FR-01 S-30 다른 ISBN 결과나 ISBN이 없는 책, 바꿀 값이 없으�
     expect(fillFromCatalog({ ...book, catalogPending: true }, { ...result, isbn: '9788966260959' })).toBeNull();
     expect(fillFromCatalog({ ...book, isbn: null, catalogPending: true }, result)).toBeNull();
     expect(fillFromCatalog(book, { isbn, coverUrl: null, sideCoverUrl: null })).toBeNull();
+});
+
+test('FR-01 404·400만 다시 조회해도 같은 실패로 보고 네트워크 오류·5xx는 다시 조회해요', () => {
+    expect(isFinalCatalogFailure(404)).toBe(true);
+    expect(isFinalCatalogFailure(400)).toBe(true);
+    expect(isFinalCatalogFailure(503)).toBe(false);
+    expect(isFinalCatalogFailure(500)).toBe(false);
+    expect(isFinalCatalogFailure(undefined)).toBe(false);
+});
+
+test('FR-01 NFR-06 일시적 실패는 5초·15초·30초·60초 뒤 다시 조회하고 5번째 실패에서 멈춰요', () => {
+    expect(CATALOG_RETRY_DELAYS_MS).toEqual([5_000, 15_000, 30_000, 60_000]);
+    let retry = nextCatalogRetry(undefined, 1_000);
+    expect(retry).toEqual({ failures: 1, nextAt: 6_000 });
+    retry = nextCatalogRetry(retry, 6_000);
+    expect(retry).toEqual({ failures: 2, nextAt: 21_000 });
+    retry = nextCatalogRetry(nextCatalogRetry(retry, 21_000), 51_000);
+    expect(retry).toEqual({ failures: 4, nextAt: 111_000 });
+    expect(nextCatalogRetry(retry, 111_000)).toEqual({ failures: 5, nextAt: null });
 });

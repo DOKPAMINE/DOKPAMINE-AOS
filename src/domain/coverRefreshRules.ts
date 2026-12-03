@@ -24,6 +24,30 @@ export function booksNeedingCatalog<T extends RefreshableBook>(books: readonly T
         && (book.catalogPending || !book.coverUrl || !book.sideCoverUrl) && !attempted.has(book.id)).slice(0, limit);
 }
 
+/**
+ * FR-01 / NFR-06: 일시적으로 실패한 조회를 다시 하기까지 기다리는 시간.
+ * 연결 직후처럼 잠깐 실패하는 경우를 채우되, 요청이 몰리지 않게 실패할수록 간격을 늘리고 횟수를 제한한다.
+ */
+export const CATALOG_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 30_000, 60_000];
+
+/** 책별 일시적 실패 횟수와 다음 조회 시각. nextAt이 null이면 이번 연결에서는 더 조회하지 않는다. */
+export type CatalogRetryState = { failures: number; nextAt: number | null };
+
+/**
+ * FR-01: 다시 조회해도 결과가 같은 실패인지 정한다. 404(책 정보 없음)와 400(잘못된 ISBN)만 해당한다.
+ * 네트워크 오류·타임아웃·5xx(서버 503 CATALOG_UNAVAILABLE 포함)는 연결이 나아지면 성공할 수 있어 다시 조회한다.
+ */
+export function isFinalCatalogFailure(status: number | undefined): boolean {
+    return status === 400 || status === 404;
+}
+
+/** 일시적 실패를 한 번 더 기록한다. 재시도 간격을 다 쓰면(5번째 실패) nextAt을 null로 둔다. */
+export function nextCatalogRetry(previous: CatalogRetryState | undefined, now: number): CatalogRetryState {
+    const failures = (previous?.failures ?? 0) + 1;
+    const delay = CATALOG_RETRY_DELAYS_MS[failures - 1];
+    return { failures, nextAt: delay === undefined ? null : now + delay };
+}
+
 const text = (value: string | null | undefined, max: number) => {
     const trimmed = value?.trim();
     return trimmed && trimmed.length <= max ? trimmed : null;
