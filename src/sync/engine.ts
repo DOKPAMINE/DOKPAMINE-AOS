@@ -2,6 +2,7 @@ import { ApiError } from '../api/errors';
 import type { BookDto, QuoteDto, ReviewDto, SessionDto, SyncSnapshot } from '../api/types';
 import type { RecordRepository } from '../db/repository';
 import type { SyncRejection } from '../db/schema';
+import { recordUploadRetryDelay } from '../domain/recordUploadRetry';
 import { bookDto, quoteDto, reviewDto, sessionDto, snapshotRecords } from './serialization';
 
 export interface SyncTransport {
@@ -31,10 +32,14 @@ export function createSyncEngine(repository: RecordRepository, transport: SyncTr
     let restore = false;
     let stopped = false;
     let loginRequired = false;
+    let uploadFailures = 0;
+    let uploadRetryTimer: ReturnType<typeof setTimeout> | undefined;
     const checkStopped = () => { if (stopped) throw new Error('동기화가 중지되었어요.'); };
-    const stopsUpload = (error: unknown) => error instanceof ApiError && (
-        ['unauthorized', 'offline', 'network', 'timeout'].includes(error.kind) ||
-        error.status === 401 || (error.status !== undefined && error.status >= 500)
+    const isRetryableUploadError = (error: unknown) => error instanceof ApiError && (
+        error.kind !== 'offline' && (error.kind === 'network' || error.kind === 'timeout' || (error.status ?? 0) >= 500)
+    );
+    const stopsUpload = (error: unknown) => isRetryableUploadError(error) || (
+        error instanceof ApiError && (error.kind === 'unauthorized' || error.kind === 'offline' || error.status === 401)
     );
     async function attempt(key: string, work: () => Promise<void>, row?: Omit<SyncRejection, 'key' | 'message'>) {
         if (row && repository.syncRejections.list().some(issue => issue.key === key && issue.localVersion === row.localVersion)) {
@@ -155,6 +160,7 @@ export function createSyncEngine(repository: RecordRepository, transport: SyncTr
         }
     }
     async function run() {
+        let uploading = false;
         try {
             if (!pending || stopped || loginRequired) return;
             if (!await online()) throw new ApiError('offline', 'OFFLINE', '인터넷 연결을 확인해 주세요.');
@@ -174,7 +180,10 @@ export function createSyncEngine(repository: RecordRepository, transport: SyncTr
                         restoreError = error;
                     }
                 }
+                uploading = true;
                 await upload();
+                uploading = false;
+                uploadFailures = 0;
                 await loadConflictReviews();
                 if (!stopped) setState({ status: restoreError || failedRows.size || invalidSnapshotCount || repository.reviews.conflicts().length ? 'error' : 'idle', error: restoreError });
                 // 복원 알림은 다음 업로드를 예약할 수 있지만 복원 실패 자체는 즉시 반복하지 않는다.
@@ -183,6 +192,12 @@ export function createSyncEngine(repository: RecordRepository, transport: SyncTr
             if (stopped) return;
             pending = false;
             loginRequired = error instanceof ApiError && (error.kind === 'unauthorized' || error.status === 401);
+            if (uploading && !loginRequired && isRetryableUploadError(error)) {
+                // 다음 시도에서 현재 로컬 버전과 연결 상태를 다시 확인한다.
+                uploadRetryTimer = setTimeout(() => { void request(); }, recordUploadRetryDelay(++uploadFailures));
+            } else {
+                uploadFailures = 0;
+            }
             setState({ status: loginRequired ? 'reauthentication-required' : error instanceof ApiError && error.kind === 'offline' ? 'offline' : 'error', error });
         } finally {
             // 중간에 멈춰도 이미 보낸 감상은 서버에 반영됐으므로 한 실행에 한 번 알린다.
@@ -193,6 +208,8 @@ export function createSyncEngine(repository: RecordRepository, transport: SyncTr
         if (stopped) return Promise.resolve();
         if (afterLogin) { restore = true; loginRequired = false; }
         if (loginRequired) return Promise.resolve();
+        clearTimeout(uploadRetryTimer);
+        uploadRetryTimer = undefined;
         pending = true;
         if (!active) {
             failedRows.clear();
@@ -211,7 +228,12 @@ export function createSyncEngine(repository: RecordRepository, transport: SyncTr
         subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
         /** #91: 감상(수정·삭제·공개 범위 변경)을 서버에 보낸 동기화 실행이 끝날 때마다 알린다. */
         subscribeReviewUploads(listener: () => void) { reviewListeners.add(listener); return () => { reviewListeners.delete(listener); }; },
-        stop() { stopped = true; listeners.clear(); reviewListeners.clear(); },
+        stop() {
+            stopped = true;
+            clearTimeout(uploadRetryTimer);
+            listeners.clear();
+            reviewListeners.clear();
+        },
     };
 }
 export type SyncEngine = ReturnType<typeof createSyncEngine>;
