@@ -81,7 +81,7 @@ test('FR-01 NFR-06 오프라인이면 조회하지 않고 책 정보가 없는 �
     } finally { memory.connection.close(); }
 });
 
-test('FR-01 NFR-06 S-23 연결 직후 네트워크 오류로 실패한 조회 대기 책은 5초 뒤 다시 조회해 책 정보를 채워요', async () => {
+test('FR-01 NFR-06 S-23 연결 직후 네트워크 오류로 실패한 조회 대기 책은 1초 뒤 다시 조회해 책 정보를 채워요', async () => {
     const memory = memorySQLite();
     try {
         const { repository } = await prepareRecordDatabase(memory.sqlite);
@@ -92,11 +92,11 @@ test('FR-01 NFR-06 S-23 연결 직후 네트워크 오류로 실패한 조회 �
         });
         const online = async () => true;
         expect(await refreshFromCatalog(repository, lookup, online, () => 1_000))
-            .toEqual({ filled: 0, updatedTitles: [], retryAfterMs: 5_000 });
+            .toEqual({ filled: 0, updatedTitles: [], retryAfterMs: 1_000 });
         // 재시도 시각 전에는 다시 조회하지 않는다.
-        expect(await refreshFromCatalog(repository, lookup, online, () => 3_000)).toMatchObject({ retryAfterMs: 3_000 });
+        expect(await refreshFromCatalog(repository, lookup, online, () => 1_500)).toMatchObject({ retryAfterMs: 500 });
         expect(lookup).toHaveBeenCalledTimes(1);
-        expect(await refreshFromCatalog(repository, lookup, online, () => 6_000))
+        expect(await refreshFromCatalog(repository, lookup, online, () => 2_000))
             .toEqual({ filled: 1, updatedTitles: ['조회한 제목'], retryAfterMs: null });
         expect(lookup).toHaveBeenCalledTimes(2);
         expect(repository.books.get(id1)).toMatchObject({ title: '조회한 제목', catalogPending: false, syncPending: true });
@@ -117,11 +117,11 @@ test('FR-01 NFR-06 서버가 503이면 다시 조회하고 5번 연속 실패하
             delays.push(retryAfterMs);
             at += retryAfterMs ?? 0;
         }
-        expect(delays).toEqual([5_000, 15_000, 30_000, 60_000, null]);
+        expect(delays).toEqual([1_000, 2_000, 4_000, 8_000, null]);
         await refreshFromCatalog(repository, lookup, online, () => at + 3_600_000);
         expect(lookup).toHaveBeenCalledTimes(5);
         allowCatalogRetry();
-        expect(await refreshFromCatalog(repository, lookup, online, () => at)).toMatchObject({ retryAfterMs: 5_000 });
+        expect(await refreshFromCatalog(repository, lookup, online, () => at)).toMatchObject({ retryAfterMs: 1_000 });
         expect(lookup).toHaveBeenCalledTimes(6);
         expect(repository.books.get(id1)).toMatchObject({ catalogPending: true });
     } finally { memory.connection.close(); }

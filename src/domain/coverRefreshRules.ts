@@ -26,9 +26,10 @@ export function booksNeedingCatalog<T extends RefreshableBook>(books: readonly T
 
 /**
  * FR-01 / NFR-06: 일시적으로 실패한 조회를 다시 하기까지 기다리는 시간.
- * 연결 직후처럼 잠깐 실패하는 경우를 채우되, 요청이 몰리지 않게 실패할수록 간격을 늘리고 횟수를 제한한다.
+ * 연결 직후 실패는 보통 몇 초 안에 풀리므로 1초부터 다시 조회해 빨리 채우고,
+ * 요청이 몰리지 않게 실패할 때마다 간격을 두 배로 늘리고 횟수를 제한한다(약 15초 안에 끝난다).
  */
-export const CATALOG_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 30_000, 60_000];
+export const CATALOG_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
 
 /** 책별 일시적 실패 횟수와 다음 조회 시각. nextAt이 null이면 이번 연결에서는 더 조회하지 않는다. */
 export type CatalogRetryState = { failures: number; nextAt: number | null };

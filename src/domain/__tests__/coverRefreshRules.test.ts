@@ -59,13 +59,13 @@ test('FR-01 404·400만 다시 조회해도 같은 실패로 보고 네트워크
     expect(isFinalCatalogFailure(undefined)).toBe(false);
 });
 
-test('FR-01 NFR-06 일시적 실패는 5초·15초·30초·60초 뒤 다시 조회하고 5번째 실패에서 멈춰요', () => {
-    expect(CATALOG_RETRY_DELAYS_MS).toEqual([5_000, 15_000, 30_000, 60_000]);
+test('FR-01 NFR-06 일시적 실패는 1초·2초·4초·8초 뒤 다시 조회하고 5번째 실패에서 멈춰요', () => {
+    expect(CATALOG_RETRY_DELAYS_MS).toEqual([1_000, 2_000, 4_000, 8_000]);
     let retry = nextCatalogRetry(undefined, 1_000);
-    expect(retry).toEqual({ failures: 1, nextAt: 6_000 });
-    retry = nextCatalogRetry(retry, 6_000);
-    expect(retry).toEqual({ failures: 2, nextAt: 21_000 });
-    retry = nextCatalogRetry(nextCatalogRetry(retry, 21_000), 51_000);
-    expect(retry).toEqual({ failures: 4, nextAt: 111_000 });
-    expect(nextCatalogRetry(retry, 111_000)).toEqual({ failures: 5, nextAt: null });
+    expect(retry).toEqual({ failures: 1, nextAt: 2_000 });
+    retry = nextCatalogRetry(retry, 2_000);
+    expect(retry).toEqual({ failures: 2, nextAt: 4_000 });
+    retry = nextCatalogRetry(nextCatalogRetry(retry, 4_000), 8_000);
+    expect(retry).toEqual({ failures: 4, nextAt: 16_000 });
+    expect(nextCatalogRetry(retry, 16_000)).toEqual({ failures: 5, nextAt: null });
 });
