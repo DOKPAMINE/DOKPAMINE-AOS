@@ -363,6 +363,10 @@ export function createRecordRepository(db: RecordDatabase, now: () => number = D
                         // 테이블과 해당 행은 위 호출부에서 함께 전달한다.
                         const restored = { ...row, syncPending: false, localVersion: nextRecordVersion(now(), existing?.localVersion),
                             ...('publishedAt' in row && existing && 'publishedAt' in existing ? { publishedAt: existing.publishedAt } : {}),
+                            // FR-01: 조회 대기는 서버에 보내지 않는 기기 상태다. 같은 ISBN이면 복원으로 지우지 않아야
+                            // 다시 켠 앱이 오프라인 직접 입력 책의 정보를 ISBN 조회 결과로 바꾼다.
+                            ...('catalogPending' in row && existing && 'catalogPending' in existing && existing.catalogPending
+                                && existing.isbn === row.isbn ? { catalogPending: true } : {}),
                         };
                         db.insert(table).values(restored).onConflictDoUpdate({ target: table.id, set: restored }).run();
                     }
