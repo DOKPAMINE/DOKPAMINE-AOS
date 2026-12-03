@@ -475,3 +475,15 @@ test('#95 NFR-05 S-50 서버에서 지워진 독후감과의 충돌을 초안 �
     repository.reviews.resolveConflict(reviewId, null, 'PRIVATE', newId);
     expect(repository.reviews.get(newId)).toMatchObject({ body: '초안 독후감', createdAt: 100000, updatedAt: 900000, syncPending: true });
 });
+
+test('FR-01 NFR-05 S-23 서버 복원은 같은 ISBN 책의 조회 대기를 지우지 않고 ISBN이 바뀌었으면 서버 값을 따라요', () => {
+    const isbn = '9780306406157';
+    const pending = repository.books.save({ ...book, isbn, title: '대충 쓴 제목', catalogPending: true });
+    repository.books.markSynced(bookId, pending.localVersion);
+    // 서버는 조회 대기를 모르므로 스냅샷의 책은 항상 조회 대기가 아니다.
+    const server = { ...pending, syncPending: false, catalogPending: false };
+    repository.restoreSnapshot({ books: [server], sessions: [], reviews: [], quotes: [] });
+    expect(repository.books.get(bookId)).toMatchObject({ title: '대충 쓴 제목', catalogPending: true, syncPending: false });
+    repository.restoreSnapshot({ books: [{ ...server, isbn: '9788966260959' }], sessions: [], reviews: [], quotes: [] });
+    expect(repository.books.get(bookId)).toMatchObject({ isbn: '9788966260959', catalogPending: false });
+});
